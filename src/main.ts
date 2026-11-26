@@ -32,6 +32,7 @@ import { renderPixelArt } from './games/pixel/pixelScreen';
 import { renderColoringBook } from './games/coloringBook/bookScreen';
 import { renderCatNap } from './games/catNap/napScreen';
 import { renderFarm } from './games/farm/farmScreen';
+import { renderBus } from './games/bus/busScreen';
 import { requestPersistentStorage } from './save';
 import { watchForUpdates } from './update';
 
@@ -70,6 +71,7 @@ const routes: Record<string, Screen> = {
   coloriage: renderColoringBook,
   elomew: renderCatNap,
   ferme: renderFarm,
+  bus: renderBus,
 };
 
 const root = document.querySelector<HTMLElement>('#app')!;

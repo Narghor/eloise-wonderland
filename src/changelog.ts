@@ -18,6 +18,13 @@ interface Update {
 
 const UPDATES: Update[] = [
   {
+    id: '2026-11-26-bus-bazar',
+    date: '26 novembre',
+    news: [
+      '🚌 Nouveau jeu : Bus Bazar ! Une foule de boules colorées forme un dessin ou un joli motif. Envoie les bus sur la route : chacun fait monter les boules de sa couleur qui sont face à lui, et les autres se resserrent contre la route. Attention aux embouteillages, la route n’a que quelques places !',
+    ],
+  },
+  {
     id: '2026-11-18-ferme-styles-decos',
     date: '18 novembre',
     news: [

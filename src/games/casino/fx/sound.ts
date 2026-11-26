@@ -517,3 +517,19 @@ export function playFanfare(): void {
   [0, 2, 4, 7].forEach((n, i) => tone(C_MAJOR[n], i * 0.1, 0.22, 'triangle', 0.12));
   [4, 7].forEach((n) => tone(C_MAJOR[n] * 2, 0.42, 0.6, 'sine', 0.1));
 }
+
+// -----------------------------------------------
+// BUS BAZAR VOICES
+// -----------------------------------------------
+
+/** A bus pulling out of the lot: a friendly two-note horn. */
+export function playHonk(): void {
+  tone(392, 0, 0.11, 'square', 0.05);
+  tone(330, 0.13, 0.16, 'square', 0.05);
+}
+
+/** A full bus driving off: an engine rumble that climbs. */
+export function playVroom(): void {
+  tone(70, 0, 0.5, 'sawtooth', 0.06, 160);
+  noise(0, 0.4, 0.07, 500);
+}

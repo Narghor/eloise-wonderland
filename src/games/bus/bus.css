@@ -1,0 +1,469 @@
+.bus-screen {
+  min-height: 100dvh;
+}
+
+/* The game itself sits on a bright sky. */
+.bus-play {
+  background: linear-gradient(180deg, #bfe6ff 0%, #ffe3f1 70%, #fff6f9 100%);
+}
+
+/* ----------------------------------------------- */
+/* MENU                                            */
+/* ----------------------------------------------- */
+
+.bus-menu {
+  display: grid;
+  gap: 14px;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 8px 16px 32px;
+}
+
+.bus-menu-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  flex: none;
+  padding: 5px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, #bfe6ff, #c9f5d2);
+}
+
+.bus-menu-icon svg,
+.game-card-icon.is-bus svg {
+  width: 100%;
+  height: 100%;
+}
+
+.bus-menu-note {
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* The bus looks, won by finishing levels. */
+.bus-garage {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, #e6f4ff, #fde9f5);
+}
+
+.bus-garage-title {
+  margin: 0;
+  font-size: 1.05rem;
+  text-align: center;
+  color: #5a43a3;
+}
+
+.bus-garage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bus-skin {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 14px;
+  font: inherit;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 2px rgb(125 99 201 / 0.2);
+  cursor: pointer;
+}
+
+.bus-skin.is-chosen {
+  box-shadow: inset 0 0 0 3px #7d63c9, 0 3px 0 #5a43a3;
+}
+
+.bus-skin.is-locked {
+  cursor: default;
+}
+
+.bus-skin.is-locked .bus-skin-icon {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.bus-skin-icon {
+  display: block;
+  width: 52px;
+}
+
+.bus-skin-icon svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.bus-skin-name {
+  font-weight: 800;
+  font-size: 0.8rem;
+  color: #3b2a3f;
+}
+
+.bus-skin.is-locked .bus-skin-name {
+  color: var(--muted);
+}
+
+.bus-skin-won {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 14px;
+  font-weight: 800;
+  color: #5a43a3;
+  background: #fff3c4;
+}
+
+.bus-lives {
+  display: flex;
+  gap: 2px;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.bus-heart {
+  color: #e5455a;
+}
+
+.bus-heart.is-gone {
+  color: #dccbd3;
+}
+
+/* ----------------------------------------------- */
+/* HUD                                             */
+/* ----------------------------------------------- */
+
+.bus-hud {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 2px 12px 8px;
+}
+
+.bus-progress {
+  position: relative;
+  flex: 1;
+  height: 26px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 2px #7d63c9;
+}
+
+.bus-progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: linear-gradient(90deg, #6fe08f, #3fc4ff);
+  transition: width 0.25s;
+}
+
+.bus-progress-text {
+  position: relative;
+  display: block;
+  line-height: 26px;
+  text-align: center;
+  font-weight: 800;
+  font-size: 0.85rem;
+  color: #3b2a3f;
+}
+
+.bus-road-pill,
+.bus-speed {
+  flex: none;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 800;
+  font-size: 0.9rem;
+  line-height: 30px;
+  color: #fff;
+  background: #7d63c9;
+  box-shadow: 0 3px 0 #5a43a3;
+}
+
+.bus-road-pill.is-full {
+  background: #ef4b55;
+  box-shadow: 0 3px 0 #a8272c;
+}
+
+.bus-speed {
+  cursor: pointer;
+  background: #3fc4ff;
+  box-shadow: 0 3px 0 #1f8fc2;
+}
+
+.bus-speed.is-fast {
+  background: #ff8a26;
+  box-shadow: 0 3px 0 #b2520a;
+}
+
+/* ----------------------------------------------- */
+/* STAGE                                           */
+/* ----------------------------------------------- */
+
+.bus-stage {
+  display: flex;
+  justify-content: center;
+  padding: 0 12px;
+}
+
+.bus-canvas {
+  display: block;
+  border-radius: 22px;
+  box-shadow: 0 6px 18px rgb(90 60 160 / 0.25);
+}
+
+/* ----------------------------------------------- */
+/* WAITING BUSES                                   */
+/* ----------------------------------------------- */
+
+.bus-depot {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 92px));
+  justify-content: center;
+  gap: 14px;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 4px 12px 24px;
+}
+
+.bus-column {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  padding: 14px 4px 10px;
+  border-radius: 18px;
+  /* A bay of the bus station: soft tarmac, marked out with dashes. */
+  background: linear-gradient(180deg, #e9e2fb, #ddd3f7);
+  outline: 2px dashed rgb(255 255 255 / 0.95);
+  outline-offset: -6px;
+  box-shadow:
+    inset 0 4px 0 #7d63c9,
+    0 3px 10px rgb(90 60 160 / 0.15);
+}
+
+/* The bus just sent, flying off its bay. */
+.bus-card-ghost {
+  position: fixed;
+  z-index: 50;
+  margin: 0;
+  pointer-events: none;
+  animation: none;
+  opacity: 1;
+}
+
+/* The next bus rolls up to the front. */
+.bus-card.is-front.is-arriving {
+  animation:
+    bus-arrive 0.38s cubic-bezier(0.3, 1.4, 0.5, 1),
+    bus-wiggle 2.4s ease-in-out 0.4s infinite;
+}
+
+/* A mystery bus at the front turns round and shows its colour. */
+.bus-card.is-front.is-revealing {
+  animation:
+    bus-reveal 0.6s cubic-bezier(0.3, 1.3, 0.5, 1),
+    bus-wiggle 2.4s ease-in-out 0.6s infinite;
+}
+
+@keyframes bus-reveal {
+  0% {
+    transform: translateY(20px) rotateY(90deg) scale(0.8);
+    filter: brightness(1.8);
+  }
+  55% {
+    transform: rotateY(-12deg) scale(1.1);
+    filter: brightness(1.25);
+  }
+  100% {
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes bus-arrive {
+  from {
+    transform: translateY(26px) scale(0.75);
+    opacity: 0.6;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.bus-card {
+  display: block;
+  width: 58px;
+  padding: 0;
+  border: 0;
+  background: none;
+  opacity: 0.7;
+  transform: scale(0.82);
+  margin-top: -10px;
+}
+
+.bus-card.is-front {
+  width: 80px;
+  margin-top: 0;
+  opacity: 1;
+  transform: none;
+  cursor: pointer;
+  animation: bus-wiggle 2.4s ease-in-out infinite;
+}
+
+.bus-card.is-front:active {
+  transform: scale(0.94);
+}
+
+.bus-card svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@keyframes bus-wiggle {
+  0%,
+  85%,
+  100% {
+    rotate: 0deg;
+  }
+  90% {
+    rotate: -3deg;
+  }
+  95% {
+    rotate: 3deg;
+  }
+}
+
+.bus-column-more,
+.bus-column-empty {
+  font-weight: 800;
+  font-size: 0.85rem;
+  color: #7d63c9;
+}
+
+.bus-column-empty {
+  padding: 22px 0;
+  opacity: 0.6;
+}
+
+/* ----------------------------------------------- */
+/* MESSAGES AND ENDINGS                            */
+/* ----------------------------------------------- */
+
+.bus-message {
+  min-height: 1.4em;
+  margin: 6px 16px 4px;
+  text-align: center;
+  font-weight: 700;
+  color: #5a43a3;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.bus-message.is-shown {
+  opacity: 1;
+}
+
+.bus-message.is-bad {
+  color: #c0304a;
+}
+
+.bus-end-panel {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0 16px 28px;
+}
+
+/* The ending comes in piece by piece. */
+.bus-end-panel > * {
+  animation: bus-end-in 0.45s cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+}
+
+.bus-end-panel > :nth-child(2) {
+  animation-delay: 0.12s;
+}
+
+.bus-end-panel > :nth-child(3) {
+  animation-delay: 0.24s;
+}
+
+.bus-end-panel > :nth-child(4) {
+  animation-delay: 0.36s;
+}
+
+.bus-end-panel > :nth-child(5) {
+  animation-delay: 0.48s;
+}
+
+@keyframes bus-end-in {
+  from {
+    transform: translateY(14px) scale(0.9);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bus-end-panel > *,
+  .bus-card.is-front,
+  .bus-card.is-front.is-arriving,
+  .bus-card.is-front.is-revealing {
+    animation: none;
+  }
+}
+
+.bus-end-panel:empty {
+  display: none;
+}
+
+.bus-end-picture {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.bus-thumb {
+  width: 72px;
+  height: 72px;
+  image-rendering: pixelated;
+  border-radius: 10px;
+  box-shadow: 0 0 0 3px #fff, 0 3px 10px rgb(0 0 0 / 0.15);
+}
+
+.bus-stars {
+  margin: 0;
+  font-size: 2rem;
+  color: #f2b705;
+  letter-spacing: 4px;
+}
+
+.bus-end {
+  margin: 0;
+  font-weight: 800;
+  font-size: 1.1rem;
+}
+
+.bus-end-hint {
+  margin: 0;
+  color: var(--muted);
+  text-align: center;
+}

@@ -8,6 +8,8 @@ import { loadNotebook } from './pictures/notebook';
 import { loadBook } from './games/coloringBook/bookSave';
 import { loadNap } from './games/catNap/napSave';
 import { sleepingCat } from './games/catNap/napArt';
+import { loadBus } from './games/bus/busSave';
+import { busIcon } from './games/bus/busArt';
 import { companionPortrait } from './companion/companionArt';
 import { loadCompanion } from './companion/companionSave';
 import { loadCasino, formatChips } from './games/casino/chips';
@@ -124,7 +126,7 @@ export function renderHome(root: HTMLElement): () => void {
 /** Games outside the daily challenge rotation, shown first in their family. */
 function leadingTiles(title: string): HTMLElement[] {
   if (title === 'Création') return [gardenTile(), pixelArtTile(), coloringBookTile(), origamiTile()];
-  if (title === 'Réflexion') return [catNapTile()];
+  if (title === 'Réflexion') return [catNapTile(), busTile()];
   return [];
 }
 
@@ -209,6 +211,16 @@ function catNapTile(): HTMLElement {
   if (nap.current) progress = `Salon n°${nap.current.number} en cours`;
   else if (nap.roomsDone > 0) progress = nap.roomsDone === 1 ? '1 salon' : `${nap.roomsDone} salons`;
   return tile('#/elomew', icon, 'Elomew', progress);
+}
+
+function busTile(): HTMLElement {
+  const bus = loadBus();
+  const icon = el('span', { class: 'game-card-icon is-bus', 'aria-hidden': 'true' });
+  icon.innerHTML = busIcon();
+  let progress = 'À découvrir';
+  if (bus.current) progress = `Niveau ${bus.current.number} en cours`;
+  else if (bus.ridesDone > 0) progress = bus.ridesDone === 1 ? '1 niveau' : `${bus.ridesDone} niveaux`;
+  return tile('#/bus', icon, 'Bus Bazar', progress);
 }
 
 function origamiTile(): HTMLElement {

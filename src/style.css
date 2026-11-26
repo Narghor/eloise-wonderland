@@ -625,6 +625,15 @@ a {
   height: 100%;
 }
 
+.game-card-icon.is-bus {
+  grid-template-columns: auto;
+  place-items: center;
+  width: 69px;
+  height: 69px;
+  padding: 8px;
+  background: #d8efff;
+}
+
 .game-card-icon.is-coloring-book {
   background: #e9f2ff;
 }
