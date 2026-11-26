@@ -18,6 +18,15 @@ interface Update {
 
 const UPDATES: Update[] = [
   {
+    id: '2026-11-26-canetons-pelotes',
+    date: '26 novembre',
+    news: [
+      '🦆 Nouveau jeu : Canetons pressés ! Touche une famille de canards : la maman file droit devant vers la mare et ses canetons la suivent. Mais personne ne recule, alors choisis bien l’ordre pour vider le pré !',
+      '🧶 Nouveau jeu : Pelotes emmêlées ! Fais glisser les pelotes de laine pour démêler leurs fils, jusqu’à ce qu’aucun ne se croise.',
+      '🚌 Bus Bazar : les boules coulent maintenant vers le bas comme du sable, et les bus avalent d’un coup toute une série de leur couleur.',
+    ],
+  },
+  {
     id: '2026-11-26-bus-bazar',
     date: '26 novembre',
     news: [

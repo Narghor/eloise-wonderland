@@ -32,7 +32,7 @@ import { activeSkin, levelOf, saveBus, savedState, stateOf, type BusSave, type C
 /** The third jam ends the level: it starts over. */
 export const LIVES = 3;
 /** Seconds for a bus to cross the width of the picture, about. */
-const CROSSING_SECONDS = 1.5;
+const CROSSING_SECONDS = 1.2;
 /** Buses shown in each waiting column. */
 const SHOWN_IN_COLUMN = 4;
 
@@ -45,6 +45,8 @@ const SLIDE_MORE_MS = 70;
 const RIPPLE_MS = 55;
 const RIPPLE_MAX_MS = 600;
 const ENTER_MS = 650;
+/** People boarding at the same place go one after the other, this far apart. */
+const BOARD_GAP_MS = 60;
 /** A bus hops a little each time someone gets in. */
 const BOUNCE_MS = 220;
 
@@ -767,10 +769,11 @@ export class BusGame {
     // People hopping in, on top of everything.
     this.fliers = this.fliers.filter((flier) => now - flier.start < FLIGHT_MS && poses.has(flier.bus));
     for (const flier of this.fliers) {
-      const k = (now - flier.start) / FLIGHT_MS;
+      // People boarding one after the other wait their turn where they stand.
+      const k = Math.max(0, (now - flier.start) / FLIGHT_MS);
       const target = poses.get(flier.bus)!;
       const at = this.px({ x: flier.from.x + (target.x - flier.from.x) * k, y: flier.from.y + (target.y - flier.from.y) * k });
-      const size = c * (1.2 - 0.5 * k);
+      const size = c * (1 - 0.4 * k + 0.2 * Math.sin(k * Math.PI));
       ctx.drawImage(this.sprites[flier.color], at.x - size / 2, at.y - size / 2 - Math.sin(k * Math.PI) * 10, size, size);
     }
     this.drawSparks(ctx, now);
@@ -910,9 +913,10 @@ export class BusGame {
     let boarded = false;
     for (const event of events) {
       if (event.kind === 'board') {
-        this.fliers.push({ color: event.color, from: this.personAt(event.cell, now), bus: event.bus, start: now });
+        const turn = now + event.rank * BOARD_GAP_MS;
+        this.fliers.push({ color: event.color, from: this.personAt(event.cell, now), bus: event.bus, start: turn });
         // The hop comes when the person lands in the bus.
-        this.boardedAt.set(event.bus, now + FLIGHT_MS * 0.8);
+        this.boardedAt.set(event.bus, turn + FLIGHT_MS * 0.8);
         this.sliders.delete(event.cell);
         this.wipe(event.cell);
         const ripple = Math.min(RIPPLE_MS, RIPPLE_MAX_MS / Math.max(1, event.moves.length));
@@ -930,7 +934,7 @@ export class BusGame {
         if (bus) {
           this.leave(event.bus, bus.color, bus.pos + 1);
           const leaver = this.leavers[this.leavers.length - 1];
-          this.burst(this.loopAt(leaver.s), ['#ffd23f', '#ffffff', this.level.picture.colors[bus.color]], 12, now + FLIGHT_MS * 0.8);
+          this.burst(this.loopAt(leaver.s), ['#ffd23f', '#ffffff', this.level.picture.colors[bus.color]], 12, (this.boardedAt.get(event.bus) ?? now) + 60);
         }
         playPop();
       }

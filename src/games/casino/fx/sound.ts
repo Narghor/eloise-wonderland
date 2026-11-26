@@ -533,3 +533,18 @@ export function playVroom(): void {
   tone(70, 0, 0.5, 'sawtooth', 0.06, 160);
   noise(0, 0.4, 0.07, 500);
 }
+
+// -----------------------------------------------
+// CANETONS PRESSÉS VOICES
+// -----------------------------------------------
+
+/** A mother duck sliding into the pond: a soft plop. */
+export function playSplash(): void {
+  noise(0, 0.18, 0.1, 900);
+  tone(300, 0, 0.12, 'sine', 0.1, 140);
+}
+
+/** A duckling following her in: a tiny plip, a little higher each time. */
+export function playPlip(step = 0): void {
+  tone(C_MAJOR[step % 8] * 1.5, 0, 0.07, 'sine', 0.07, C_MAJOR[step % 8] * 1.1);
+}

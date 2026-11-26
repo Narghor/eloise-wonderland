@@ -1,0 +1,243 @@
+.yarn-screen {
+  min-height: 100dvh;
+}
+
+/* The game sits in a cosy, warm light. */
+.yarn-play {
+  background: linear-gradient(180deg, #fde3ec 0%, #fff1e2 60%, #fff8ef 100%);
+}
+
+/* ----------------------------------------------- */
+/* MENU                                            */
+/* ----------------------------------------------- */
+
+.yarn-menu {
+  display: grid;
+  gap: 14px;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 8px 16px 32px;
+}
+
+.yarn-menu-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  flex: none;
+  padding: 4px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, #ffe3ef, #fff0d6);
+}
+
+.yarn-menu-icon svg,
+.game-card-icon.is-yarn svg {
+  width: 100%;
+  height: 100%;
+}
+
+.game-card-icon.is-yarn {
+  background: linear-gradient(160deg, #ffe3ef, #fff0d6);
+}
+
+.yarn-menu-note {
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* ----------------------------------------------- */
+/* HUD                                             */
+/* ----------------------------------------------- */
+
+.yarn-hud {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 12px 8px;
+}
+
+.yarn-pill {
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: #b23a5c;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 2px #f4a6be;
+  transition: color 0.2s, box-shadow 0.2s;
+}
+
+.yarn-pill.is-done {
+  color: #2f7d4a;
+  box-shadow: inset 0 0 0 2px #7fd69b;
+}
+
+.yarn-pill-moves {
+  color: #6a4f8f;
+  box-shadow: inset 0 0 0 2px #c9b6ea;
+}
+
+/* ----------------------------------------------- */
+/* BOARD                                           */
+/* ----------------------------------------------- */
+
+.yarn-stage {
+  display: flex;
+  justify-content: center;
+  padding: 0 8px;
+}
+
+.yarn-board {
+  --strand: 6px;
+  display: block;
+  border-radius: 22px;
+  box-shadow: 0 6px 18px rgb(150 80 100 / 0.22), inset 0 0 0 3px #f2d6bd;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.yarn-strand path {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.yarn-strand-edge {
+  stroke-width: calc(var(--strand) + 3px);
+  opacity: 0.35;
+}
+
+.yarn-strand-main {
+  stroke-width: var(--strand);
+}
+
+/* The twist of the yarn: little light dashes along the strand. */
+.yarn-strand-twist {
+  stroke: #ffffff;
+  stroke-width: calc(var(--strand) * 0.45);
+  stroke-dasharray: 2 5;
+  opacity: 0.55;
+}
+
+/* A caught strand is duller, without its twist. */
+.yarn-strand.is-caught .yarn-strand-main {
+  opacity: 0.5;
+}
+
+.yarn-strand.is-caught .yarn-strand-twist {
+  opacity: 0;
+}
+
+.yarn-strand.just-freed .yarn-strand-main {
+  animation: yarn-freed 0.5s ease-out;
+}
+
+@keyframes yarn-freed {
+  from {
+    stroke-width: calc(var(--strand) * 2);
+  }
+}
+
+.yarn-knot {
+  fill: #ef476f;
+  stroke: #ffffff;
+  stroke-width: 1.5px;
+  pointer-events: none;
+}
+
+.yarn-ball {
+  cursor: grab;
+}
+
+.yarn-ball-body {
+  transition: transform 0.15s;
+}
+
+.yarn-ball.is-lifted .yarn-ball-body {
+  transform: scale(1.2);
+}
+
+.yarn-ball.is-lifted .yarn-ball-shadow {
+  transform: translate(3px, 6px);
+}
+
+.yarn-ball-shadow {
+  fill: #4a3550;
+  opacity: 0.16;
+}
+
+.yarn-ball .yarn-worry,
+.yarn-ball.is-worried .yarn-smile {
+  display: none;
+}
+
+.yarn-ball.is-worried .yarn-worry {
+  display: inline;
+}
+
+/* Solved: every ball hops, one after the other. */
+.yarn-board.is-solved .yarn-ball-body {
+  animation: yarn-hop 0.55s cubic-bezier(0.3, 1.6, 0.5, 1) var(--delay) 2 alternate;
+}
+
+@keyframes yarn-hop {
+  to {
+    transform: translateY(-10px) scale(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yarn-board.is-solved .yarn-ball-body,
+  .yarn-strand.just-freed .yarn-strand-main,
+  .yarn-end-panel > * {
+    animation: none;
+  }
+}
+
+/* ----------------------------------------------- */
+/* CONTROLS AND ENDING                             */
+/* ----------------------------------------------- */
+
+.yarn-controls {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 12px 16px 28px;
+}
+
+.yarn-end-panel {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+
+.yarn-end-panel > * {
+  animation: yarn-end-in 0.45s cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+}
+
+.yarn-end-panel > :nth-child(2) { animation-delay: 0.12s; }
+.yarn-end-panel > :nth-child(3) { animation-delay: 0.24s; }
+.yarn-end-panel > :nth-child(4) { animation-delay: 0.36s; }
+
+@keyframes yarn-end-in {
+  from {
+    transform: translateY(14px) scale(0.9);
+    opacity: 0;
+  }
+}
+
+.yarn-stars {
+  margin: 0;
+  font-size: 2rem;
+  color: #f2b705;
+  letter-spacing: 4px;
+}
+
+.yarn-end {
+  margin: 0;
+  font-weight: 800;
+  font-size: 1.1rem;
+  text-align: center;
+}

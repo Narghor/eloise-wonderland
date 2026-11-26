@@ -10,6 +10,10 @@ import { loadNap } from './games/catNap/napSave';
 import { sleepingCat } from './games/catNap/napArt';
 import { loadBus } from './games/bus/busSave';
 import { busIcon } from './games/bus/busArt';
+import { loadDucks } from './games/ducks/duckSave';
+import { duckIcon } from './games/ducks/duckArt';
+import { loadYarn } from './games/yarn/yarnSave';
+import { yarnIcon } from './games/yarn/yarnArt';
 import { companionPortrait } from './companion/companionArt';
 import { loadCompanion } from './companion/companionSave';
 import { loadCasino, formatChips } from './games/casino/chips';
@@ -126,7 +130,7 @@ export function renderHome(root: HTMLElement): () => void {
 /** Games outside the daily challenge rotation, shown first in their family. */
 function leadingTiles(title: string): HTMLElement[] {
   if (title === 'Création') return [gardenTile(), pixelArtTile(), coloringBookTile(), origamiTile()];
-  if (title === 'Réflexion') return [catNapTile(), busTile()];
+  if (title === 'Réflexion') return [catNapTile(), busTile(), ducksTile(), yarnTile()];
   return [];
 }
 
@@ -221,6 +225,26 @@ function busTile(): HTMLElement {
   if (bus.current) progress = `Niveau ${bus.current.number} en cours`;
   else if (bus.ridesDone > 0) progress = bus.ridesDone === 1 ? '1 niveau' : `${bus.ridesDone} niveaux`;
   return tile('#/bus', icon, 'Bus Bazar', progress);
+}
+
+function ducksTile(): HTMLElement {
+  const ducks = loadDucks();
+  const icon = el('span', { class: 'game-card-icon is-ducks', 'aria-hidden': 'true' });
+  icon.innerHTML = duckIcon();
+  let progress = 'À découvrir';
+  if (ducks.current) progress = `Pré n°${ducks.current.number} en cours`;
+  else if (ducks.meadowsDone > 0) progress = ducks.meadowsDone === 1 ? '1 pré' : `${ducks.meadowsDone} prés`;
+  return tile('#/canetons', icon, 'Canetons pressés', progress);
+}
+
+function yarnTile(): HTMLElement {
+  const yarn = loadYarn();
+  const icon = el('span', { class: 'game-card-icon is-yarn', 'aria-hidden': 'true' });
+  icon.innerHTML = yarnIcon();
+  let progress = 'À découvrir';
+  if (yarn.current) progress = `Panier n°${yarn.current.number} en cours`;
+  else if (yarn.basketsDone > 0) progress = yarn.basketsDone === 1 ? '1 panier' : `${yarn.basketsDone} paniers`;
+  return tile('#/pelotes', icon, 'Pelotes emmêlées', progress);
 }
 
 function origamiTile(): HTMLElement {

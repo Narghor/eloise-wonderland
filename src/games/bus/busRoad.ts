@@ -52,11 +52,6 @@ export interface Road {
    */
   gate: { x: number; y: number; turn: number; leaveS: number; enterS: number };
   bounds: { minX: number; minY: number; maxX: number; maxY: number };
-  /**
-   * The crowd presses against the road: each cell belongs to the nearest stretch of road that faces
-   * it, and `behind[cell]` is the next cell away from that road in the same file (-1 at the end).
-   */
-  behind: Int32Array;
 }
 
 interface Facing {
@@ -176,7 +171,6 @@ function makeRoad(plan: RoadPlan, W: number, H: number): Road {
     push(-gap - between, H + gap + between, gap + between);
   }
   const road = finish(corners, width);
-  road.behind = files(road.spots, plan, W, H);
   return road;
 }
 
@@ -274,54 +268,7 @@ function finish(corners: Corner[], width: number): Road {
     bounds.minY = Math.min(bounds.minY, p.y - width / 2);
     bounds.maxY = Math.max(bounds.maxY, p.y + width / 2);
   }
-  return { spots: ordered, pieces, length, width, gate, bounds, behind: new Int32Array(0) };
-}
-
-/** One step into the crowd for each way of looking (up, left, right, down). */
-const STEPS: readonly [number, number][] = [
-  [0, -1],
-  [-1, 0],
-  [1, 0],
-  [0, 1],
-];
-
-/**
- * Splits the crowd into files, each pressed against the stretch of road nearest to it: the road
- * below first when two are as near, then the sides, then above.
- */
-function files(spots: RoadSpot[], plan: RoadPlan, W: number, H: number): Int32Array {
-  const road = new Set(roadCells(plan, W, H));
-  const best = new Float64Array(W * H).fill(Infinity);
-  const look = new Int8Array(W * H).fill(-1);
-  const rank = [0, 1, 1, 2];
-  for (const spot of spots) {
-    if (spot.look < 0) continue;
-    const [dx, dy] = STEPS[spot.look];
-    let col = dx === 0 ? spot.line : spot.from;
-    let row = dx === 0 ? spot.from : spot.line;
-    for (let k = 0; col >= 0 && col < W && row >= 0 && row < H; k++) {
-      const cell = row * W + col;
-      if (road.has(cell)) break;
-      const score = k * 4 + rank[spot.look];
-      if (score < best[cell]) {
-        best[cell] = score;
-        look[cell] = spot.look;
-      }
-      col += dx;
-      row += dy;
-    }
-  }
-  const behind = new Int32Array(W * H).fill(-1);
-  for (let cell = 0; cell < W * H; cell++) {
-    if (look[cell] < 0) continue;
-    const [dx, dy] = STEPS[look[cell]];
-    const col = (cell % W) + dx;
-    const row = Math.floor(cell / W) + dy;
-    if (col < 0 || col >= W || row < 0 || row >= H) continue;
-    const next = row * W + col;
-    if (look[next] === look[cell]) behind[cell] = next;
-  }
-  return behind;
+  return { spots: ordered, pieces, length, width, gate, bounds };
 }
 
 /** The point at distance `s` along the loop. */

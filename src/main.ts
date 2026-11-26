@@ -33,6 +33,8 @@ import { renderColoringBook } from './games/coloringBook/bookScreen';
 import { renderCatNap } from './games/catNap/napScreen';
 import { renderFarm } from './games/farm/farmScreen';
 import { renderBus } from './games/bus/busScreen';
+import { renderDucks } from './games/ducks/duckScreen';
+import { renderYarn } from './games/yarn/yarnScreen';
 import { requestPersistentStorage } from './save';
 import { watchForUpdates } from './update';
 
@@ -72,6 +74,8 @@ const routes: Record<string, Screen> = {
   elomew: renderCatNap,
   ferme: renderFarm,
   bus: renderBus,
+  canetons: renderDucks,
+  pelotes: renderYarn,
 };
 
 const root = document.querySelector<HTMLElement>('#app')!;

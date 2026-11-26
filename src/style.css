@@ -634,6 +634,15 @@ a {
   background: #d8efff;
 }
 
+.game-card-icon.is-ducks,
+.game-card-icon.is-yarn {
+  grid-template-columns: auto;
+  place-items: center;
+  width: 69px;
+  height: 69px;
+  padding: 4px;
+}
+
 .game-card-icon.is-coloring-book {
   background: #e9f2ff;
 }

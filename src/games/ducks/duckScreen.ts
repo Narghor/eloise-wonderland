@@ -1,0 +1,145 @@
+import './ducks.css';
+import { el, topBar } from '../../dom';
+import { difficultyName, difficultyPicker } from '../../difficulty';
+import { navigate } from '../../navigation';
+import { newSeed } from '../../random';
+import { DuckGame } from './duckGame';
+import { DUCK_TIERS, generateDucks } from './duckLogic';
+import { duckIcon } from './duckArt';
+import { GONE } from './duckSlide';
+import { loadDucks, placesAfter, saveDucks, type DuckSave } from './duckSave';
+import type { NextMeadow, NextRequest } from './duckWorker';
+
+const PLAY_ROUTE = '#/canetons/jouer';
+
+/** `#/canetons` shows the menu, `#/canetons/jouer` the meadow in progress. */
+export function renderDucks(root: HTMLElement, params: string[]): () => void {
+  const save = loadDucks();
+  const current = save.current;
+  if (params[0] === 'jouer' && current) {
+    const game = new DuckGame(root, save, current, { nextMeadow: () => startMeadow(save) });
+    prepareNext(save);
+    return () => game.dispose();
+  }
+  renderMenu(root, save);
+  prepareNext(save);
+  return () => {};
+}
+
+// -----------------------------------------------
+// THE NEXT MEADOW, MADE IN ADVANCE
+// -----------------------------------------------
+// A tricky meadow is picked among many tries: a worker does it while the player plays or looks at
+// the menu. If it is not ready (or workers are not there), the meadow is made at once.
+
+let live: DuckSave | null = null;
+let worker: Worker | null = null;
+let preparingFor: number | null = null;
+let whenReady: (() => void) | null = null;
+const WAIT_MS = 8000;
+
+function prepareNext(save: DuckSave): void {
+  live = save;
+  if (preparingFor !== null || save.next?.difficulty === save.difficulty) return;
+  try {
+    worker ??= new Worker(new URL('./duckWorker.ts', import.meta.url), { type: 'module' });
+  } catch {
+    return;
+  }
+  worker.onmessage = (event: MessageEvent<NextMeadow>) => {
+    preparingFor = null;
+    if (!live) return;
+    live.next = { difficulty: event.data.difficulty, level: event.data.level };
+    saveDucks(live);
+    const go = whenReady;
+    whenReady = null;
+    if (go) go();
+    else prepareNext(live);
+  };
+  worker.onerror = () => {
+    preparingFor = null;
+    const go = whenReady;
+    whenReady = null;
+    go?.();
+  };
+  preparingFor = save.difficulty;
+  const request: NextRequest = { difficulty: save.difficulty, seed: newSeed() };
+  worker.postMessage(request);
+}
+
+/** `onWait`: told when the meadow is still being chosen in the background. */
+function startMeadow(save: DuckSave, onWait?: () => void, patient = true): void {
+  const difficulty = save.difficulty;
+  if (patient && save.next?.difficulty !== difficulty && preparingFor === difficulty) {
+    if (whenReady) return;
+    onWait?.();
+    const go = () => {
+      if (!location.hash.startsWith('#/canetons')) return;
+      startMeadow(live ?? save, undefined, false);
+    };
+    const timer = window.setTimeout(() => {
+      whenReady = null;
+      go();
+    }, WAIT_MS);
+    whenReady = () => {
+      window.clearTimeout(timer);
+      go();
+    };
+    return;
+  }
+  const level = save.next?.difficulty === difficulty ? save.next.level : generateDucks(DUCK_TIERS[difficulty], newSeed());
+  save.next = null;
+  save.current = { number: save.meadowsDone + 1, difficulty, level, taps: [], takeBacks: 0 };
+  saveDucks(save);
+  navigate(PLAY_ROUTE);
+}
+
+function renderMenu(root: HTMLElement, save: DuckSave): void {
+  const menu = el('main', { class: 'ducks-menu' });
+  if (save.current) {
+    const left = placesAfter(save.current.level, save.current.taps)?.filter((place) => place !== GONE).length ?? 0;
+    menu.append(menuCard('Reprendre mon pré', `Pré n°${save.current.number} · encore ${left} famille${left > 1 ? 's' : ''}`, () => (location.hash = PLAY_ROUTE)));
+  }
+  const tier = DUCK_TIERS[save.difficulty];
+  const best = save.bestStars[save.difficulty];
+  const newMeadow = menuCard(`Pré n°${save.meadowsDone + 1}`, `${difficultyName(save.difficulty)} · ${tier.cols} × ${tier.rows} cases, files jusqu’à ${tier.maxLen} canards`, () => {
+    if (save.current && !confirm('Abandonner le pré en cours ?')) return;
+    startMeadow(save, () => {
+      newMeadow.disabled = true;
+      const hint = newMeadow.querySelector('.menu-card-hint');
+      if (hint) hint.textContent = 'Je prépare un pré bien rusé…';
+    });
+  });
+  menu.append(
+    difficultyPicker(save.difficulty, (difficulty) => {
+      save.difficulty = difficulty;
+      saveDucks(save);
+      root.replaceChildren();
+      renderMenu(root, save);
+      prepareNext(save);
+    }),
+    newMeadow,
+    el('p', {
+      class: 'ducks-menu-note',
+      text:
+        save.meadowsDone === 0
+          ? 'Emmène toutes les familles de canards à la mare. Attention : une famille bloquée avance jusqu’au canard devant elle et s’arrête là !'
+          : `${save.meadowsDone} pré${save.meadowsDone > 1 ? 's' : ''} vidé${save.meadowsDone > 1 ? 's' : ''}` +
+            (best > 0 ? ` · meilleur score ici : ${'★'.repeat(best)}${'☆'.repeat(3 - best)}` : ''),
+    }),
+  );
+  root.append(el('div', { class: 'ducks-screen' }, topBar('Canetons pressés'), menu));
+}
+
+function menuCard(title: string, hint: string, onClick: () => void): HTMLButtonElement {
+  const icon = el('span', { class: 'ducks-menu-icon', 'aria-hidden': 'true' });
+  icon.innerHTML = duckIcon();
+  const card = el(
+    'button',
+    { class: 'menu-card', type: 'button' },
+    icon,
+    el('span', { class: 'menu-card-text' }, el('strong', { text: title }), el('span', { class: 'menu-card-hint', text: hint })),
+  );
+  card.addEventListener('click', onClick);
+  return card;
+}

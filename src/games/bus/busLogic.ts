@@ -10,8 +10,8 @@ import { isPattern, PATTERN_KINDS, patternId, patternModel } from './busPatterns
 // A picture is made of a crowd of little people, one per pixel, each of a colour. A road loops by
 // it, sometimes all around it, sometimes into it through notches. Buses wait in a few columns below;
 // touched, the front bus of a column drives onto the road and goes round and round. Facing each line
-// it passes, it takes the first person of that line if they wear its colour, and the people behind
-// close up against the road. Its number is the seats left: at 0 it drives away. The road holds only a few buses;
+// it passes, it takes the first person of that line if they wear its colour, and the next ones too as long
+// as they wear it and it has seats. The crowd falls down to fill every hole, like sand. Its number is the seats left: at 0 it drives away. The road holds only a few buses;
 // three buses of a colour on the road merge into one. A full road where nobody boards for a whole
 // lap is a traffic jam.
 
@@ -66,8 +66,8 @@ export interface FlowState {
 }
 
 export type FlowEvent =
-  /** `moves`: the people behind closing up against the road, from cell to cell, front first. */
-  | { kind: 'board'; bus: number; cell: number; color: number; moves: [number, number][] }
+  /** `moves`: the people above falling down, from cell to cell. `rank`: 0 for the first to board at this place, then 1, 2… */
+  | { kind: 'board'; bus: number; cell: number; color: number; moves: [number, number][]; rank: number }
   | { kind: 'full'; bus: number }
   | { kind: 'merge'; into: number; from: number[] };
 
@@ -109,22 +109,20 @@ export function firstInLine(cells: readonly number[], width: number, height: num
 }
 
 /**
- * The person at `cell` boards: everyone behind them in their file closes up against the road, gaps
- * included. Returns the moves, from and to, front first.
+ * The person at `cell` boards: everyone above them in their column slides down, all the way, onto
+ * the bottom of the picture or the top of a notch. Nobody ever has a free place under them. Returns
+ * the moves, from and to, lowest first.
  */
-function closeUp(cells: number[], behind: Int32Array, cell: number): [number, number][] {
+function fall(cells: number[], width: number, cell: number): [number, number][] {
   cells[cell] = EMPTY;
-  const places = [cell];
-  for (let next = behind[cell]; next >= 0; next = behind[next]) places.push(next);
   const moves: [number, number][] = [];
-  let free = 0;
-  for (const from of places) {
-    if (cells[from] < 0) continue;
-    const to = places[free++];
-    if (to === from) continue;
-    cells[to] = cells[from];
-    cells[from] = EMPTY;
-    moves.push([from, to]);
+  let hole = cell;
+  for (let above = cell - width; above >= 0 && cells[above] !== ROAD; above -= width) {
+    if (cells[above] === EMPTY) continue;
+    cells[hole] = cells[above];
+    cells[above] = EMPTY;
+    moves.push([above, hole]);
+    hole -= width;
   }
   return moves;
 }
@@ -173,7 +171,7 @@ export function launch(_level: BusLevel, state: FlowState, column: number): Flow
   return [{ kind: 'merge', into: into.id, from: rest.map((other) => other.id) }];
 }
 
-/** Every bus moves one place and takes the person it faces if they wear its colour. */
+/** Every bus moves one place and takes the people it faces while they wear its colour and it has seats. */
 export function step(level: BusLevel, state: FlowState): FlowEvent[] {
   const { width, height } = level.picture;
   const road = roadOf(level);
@@ -183,12 +181,14 @@ export function step(level: BusLevel, state: FlowState): FlowEvent[] {
   for (const bus of state.road) {
     bus.pos = (bus.pos + 1) % spots.length;
     const spot = spots[bus.pos];
-    const cell = firstInLine(state.cells, width, height, spot);
-    if (cell < 0 || state.cells[cell] !== bus.color) continue;
-    const moves = closeUp(state.cells, road.behind, cell);
-    bus.left--;
-    boarded = true;
-    events.push({ kind: 'board', bus: bus.id, cell, color: bus.color, moves });
+    for (let rank = 0; bus.left > 0; rank++) {
+      const cell = firstInLine(state.cells, width, height, spot);
+      if (cell < 0 || state.cells[cell] !== bus.color) break;
+      const moves = fall(state.cells, width, cell);
+      bus.left--;
+      boarded = true;
+      events.push({ kind: 'board', bus: bus.id, cell, color: bus.color, moves, rank });
+    }
     if (bus.left <= 0) events.push({ kind: 'full', bus: bus.id });
   }
   if (events.some((event) => event.kind === 'full')) state.road = state.road.filter((bus) => bus.left > 0);
@@ -387,7 +387,7 @@ export const BUS_TIERS: readonly BusTier[] = [
   {
     modelSize: 15,
     scale: 2,
-    roadCap: 3,
+    roadCap: 2,
     columns: 3,
     buses: 24,
     maxNaiveWins: 1,
@@ -399,7 +399,7 @@ export const BUS_TIERS: readonly BusTier[] = [
   {
     modelSize: 15,
     scale: 3,
-    roadCap: 3,
+    roadCap: 2,
     columns: 3,
     buses: 30,
     maxNaiveWins: 1,
@@ -421,9 +421,10 @@ export const PATIENT_ATTEMPTS = 70;
 const MAX_TICKS = 60000;
 
 /** The picture of a level: a drawing blown up, or a pattern at full size. Returns the model and its scale. */
-function pickPicture(tier: BusTier, random: () => number): { model: PixelModel; scale: number } {
+/** `pattern`: a pattern rather than a drawing (decided once per level). */
+function pickPicture(tier: BusTier, pattern: boolean, random: () => number): { model: PixelModel; scale: number } {
   const size = tier.modelSize * tier.scale;
-  if (random() < PATTERN_SHARE) {
+  if (pattern) {
     const kinds = Object.entries(PATTERN_KINDS).filter(([, kind]) => kind.colors[1] >= tier.minColors);
     const [name, kind] = kinds[Math.floor(random() * kinds.length)];
     const low = Math.max(kind.colors[0], Math.min(tier.minColors, kind.colors[1]));
@@ -459,17 +460,27 @@ function hideSome(level: BusLevel, share: number, seed: number): void {
 
 function findLevel(tier: BusTier, seed: number, attempts: number): { level: BusLevel; scale: number } {
   const random = mulberry32(seed);
-  let fallback: { level: BusLevel; scale: number } | null = null;
+  // The road shape, and a pattern or a drawing, are drawn once, on their own dice: the search for a hard level must not favour some shapes.
+  const shape = tier.shapes[Math.floor(mulberry32(seed ^ 0x2545f491)() * tier.shapes.length)];
+  const pattern = mulberry32(seed ^ 0x68e31da4)() < PATTERN_SHARE;
+  // Short of one hard enough, the hardest found: the one random play wins least.
+  let fallback: { level: BusLevel; scale: number; wins: number } | null = null;
   for (let attempt = 0; attempt < attempts; attempt++) {
-    const { model, scale } = pickPicture(tier, random);
+    const { model, scale } = pickPicture(tier, pattern, random);
     const whole = buildPicture(model, scale);
-    const plan = planOf(tier.shapes[Math.floor(random() * tier.shapes.length)], whole.width, whole.height);
+    const plan = planOf(shape, whole.width, whole.height);
     const level = planBuses(cutRoad(whole, plan), plan, tier, random);
     if (!level) continue;
-    fallback ??= { level, scale };
-    if (naiveWins(level, 6, random) <= tier.maxNaiveWins) return { level, scale };
+    const wins = naiveWins(level, 6, random);
+    if (wins <= tier.maxNaiveWins) return { level, scale };
+    if (!fallback || wins < fallback.wins) fallback = { level, scale, wins };
   }
   return fallback ?? findLevel(tier, seed + 1, attempts);
+}
+
+/** The road under the picture spends half its length away from the crowd: it never gets fewer than 3 places. */
+function roadCapOf(tier: BusTier, plan: RoadPlan): number {
+  return plan.kind === 'under' ? Math.max(3, tier.roadCap) : tier.roadCap;
 }
 
 function planBuses(picture: BusPicture, plan: RoadPlan, tier: BusTier, random: () => number): BusLevel | null {
@@ -478,12 +489,13 @@ function planBuses(picture: BusPicture, plan: RoadPlan, tier: BusTier, random: (
   const average = total / tier.buses;
   const queues: QueuedBus[][] = Array.from({ length: tier.columns }, () => []);
   // The planning game: one column holding the bus about to be made.
-  const level: BusLevel = { picture, queues: [[]], roadCap: tier.roadCap, plan };
+  const roadCap = roadCapOf(tier, plan);
+  const level: BusLevel = { picture, queues: [[]], roadCap, plan };
   const spots = roadOf(level).spots;
   const state = startState(level);
   for (let tick = 0; tick < MAX_TICKS; tick++) {
     if (isCleared(state)) {
-      return { picture, queues, roadCap: tier.roadCap, plan };
+      return { picture, queues, roadCap, plan };
     }
     if (unassigned.some((count) => count > 0)) {
       state.queues[0] = [{ color: 0, seats: 1 }];
