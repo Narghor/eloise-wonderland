@@ -36,7 +36,7 @@ let live: DuckSave | null = null;
 let worker: Worker | null = null;
 let preparingFor: number | null = null;
 let whenReady: (() => void) | null = null;
-const WAIT_MS = 8000;
+const WAIT_MS = 25000;
 
 function prepareNext(save: DuckSave): void {
   live = save;

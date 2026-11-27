@@ -6,7 +6,7 @@ import { newSeed } from '../../random';
 import { YarnGame } from './yarnGame';
 import { YARN_TIERS, ballCount, generateYarn } from './yarnLogic';
 import { yarnIcon } from './yarnArt';
-import { loadYarn, saveYarn, type YarnSave } from './yarnSave';
+import { clock, loadYarn, saveYarn, type YarnSave } from './yarnSave';
 
 const PLAY_ROUTE = '#/pelotes/jouer';
 
@@ -30,7 +30,7 @@ function startBasket(save: YarnSave): void {
     difficulty,
     level,
     balls: level.start.map((point) => ({ ...point })),
-    moves: 0,
+    seconds: 0,
   };
   saveYarn(save);
   navigate(PLAY_ROUTE);
@@ -39,7 +39,7 @@ function startBasket(save: YarnSave): void {
 function renderMenu(root: HTMLElement, save: YarnSave): void {
   const menu = el('main', { class: 'yarn-menu' });
   if (save.current) {
-    menu.append(menuCard('Reprendre ma pelote', `Panier n°${save.current.number} · ${save.current.moves} coup${save.current.moves > 1 ? 's' : ''}`, () => (location.hash = PLAY_ROUTE)));
+    menu.append(menuCard('Reprendre ma pelote', `Panier n°${save.current.number} · ⏱ ${clock(save.current.seconds)}`, () => (location.hash = PLAY_ROUTE)));
   }
   const tier = YARN_TIERS[save.difficulty];
   const best = save.bestStars[save.difficulty];

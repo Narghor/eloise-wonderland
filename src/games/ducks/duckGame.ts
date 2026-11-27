@@ -6,7 +6,7 @@ import { armSoundUnlock, playFanfare, playPlip, playQuack, playSeed, playSplash,
 import { RIBBONS, drawChevron, drawDuck, drawFlower, drawLilyPad } from './duckArt';
 import { DUCK_HELP } from './duckHelp';
 import { DX, DY, directionOf, type DuckLevel } from './duckLogic';
-import { GONE, occupancyOf, solve, tracksOf, walkOf, type Track } from './duckSlide';
+import { GONE, occupancyOf, tracksOf, walkOf, type Track } from './duckSlide';
 import { placesAfter, saveDucks, starsFor, type CurrentMeadow, type DuckSave } from './duckSave';
 
 // -----------------------------------------------
@@ -23,8 +23,6 @@ const SPEED = 7.5;
 const RAMP = 0.15;
 /** Water around the meadow, in cells. */
 const SHORE = 0.9;
-/** Search effort spent checking, after each tap, that the meadow can still be emptied. */
-const STUCK_BUDGET = 3000;
 
 interface Point {
   x: number;
@@ -88,7 +86,6 @@ export class DuckGame {
   private dpr = 1;
   private looping = false;
   private over = false;
-  private stuck = false;
   /** The win waits for the last family to reach the pond. */
   private ending = false;
   private messageTimer = 0;
@@ -126,7 +123,6 @@ export class DuckGame {
     this.canvas.addEventListener('contextmenu', (event) => event.preventDefault());
     window.addEventListener('resize', this.onResize);
     this.fit();
-    this.checkStuck();
     this.refreshHud();
     this.draw(performance.now());
     armSoundUnlock();
@@ -246,11 +242,10 @@ export class DuckGame {
       this.walks.set(f, { kind: 'walk', start: now, from, distance: steps, edge: Infinity, splashed: 0, target: blocker, bumped: false });
       playSeed(steps);
     }
+    // Nothing is said when the meadow can no longer be emptied, not even when nobody can move:
+    // Eloise wants to find out by herself, and start over.
     if (this.places.every((place) => place === GONE)) this.win();
-    else {
-      saveDucks(this.save);
-      this.checkStuck();
-    }
+    else saveDucks(this.save);
     this.refreshHud();
     this.startLoop();
   }
@@ -258,19 +253,27 @@ export class DuckGame {
   /** Takes the last tap back. */
   private undo(): void {
     if (this.over || this.meadow.taps.length === 0) return;
+    const lost = this.takeBack();
     this.meadow.taps.pop();
-    this.meadow.takeBacks++;
     this.resetTo(this.meadow.taps);
-    this.say('Retour en arrière !');
+    this.say(lost ? 'Retour en arrière… une étoile en moins.' : 'Retour en arrière !');
   }
 
   private restart(): void {
     if (this.over || this.meadow.taps.length === 0) return;
-    if (!this.stuck && !confirm('Remettre toutes les familles à leur place de départ ?')) return;
+    const costs = starsFor(this.meadow.takeBacks) > 1;
+    if (!confirm(`Remettre toutes les familles à leur place de départ ?${costs ? ' Tu perdras une étoile.' : ''}`)) return;
+    const lost = this.takeBack();
     this.meadow.taps = [];
-    this.meadow.takeBacks++;
     this.resetTo([]);
-    this.say('Tout le monde reprend sa place.');
+    this.say(lost ? 'Tout le monde reprend sa place… une étoile en moins.' : 'Tout le monde reprend sa place.');
+  }
+
+  /** Counts a take-back; true when it cost a star. */
+  private takeBack(): boolean {
+    const before = starsFor(this.meadow.takeBacks);
+    this.meadow.takeBacks++;
+    return starsFor(this.meadow.takeBacks) < before;
   }
 
   private resetTo(taps: number[]): void {
@@ -278,7 +281,6 @@ export class DuckGame {
     this.walks.clear();
     this.shakes.clear();
     saveDucks(this.save);
-    this.checkStuck();
     this.refreshHud();
     this.draw(performance.now());
   }
@@ -289,22 +291,8 @@ export class DuckGame {
   }
 
   // -----------------------------------------------
-  // STUCK, WON
+  // WON
   // -----------------------------------------------
-
-  /** Tells when the meadow can no longer be emptied (when the search is sure of it). */
-  private checkStuck(): void {
-    const result = solve(this.tracks, this.places, this.level.cols * this.level.rows, STUCK_BUDGET);
-    this.stuck = !result.taps && result.complete;
-    if (this.stuck) {
-      window.clearTimeout(this.messageTimer);
-      this.message.textContent = 'Oh oh… plus aucun moyen de vider le pré. Annule un coup ou recommence !';
-      this.message.classList.add('is-shown', 'is-bad');
-    } else if (this.message.classList.contains('is-bad')) {
-      this.message.classList.remove('is-shown', 'is-bad');
-    }
-    this.undoButton.classList.toggle('is-calling', this.stuck);
-  }
 
   private win(): void {
     this.over = true;
@@ -355,10 +343,8 @@ export class DuckGame {
   }
 
   private say(text: string): void {
-    if (this.stuck) return;
     this.message.textContent = text;
     this.message.classList.add('is-shown');
-    this.message.classList.remove('is-bad');
     window.clearTimeout(this.messageTimer);
     this.messageTimer = window.setTimeout(() => this.message.classList.remove('is-shown'), 1500);
   }

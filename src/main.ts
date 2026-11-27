@@ -35,6 +35,9 @@ import { renderFarm } from './games/farm/farmScreen';
 import { renderBus } from './games/bus/busScreen';
 import { renderDucks } from './games/ducks/duckScreen';
 import { renderYarn } from './games/yarn/yarnScreen';
+import { renderScrews } from './games/screws/screwsScreen';
+import { renderIslands } from './games/islands/islandsScreen';
+import { renderHive } from './games/hive/hiveScreen';
 import { requestPersistentStorage } from './save';
 import { watchForUpdates } from './update';
 
@@ -76,6 +79,9 @@ const routes: Record<string, Screen> = {
   bus: renderBus,
   canetons: renderDucks,
   pelotes: renderYarn,
+  vis: renderScrews,
+  archipel: renderIslands,
+  ruche: renderHive,
 };
 
 const root = document.querySelector<HTMLElement>('#app')!;

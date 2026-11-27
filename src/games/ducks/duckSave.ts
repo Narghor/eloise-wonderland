@@ -42,9 +42,9 @@ export function saveDucks(save: DuckSave): void {
   writeGame(GAME_ID, save);
 }
 
-/** No take-back: 3 stars; up to three: 2 stars; more: 1 star. */
+/** Each take-back (one tap undone, or the meadow started over) costs a star: 3, 2, then 1. */
 export function starsFor(takeBacks: number): number {
-  return takeBacks === 0 ? 3 : takeBacks <= 3 ? 2 : 1;
+  return Math.max(1, 3 - takeBacks);
 }
 
 /** Where every family stands after the taps (GONE once at the pond), or null if a tap does nothing. */

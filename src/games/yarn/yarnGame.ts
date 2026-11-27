@@ -6,7 +6,7 @@ import { armSoundUnlock, playChime, playFanfare, playPluck, playPop, playSeed } 
 import { ballSvg, blanketPattern, darker, paletteOf } from './yarnArt';
 import { YARN_HELP } from './yarnHelp';
 import { tangles, type Point } from './yarnLogic';
-import { saveYarn, starLimits, starsFor, type CurrentBasket, type YarnSave } from './yarnSave';
+import { clock, saveYarn, starLimits, starsFor, type CurrentBasket, type YarnSave } from './yarnSave';
 
 // -----------------------------------------------
 // ONE BASKET OF TANGLED YARN
@@ -14,6 +14,8 @@ import { saveYarn, starLimits, starsFor, type CurrentBasket, type YarnSave } fro
 
 const SVG = 'http://www.w3.org/2000/svg';
 const MAX_UNDO = 300;
+/** The clock is saved this often while it runs, in ms. */
+const SAVE_CLOCK_MS = 5000;
 const CONFETTI = ['#ff8fb1', '#ffc857', '#6cc4ff', '#b18cff', '#5fd3a4', '#ff7b7b'];
 
 interface YarnActions {
@@ -61,10 +63,14 @@ export class YarnGame {
   private readonly knots: SVGCircleElement[] = [];
   private readonly colors: string[];
   private readonly knotCount = el('span', { class: 'yarn-pill' });
-  private readonly moveCount = el('span', { class: 'yarn-pill yarn-pill-moves' });
+  private readonly timeEl = el('span', { class: 'yarn-pill yarn-pill-time' });
   private readonly controls = el('div', { class: 'yarn-controls' });
   private readonly undoButton = el('button', { class: 'button button-secondary', type: 'button' }, '↶ Annuler');
   private readonly undoStack: { ball: number; from: Point }[] = [];
+  /** When the clock was last started (performance.now()), or null while it is stopped. */
+  private since: number | null = null;
+  private ticker = 0;
+  private savedClockAt = 0;
   private width = 360;
   private height = 480;
   private radius = 18;
@@ -98,7 +104,7 @@ export class YarnGame {
         'div',
         { class: 'yarn-screen yarn-play' },
         topBar(`Panier n°${basket.number} · ${difficultyName(basket.difficulty)}`, helpSlot(YARN_HELP)),
-        el('div', { class: 'yarn-hud' }, this.knotCount, this.moveCount),
+        el('div', { class: 'yarn-hud' }, this.knotCount, this.timeEl),
         el('div', { class: 'yarn-stage' }, this.board),
         this.controls,
       ),
@@ -109,8 +115,11 @@ export class YarnGame {
     this.board.addEventListener('pointercancel', this.onPointerUp);
     this.board.addEventListener('contextmenu', (event) => event.preventDefault());
     window.addEventListener('resize', this.onResize);
+    document.addEventListener('visibilitychange', this.onVisibility);
     this.fit();
     this.render();
+    // A basket taken up again: the clock goes on at once.
+    if (basket.seconds > 0) this.startClock();
     armSoundUnlock();
     openHelpOnFirstVisit(YARN_HELP);
   }
@@ -118,6 +127,64 @@ export class YarnGame {
   dispose(): void {
     this.looping = false;
     window.removeEventListener('resize', this.onResize);
+    document.removeEventListener('visibilitychange', this.onVisibility);
+    if (!this.over) {
+      this.stopClock();
+      saveYarn(this.save);
+    }
+  }
+
+  // -----------------------------------------------
+  // THE CLOCK
+  // -----------------------------------------------
+  // It starts with the first ball touched and only runs while the basket is on screen.
+
+  private secondsNow(): number {
+    return this.basket.seconds + (this.since === null ? 0 : (performance.now() - this.since) / 1000);
+  }
+
+  private startClock(): void {
+    if (this.over || this.since !== null || document.hidden) return;
+    this.since = performance.now();
+    this.savedClockAt = this.since;
+    this.ticker = window.setInterval(() => {
+      this.refreshClock();
+      if (performance.now() - this.savedClockAt > SAVE_CLOCK_MS) {
+        this.bankClock();
+        saveYarn(this.save);
+      }
+    }, 250);
+  }
+
+  /** Puts the time run so far into the save, the clock still running. */
+  private bankClock(): void {
+    if (this.since === null) return;
+    const now = performance.now();
+    this.basket.seconds += (now - this.since) / 1000;
+    this.since = now;
+    this.savedClockAt = now;
+  }
+
+  private stopClock(): void {
+    if (this.since === null) return;
+    this.basket.seconds = this.secondsNow();
+    this.since = null;
+    window.clearInterval(this.ticker);
+  }
+
+  private readonly onVisibility = (): void => {
+    if (document.hidden) {
+      if (this.since === null) return;
+      this.stopClock();
+      saveYarn(this.save);
+    } else if (this.basket.seconds > 0) this.startClock();
+  };
+
+  private refreshClock(): void {
+    const seconds = this.secondsNow();
+    const [three, two] = starLimits(this.colors.length);
+    const goal = seconds <= three ? ` · ★★★ jusqu’à ${clock(three)}` : seconds <= two ? ` · ★★ jusqu’à ${clock(two)}` : '';
+    this.timeEl.textContent = `⏱ ${clock(seconds)}${goal}`;
   }
 
   // -----------------------------------------------
@@ -157,7 +224,6 @@ export class YarnGame {
     restart.addEventListener('click', () => {
       if (this.over || !confirm('Remettre toutes les pelotes à leur place de départ ?')) return;
       this.basket.balls = this.basket.level.start.map((point) => ({ ...point }));
-      this.basket.moves = 0;
       this.undoStack.length = 0;
       saveYarn(this.save);
       this.render();
@@ -221,6 +287,7 @@ export class YarnGame {
     // The lifted ball goes over the others.
     this.ballLayer.append(this.balls[best]);
     this.balls[best].classList.add('is-lifted');
+    this.startClock();
     playPop();
   };
 
@@ -249,7 +316,6 @@ export class YarnGame {
     const to = this.basket.balls[drag.ball];
     const moved = Math.hypot((to.x - drag.from.x) * this.width, (to.y - drag.from.y) * this.height) > 4;
     if (moved) {
-      this.basket.moves++;
       this.undoStack.push({ ball: drag.ball, from: drag.from });
       if (this.undoStack.length > MAX_UNDO) this.undoStack.shift();
       playSeed(2);
@@ -258,14 +324,16 @@ export class YarnGame {
     }
     const knots = this.render();
     if (moved && knots === 0) this.win();
-    else saveYarn(this.save);
+    else {
+      this.bankClock();
+      saveYarn(this.save);
+    }
   };
 
   private undo(): void {
     const last = this.undoStack.pop();
     if (!last || this.over) return;
     this.basket.balls[last.ball] = last.from;
-    this.basket.moves = Math.max(0, this.basket.moves - 1);
     saveYarn(this.save);
     this.render();
   }
@@ -333,8 +401,7 @@ export class YarnGame {
     this.lastKnots = knots;
     this.knotCount.textContent = knots === 0 ? '✨ Démêlé !' : `🧶 ${knots} nœud${knots > 1 ? 's' : ''}`;
     this.knotCount.classList.toggle('is-done', knots === 0);
-    const [three] = starLimits(this.colors.length);
-    this.moveCount.textContent = `${this.basket.moves} coup${this.basket.moves > 1 ? 's' : ''}` + (this.basket.moves <= three ? ` · ★★★ jusqu’à ${three}` : '');
+    this.refreshClock();
     this.undoButton.disabled = this.undoStack.length === 0 || this.over;
     return knots;
   }
@@ -344,9 +411,10 @@ export class YarnGame {
   // -----------------------------------------------
 
   private win(): void {
+    this.stopClock();
     this.over = true;
     const balls = this.colors.length;
-    const stars = starsFor(this.basket.moves, balls);
+    const stars = starsFor(this.basket.seconds, balls);
     const difficulty = this.basket.difficulty;
     this.save.basketsDone++;
     this.save.bestStars[difficulty] = Math.max(this.save.bestStars[difficulty], stars);
@@ -369,7 +437,7 @@ export class YarnGame {
         'div',
         { class: 'yarn-end-panel' },
         el('p', { class: 'yarn-stars', text: '★'.repeat(stars) + '☆'.repeat(3 - stars) }),
-        el('p', { class: 'yarn-end', text: `Tout est démêlé, en ${this.basket.moves} coup${this.basket.moves > 1 ? 's' : ''} !` }),
+        el('p', { class: 'yarn-end', text: `Tout est démêlé en ${clock(this.basket.seconds)} !` }),
         levelReward(stars, difficulty),
         el('div', { class: 'button-row' }, next, el('a', { class: 'button button-secondary', href: '#/pelotes' }, 'Menu')),
       ),

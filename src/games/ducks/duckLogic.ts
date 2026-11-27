@@ -27,7 +27,8 @@ export const DUCK_TIERS: Record<Difficulty, TrickyTier> = {
   1: { cols: 6, rows: 8, minLen: 2, maxLen: 4, fill: 0.85, choices: 8, target: 0.25, turns: 200 },
   2: { cols: 8, rows: 10, minLen: 2, maxLen: 5, fill: 0.88, choices: 8, target: 0.4, turns: 250 },
   3: { cols: 9, rows: 12, minLen: 2, maxLen: 6, fill: 0.9, choices: 8, target: 0.55, turns: 300 },
-  4: { cols: 11, rows: 14, minLen: 2, maxLen: 7, fill: 0.9, choices: 8, target: 0.7, turns: 300 },
+  // Expert is hardened against a wiser player (see TrickyTier.wise): Eloise found the hasty one too easy.
+  4: { cols: 11, rows: 14, minLen: 2, maxLen: 7, fill: 0.9, choices: 8, target: 0.75, turns: 400, wise: true },
 };
 
 export function generateDucks(tier: TrickyTier, seed: number): DuckLevel {

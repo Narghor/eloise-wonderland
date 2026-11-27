@@ -14,6 +14,12 @@ import { loadDucks } from './games/ducks/duckSave';
 import { duckIcon } from './games/ducks/duckArt';
 import { loadYarn } from './games/yarn/yarnSave';
 import { yarnIcon } from './games/yarn/yarnArt';
+import { loadScrews } from './games/screws/screwsSave';
+import { screwsIcon } from './games/screws/screwsArt';
+import { loadIslands } from './games/islands/islandsSave';
+import { islandsIcon } from './games/islands/islandsArt';
+import { loadHive } from './games/hive/hiveSave';
+import { hiveIcon } from './games/hive/hiveArt';
 import { companionPortrait } from './companion/companionArt';
 import { loadCompanion } from './companion/companionSave';
 import { loadCasino, formatChips } from './games/casino/chips';
@@ -130,7 +136,7 @@ export function renderHome(root: HTMLElement): () => void {
 /** Games outside the daily challenge rotation, shown first in their family. */
 function leadingTiles(title: string): HTMLElement[] {
   if (title === 'Création') return [gardenTile(), pixelArtTile(), coloringBookTile(), origamiTile()];
-  if (title === 'Réflexion') return [catNapTile(), busTile(), ducksTile(), yarnTile()];
+  if (title === 'Réflexion') return [catNapTile(), busTile(), ducksTile(), yarnTile(), screwsTile(), islandsTile(), hiveTile()];
   return [];
 }
 
@@ -245,6 +251,36 @@ function yarnTile(): HTMLElement {
   if (yarn.current) progress = `Panier n°${yarn.current.number} en cours`;
   else if (yarn.basketsDone > 0) progress = yarn.basketsDone === 1 ? '1 panier' : `${yarn.basketsDone} paniers`;
   return tile('#/pelotes', icon, 'Pelotes emmêlées', progress);
+}
+
+function screwsTile(): HTMLElement {
+  const screws = loadScrews();
+  const icon = el('span', { class: 'game-card-icon is-screws', 'aria-hidden': 'true' });
+  icon.innerHTML = screwsIcon();
+  let progress = 'À découvrir';
+  if (screws.current) progress = `Niveau ${screws.current.number} en cours`;
+  else if (screws.boardsDone > 0) progress = screws.boardsDone === 1 ? '1 niveau' : `${screws.boardsDone} niveaux`;
+  return tile('#/vis', icon, 'Vis à vis', progress);
+}
+
+function islandsTile(): HTMLElement {
+  const islands = loadIslands();
+  const icon = el('span', { class: 'game-card-icon is-islands', 'aria-hidden': 'true' });
+  icon.innerHTML = islandsIcon();
+  let progress = 'À découvrir';
+  if (islands.current) progress = `Archipel n°${islands.current.number} en cours`;
+  else if (islands.archipelagosDone > 0) progress = islands.archipelagosDone === 1 ? '1 archipel' : `${islands.archipelagosDone} archipels`;
+  return tile('#/archipel', icon, 'Archipel', progress);
+}
+
+function hiveTile(): HTMLElement {
+  const hive = loadHive();
+  const icon = el('span', { class: 'game-card-icon is-hive', 'aria-hidden': 'true' });
+  icon.innerHTML = hiveIcon();
+  let progress = 'À découvrir';
+  if (hive.current) progress = `Ruche n°${hive.current.number} en cours`;
+  else if (hive.hivesDone > 0) progress = hive.hivesDone === 1 ? '1 ruche' : `${hive.hivesDone} ruches`;
+  return tile('#/ruche', icon, 'La Ruche', progress);
 }
 
 function origamiTile(): HTMLElement {

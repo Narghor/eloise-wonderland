@@ -18,6 +18,15 @@ interface Update {
 
 const UPDATES: Update[] = [
   {
+    id: '2026-11-27-vis-archipel-ruche',
+    date: '27 novembre',
+    news: [
+      '🔩 Nouveau jeu : Vis à vis ! Des plaques de couleur empilées tiennent par des vis. Dévisse celles que rien ne recouvre : chacune file dans la boîte de sa couleur, sinon elle attend dans la réserve. Une plaque sans vis tombe… mais si la réserve déborde, c’est perdu !',
+      '🏝️ Nouveau jeu : Archipel ! Relie toutes les îles par des ponts, autant que le chiffre de chaque île, sans jamais croiser deux ponts. Chaque archipel n’a qu’une seule solution, et chaque erreur coûte un cœur.',
+      '🐝 Nouveau jeu : La Ruche ! Pose des piles de tuiles dans la ruche : les couleurs pareilles se rejoignent toutes seules, et 10 tuiles d’une même couleur s’envolent. Garde de la place, et fais fondre le miel qui colle certaines alvéoles !',
+    ],
+  },
+  {
     id: '2026-11-26-canetons-pelotes',
     date: '26 novembre',
     news: [

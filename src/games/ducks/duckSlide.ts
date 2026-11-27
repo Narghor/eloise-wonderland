@@ -357,6 +357,8 @@ export interface TrickyTier extends SlideTier {
   target: number;
   /** Turns tried at most. */
   turns: number;
+  /** The player measured is a little wiser: when nobody can leave, it walks a family that lets another one leave, if there is one. */
+  wise?: boolean;
 }
 
 /** Families still stuck when only leaving is allowed: how many walks the meadow asks for, roughly. */
@@ -369,14 +371,18 @@ export function stuckWithoutWalking(tracks: readonly Track[], cellCount: number)
   }
 }
 
-function hastyFailures(tracks: readonly Track[], cellCount: number, random: () => number, tries: number): number {
+function hastyFailures(tracks: readonly Track[], cellCount: number, random: () => number, tries: number, wise = false): number {
   let failures = 0;
   for (let k = 0; k < tries; k++) {
     let places = tracks.map(() => 0);
     for (;;) {
       if (places.every((place) => place === GONE)) break;
       const { leaving, walking } = movable(tracks, places, cellCount);
-      const pool = leaving.length > 0 ? leaving : walking;
+      let pool = leaving.length > 0 ? leaving : walking;
+      if (wise && leaving.length === 0) {
+        const opening = walking.filter((f) => movable(tracks, afterTap(tracks, places, f, cellCount)!, cellCount).leaving.length > 0);
+        if (opening.length > 0) pool = opening;
+      }
       if (pool.length === 0) {
         failures++;
         break;
@@ -394,7 +400,7 @@ export function trickyMeadow(tier: TrickyTier, random: () => number): number[][]
     const made = harden(tier, random);
     const better = !best || (made.stuck > 0 && best.stuck === 0) || ((made.stuck > 0) === (best.stuck > 0) && made.score > best.score);
     if (better) best = made;
-    if (best!.stuck > 0 && best!.score >= tier.target * 0.6) break;
+    if (best!.stuck > 0 && best!.score >= tier.target * (tier.wise ? 1 : 0.6)) break;
   }
   return best!.families;
 }
@@ -406,14 +412,14 @@ function harden(tier: TrickyTier, random: () => number): { families: number[][];
   while (!built) built = buildBackwards(tier, random);
   let families: number[][] = built;
   let tracks = tracksOf(families, cols, rows);
-  let score = hastyFailures(tracks, cellCount, random, 24);
+  let score = hastyFailures(tracks, cellCount, random, 24, tier.wise);
   let stuck = stuckWithoutWalking(tracks, cellCount);
   for (let turn = 0; turn < tier.turns && (score < tier.target || stuck === 0); turn++) {
     const next = families.map((family) => [...family]);
     next[Math.floor(random() * next.length)].reverse();
     const nextTracks = tracksOf(next, cols, rows);
     if (!solve(nextTracks, nextTracks.map(() => 0), cellCount, 4000).taps) continue;
-    const nextScore = hastyFailures(nextTracks, cellCount, random, 24);
+    const nextScore = hastyFailures(nextTracks, cellCount, random, 24, tier.wise);
     const nextStuck = stuckWithoutWalking(nextTracks, cellCount);
     // A meadow that needs no walk at all is never kept over one that does.
     if ((nextStuck > 0) < (stuck > 0)) continue;
@@ -424,5 +430,5 @@ function harden(tier: TrickyTier, random: () => number): { families: number[][];
       stuck = nextStuck;
     }
   }
-  return { families, score: hastyFailures(tracks, cellCount, random, 48), stuck };
+  return { families, score: hastyFailures(tracks, cellCount, random, 48, tier.wise), stuck };
 }

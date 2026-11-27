@@ -341,6 +341,8 @@ export interface BusTier {
   minColors: number;
   /** Share of the waiting buses (not the front ones) that are mystery buses. */
   mystery: number;
+  /** Jams the careful player (wiseJams) must suffer for the level to be kept; the most found otherwise. */
+  minWiseJams?: number;
 }
 
 /** Road shapes. Under the picture with notches; all around it, notches from the bottom or the top; a horseshoe. */
@@ -407,6 +409,8 @@ export const BUS_TIERS: readonly BusTier[] = [
     shapes: [AROUND_SNAKE, AROUND_TOP, UNDER_MIDDLE, UNDER_LEFT, UNDER_RIGHT, UNDER_TWO, UNDER_SHALLOW, HORSESHOE_NOTCH],
     minColors: 6,
     mystery: 0.33,
+    // Eloise found Expert a bit easy: even a careful player must get caught once.
+    minWiseJams: 1,
   },
 ];
 
@@ -464,7 +468,8 @@ function findLevel(tier: BusTier, seed: number, attempts: number): { level: BusL
   const shape = tier.shapes[Math.floor(mulberry32(seed ^ 0x2545f491)() * tier.shapes.length)];
   const pattern = mulberry32(seed ^ 0x68e31da4)() < PATTERN_SHARE;
   // Short of one hard enough, the hardest found: the one random play wins least.
-  let fallback: { level: BusLevel; scale: number; wins: number } | null = null;
+  let fallback: { level: BusLevel; scale: number; wins: number; wise: number } | null = null;
+  const wanted = tier.minWiseJams ?? 0;
   for (let attempt = 0; attempt < attempts; attempt++) {
     const { model, scale } = pickPicture(tier, pattern, random);
     const whole = buildPicture(model, scale);
@@ -472,8 +477,11 @@ function findLevel(tier: BusTier, seed: number, attempts: number): { level: BusL
     const level = planBuses(cutRoad(whole, plan), plan, tier, random);
     if (!level) continue;
     const wins = naiveWins(level, 6, random);
-    if (wins <= tier.maxNaiveWins) return { level, scale };
-    if (!fallback || wins < fallback.wins) fallback = { level, scale, wins };
+    const wise = wanted > 0 ? wiseJams(level) : 0;
+    if (wins <= tier.maxNaiveWins && wise >= wanted) return { level, scale };
+    // Short of that, the careful player's jams count first (capped at what is wanted), then the random play's wins.
+    const better = !fallback || Math.min(wise, wanted) > Math.min(fallback.wise, wanted) || (Math.min(wise, wanted) === Math.min(fallback.wise, wanted) && wins < fallback.wins);
+    if (better) fallback = { level, scale, wins, wise };
   }
   return fallback ?? findLevel(tier, seed + 1, attempts);
 }
@@ -551,4 +559,45 @@ export function naiveWins(level: BusLevel, games: number, random: () => number =
     }
   }
   return wins;
+}
+
+/**
+ * Jams (0 to 3) of a careful player: it sends a bus only when the road is empty or its buses have
+ * gone most of a lap without anyone boarding, and picks the front bus that most people face (or one
+ * that joins a bus of its colour on the road). A jam gives the road one more place, as in the game.
+ */
+export function wiseJams(level: BusLevel): number {
+  const state = startState(level);
+  const lap = roadOf(level).spots.length;
+  const { width, height } = level.picture;
+  let jams = 0;
+  for (let tick = 0; tick < MAX_TICKS; tick++) {
+    if (isCleared(state)) return jams;
+    if (state.road.length === 0 || state.idle >= lap * 0.6) {
+      const facing = level.picture.colors.map(() => 0);
+      for (const spot of roadOf(level).spots) {
+        const cell = firstInLine(state.cells, width, height, spot);
+        if (cell >= 0) facing[state.cells[cell]]++;
+      }
+      let best = -1;
+      let bestScore = -1;
+      state.queues.forEach((queue, column) => {
+        if (launchRefusal(level, state, column) !== null) return;
+        const color = queue[0].color;
+        const score = facing[color] + (state.road.some((bus) => bus.color === color) ? 1000 : 0);
+        if (score > bestScore) {
+          bestScore = score;
+          best = column;
+        }
+      });
+      if (best >= 0) launch(level, state, best);
+    }
+    step(level, state);
+    if (isJammed(level, state)) {
+      if (++jams >= 3) return jams;
+      state.roadCap++;
+      state.idle = 0;
+    }
+  }
+  return 3;
 }

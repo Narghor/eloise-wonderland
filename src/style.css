@@ -635,7 +635,10 @@ a {
 }
 
 .game-card-icon.is-ducks,
-.game-card-icon.is-yarn {
+.game-card-icon.is-yarn,
+.game-card-icon.is-screws,
+.game-card-icon.is-islands,
+.game-card-icon.is-hive {
   grid-template-columns: auto;
   place-items: center;
   width: 69px;

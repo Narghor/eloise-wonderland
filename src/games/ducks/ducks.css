@@ -131,9 +131,6 @@
   opacity: 1;
 }
 
-.ducks-message.is-bad {
-  color: #c0304a;
-}
 
 .ducks-end-panel {
   display: grid;
@@ -215,20 +212,3 @@
   padding: 4px 16px 28px;
 }
 
-/* Stuck: the undo button calls for a tap. */
-.ducks-controls .button.is-calling {
-  animation: ducks-call 1s ease-in-out infinite;
-}
-
-@keyframes ducks-call {
-  50% {
-    transform: scale(1.08);
-    box-shadow: 0 0 0 4px rgb(229 69 90 / 0.25);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ducks-controls .button.is-calling {
-    animation: none;
-  }
-}
