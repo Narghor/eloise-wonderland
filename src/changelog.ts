@@ -18,6 +18,13 @@ interface Update {
 
 const UPDATES: Update[] = [
   {
+    id: '2026-12-05-duo',
+    date: '5 décembre (suite)',
+    news: [
+      '👯 Nouveau jeu : Duo ! Remplis la grille avec Eloise et ton compagnon : jamais trois pareils à la suite, autant de chacun dans chaque ligne et chaque colonne, et jamais deux lignes identiques. Touche une fois une case pour Eloise, deux fois pour ton compagnon. Chaque erreur coûte un cœur, et l’Expert en 12×12 va te faire réfléchir !',
+    ],
+  },
+  {
     id: '2026-12-05-maison-feuilles-ferme',
     date: '5 décembre',
     news: [

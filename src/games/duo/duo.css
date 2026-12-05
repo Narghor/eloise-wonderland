@@ -1,0 +1,560 @@
+.duo-screen {
+  min-height: 100dvh;
+}
+
+/* ----------------------------------------------- */
+/* THE TWO TOKENS (font-size = diameter)           */
+/* ----------------------------------------------- */
+
+.duo-token {
+  display: block;
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  flex: none;
+}
+
+.duo-token.is-eloise {
+  background: var(--duo-eloise) center / 100% 100% no-repeat #ffd3e4;
+  box-shadow: inset 0 0 0 0.05em #e58fb2;
+}
+
+/* The companion drawn 1.35 times the round's size, lifted so the round shows its crown and face. */
+.duo-token.is-pet {
+  background: var(--duo-pet) 50% -0.16em / auto 1.35em no-repeat #cfe6ff;
+  box-shadow: inset 0 0 0 0.05em #6fa6e0;
+  image-rendering: pixelated;
+}
+
+/* Home tile and menu cards: the two heads side by side, a little overlapped. */
+.duo-icon {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.duo-icon .duo-token {
+  position: absolute;
+  font-size: 62%;
+}
+
+.duo-icon .duo-token.is-eloise {
+  left: 0;
+  top: 4%;
+}
+
+.duo-icon .duo-token.is-pet {
+  right: 0;
+  bottom: 4%;
+  outline: 2px solid #fff;
+}
+
+.game-card-icon.is-duo {
+  grid-template-columns: auto;
+  width: 69px;
+  height: 69px;
+  padding: 6px;
+  background: linear-gradient(135deg, #ffe6f0 0%, #e4f1ff 100%);
+}
+
+/* The home grid's icon rule styles every span as a pixel: put the tokens back. */
+.game-card-icon.is-duo .duo-icon {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  background: none;
+}
+
+.game-card-icon.is-duo .duo-token {
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  font-size: 36px;
+}
+
+.duo-menu-icon {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  flex: none;
+  padding: 4px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #ffe6f0 0%, #e4f1ff 100%);
+}
+
+.duo-menu-icon .duo-token {
+  font-size: 30px;
+}
+
+/* ----------------------------------------------- */
+/* MENU                                            */
+/* ----------------------------------------------- */
+
+.duo-menu {
+  display: grid;
+  gap: 14px;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 8px 16px 32px;
+}
+
+.duo-welcome {
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.difficulty-picker.duo-mode-picker {
+  grid-template-columns: 1fr 1fr;
+}
+
+.duo-mode-hint {
+  margin: 8px 4px 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+
+.duo-records {
+  padding: 14px 16px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.duo-records h2 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.duo-records-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.duo-records-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 10px;
+}
+
+.duo-records-list li.is-current {
+  background: var(--accent-soft);
+  font-weight: 700;
+}
+
+.duo-records-stars {
+  color: #f2b705;
+  letter-spacing: 2px;
+}
+
+.duo-records-stars.is-none {
+  color: var(--line-strong);
+}
+
+.duo-records-done {
+  margin: 10px 0 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* ----------------------------------------------- */
+/* PLAY SCREEN                                     */
+/* ----------------------------------------------- */
+
+.duo-play {
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #fff3f8 0%, #f6f3ff 55%, #eef6ff 100%);
+}
+
+.duo-lives {
+  display: flex;
+  gap: 2px;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.duo-heart {
+  color: #e5455a;
+}
+
+.duo-heart.is-gone {
+  color: #dccbd3;
+}
+
+.duo-heart.is-lost {
+  animation: duo-heart-lost 0.6s ease-out;
+}
+
+@keyframes duo-heart-lost {
+  0% { transform: scale(1.6); color: #e5455a; }
+  100% { transform: none; }
+}
+
+.duo-board-wrap {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px 8px;
+}
+
+.duo-frame {
+  padding: 8px;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 6px 20px rgb(120 70 140 / 0.14), inset 0 0 0 2px #f0e2f2;
+}
+
+.duo-board {
+  --cell: 48px;
+  --gap: 3px;
+  display: grid;
+  grid-template-columns: repeat(var(--size), var(--cell));
+  grid-auto-rows: var(--cell);
+  gap: var(--gap);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.duo-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: calc(var(--cell) * 0.24);
+  background: #f7f1fa;
+  box-shadow: inset 0 -2px 0 rgb(150 110 170 / 0.12);
+  cursor: pointer;
+  font-size: calc(var(--cell) * 0.92);
+}
+
+/* Starting tokens sit on a slightly deeper tint: they never move. */
+.duo-cell.is-given {
+  background: #eadff2;
+  cursor: default;
+}
+
+.duo-cell.is-filled:not(.is-given) {
+  background: #fdfbff;
+  cursor: default;
+}
+
+/* A faint dot where the mouse would put a token. */
+@media (hover: hover) and (pointer: fine) {
+  .duo-board:not(.is-solved):not(.is-lost) .duo-cell:not(.is-filled):hover::after {
+    content: '';
+    width: 30%;
+    height: 30%;
+    border-radius: 50%;
+    background: #d9c6e4;
+  }
+}
+
+/* Toucher mode: the cell being changed, not checked yet, wears a soft dashed ring. */
+.duo-cell.is-pending {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 2px #b98ad6;
+  outline: 2px dashed #c9a6e0;
+  outline-offset: 1px;
+  z-index: 1;
+}
+
+.duo-cell.just-placed .duo-token {
+  animation: duo-pop 0.28s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+@keyframes duo-pop {
+  from { transform: scale(0.4); opacity: 0.4; }
+}
+
+/* A refused token: the cell flashes red while the token shakes and leaves. */
+.duo-cell.is-wrong {
+  animation: duo-wrong 0.75s ease-out;
+}
+
+@keyframes duo-wrong {
+  0%, 30%, 60% { background: #ff7b8c; box-shadow: 0 0 0 2px #e5455a; }
+  15%, 45% { background: #ffd0d6; }
+  100% { background: #f7f1fa; }
+}
+
+.duo-ghost {
+  position: absolute;
+  animation: duo-leave 0.75s ease-in forwards;
+  filter: drop-shadow(0 0 3px rgb(229 57 70 / 0.9));
+}
+
+@keyframes duo-leave {
+  0%, 45% { transform: translateX(0); opacity: 1; }
+  10%, 30% { transform: translateX(-12%); }
+  20%, 40% { transform: translateX(12%); }
+  100% { transform: translateY(-40%) scale(0.6); opacity: 0; }
+}
+
+/* A full, right line lights up for a moment. */
+.duo-cell.is-glow {
+  animation: duo-glow 0.85s ease-out backwards;
+  animation-delay: var(--delay, 0ms);
+}
+
+@keyframes duo-glow {
+  0% { background: #fdfbff; }
+  35% { background: #fff1b0; box-shadow: 0 0 0 2px #ffd36b, 0 0 10px rgb(255 211 107 / 0.8); }
+  100% { background: #fdfbff; }
+}
+
+.duo-board.is-solved .duo-token {
+  animation: duo-wave 0.6s ease-in-out backwards;
+  animation-delay: var(--wave, 0ms);
+}
+
+@keyframes duo-wave {
+  0% { transform: none; }
+  40% { transform: translateY(-18%) scale(1.12); }
+  100% { transform: none; }
+}
+
+.duo-board.is-lost {
+  animation: duo-shake 0.5s ease-in-out;
+  opacity: 0.55;
+}
+
+@keyframes duo-shake {
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+
+/* ----------------------------------------------- */
+/* PENCILS, CLOSE TO THE THUMB                     */
+/* ----------------------------------------------- */
+
+.duo-controls {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 6px 16px calc(18px + env(safe-area-inset-bottom));
+}
+
+.duo-pencils {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  width: 100%;
+}
+
+.duo-pencil {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 74px;
+  padding: 10px 12px;
+  border: 3px solid transparent;
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: 0 3px 10px rgb(120 70 140 / 0.12);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  font-size: 1.05rem;
+  cursor: pointer;
+  opacity: 0.75;
+  transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s, background 0.15s;
+}
+
+.duo-pencil .duo-token {
+  font-size: 46px;
+}
+
+.duo-pencil-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.duo-pencil.is-active {
+  opacity: 1;
+  transform: translateY(-3px);
+}
+
+.duo-pencil.is-eloise.is-active {
+  border-color: #e58fb2;
+  background: #fff0f6;
+  box-shadow: 0 6px 16px rgb(229 143 178 / 0.45);
+}
+
+.duo-pencil.is-pet.is-active {
+  border-color: #6fa6e0;
+  background: #eef6ff;
+  box-shadow: 0 6px 16px rgb(111 166 224 / 0.45);
+}
+
+/* A small tick on the pencil in hand. */
+.duo-pencil.is-active::after {
+  content: '✓';
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 0.9rem;
+  border: 2px solid #fff;
+}
+
+.duo-pencil.is-eloise.is-active::after {
+  background: #e0769f;
+}
+
+.duo-pencil.is-pet.is-active::after {
+  background: #4f8fd6;
+}
+
+/* Toucher mode: a small key of the two tokens where the pencils would be. */
+.duo-legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: 0 3px 10px rgb(120 70 140 / 0.12);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.duo-legend-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.duo-legend .duo-token {
+  font-size: 36px;
+}
+
+.duo-pencil-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+  text-align: center;
+}
+
+.duo-hint-mouse {
+  display: none;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .duo-hint-mouse {
+    display: block;
+  }
+}
+
+/* ----------------------------------------------- */
+/* ENDINGS                                         */
+/* ----------------------------------------------- */
+
+.duo-end-panel {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+
+.duo-end-panel > * {
+  animation: duo-end-in 0.45s cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+}
+
+.duo-end-panel > :nth-child(2) { animation-delay: 0.12s; }
+.duo-end-panel > :nth-child(3) { animation-delay: 0.24s; }
+.duo-end-panel > :nth-child(4) { animation-delay: 0.36s; }
+
+@keyframes duo-end-in {
+  from { transform: translateY(14px) scale(0.9); opacity: 0; }
+}
+
+.duo-stars {
+  margin: 0;
+  font-size: 2rem;
+  color: #f2b705;
+  letter-spacing: 4px;
+}
+
+.duo-end {
+  margin: 0;
+  font-weight: 800;
+  font-size: 1.05rem;
+  text-align: center;
+}
+
+.duo-end-hint {
+  margin: 0;
+  max-width: 34ch;
+  text-align: center;
+  color: var(--muted);
+}
+
+.duo-confetti {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.duo-confetti-paper,
+.duo-confetti-star {
+  position: absolute;
+  top: -24px;
+  animation-name: duo-fall;
+  animation-timing-function: cubic-bezier(0.3, 0.6, 0.6, 1);
+  animation-fill-mode: both;
+}
+
+.duo-confetti-paper {
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--color);
+}
+
+.duo-confetti-star {
+  color: var(--color);
+  font-size: 18px;
+}
+
+@keyframes duo-fall {
+  0% { transform: translate(0, 0) rotate(0); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translate(var(--drift), 105vh) rotate(var(--spin)); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .duo-end-panel > *,
+  .duo-board.is-solved .duo-token,
+  .duo-cell.is-glow {
+    animation: none;
+  }
+}

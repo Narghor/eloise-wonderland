@@ -38,6 +38,7 @@ import { renderYarn } from './games/yarn/yarnScreen';
 import { renderScrews } from './games/screws/screwsScreen';
 import { renderIslands } from './games/islands/islandsScreen';
 import { renderHive } from './games/hive/hiveScreen';
+import { renderDuo } from './games/duo/duoScreen';
 import { requestPersistentStorage } from './save';
 import { watchForUpdates } from './update';
 
@@ -82,6 +83,7 @@ const routes: Record<string, Screen> = {
   vis: renderScrews,
   archipel: renderIslands,
   ruche: renderHive,
+  duo: renderDuo,
 };
 
 const root = document.querySelector<HTMLElement>('#app')!;

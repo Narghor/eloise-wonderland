@@ -1,0 +1,211 @@
+import './duo.css';
+import { el, topBar } from '../../dom';
+import { DIFFICULTY_NAMES, difficultyName, difficultyPicker, type Difficulty } from '../../difficulty';
+import { navigate } from '../../navigation';
+import { newSeed } from '../../random';
+import { DuoGame } from './duoGame';
+import { DUO_TIERS, generateDuo } from './duoLogic';
+import { duoIcon, petName } from './duoArt';
+import { loadDuo, saveDuo, type DuoMode, type DuoSave } from './duoSave';
+import type { NextGrid, NextRequest } from './duoWorker';
+
+const PLAY_ROUTE = '#/duo/jouer';
+
+/** `#/duo` shows the menu, `#/duo/jouer` the grid in progress. */
+export function renderDuo(root: HTMLElement, params: string[]): () => void {
+  const save = loadDuo();
+  const current = save.current;
+  if (params[0] === 'jouer' && current) {
+    const game = new DuoGame(root, save, current, { nextGrid: (onWait) => startGrid(save, onWait), restartGrid: () => navigate(PLAY_ROUTE) });
+    prepareNext(save);
+    return () => game.dispose();
+  }
+  renderMenu(root, save);
+  prepareNext(save);
+  return () => {};
+}
+
+// -----------------------------------------------
+// THE NEXT GRID, MADE IN ADVANCE
+// -----------------------------------------------
+// An Expert grid is the hardest of many tries: a worker makes the next grid while the player
+// plays or looks at the menu. If it is not ready (or workers are not there), it is made at once.
+
+let live: DuoSave | null = null;
+let worker: Worker | null = null;
+let preparingFor: number | null = null;
+let whenReady: (() => void) | null = null;
+const WAIT_MS = 15000;
+
+function prepareNext(save: DuoSave): void {
+  live = save;
+  if (preparingFor !== null || save.next?.difficulty === save.difficulty) return;
+  try {
+    worker ??= new Worker(new URL('./duoWorker.ts', import.meta.url), { type: 'module' });
+  } catch {
+    return;
+  }
+  worker.onmessage = (event: MessageEvent<NextGrid>) => {
+    preparingFor = null;
+    if (!live) return;
+    live.next = { difficulty: event.data.difficulty, puzzle: event.data.puzzle };
+    saveDuo(live);
+    const go = whenReady;
+    whenReady = null;
+    if (go) go();
+    else prepareNext(live);
+  };
+  worker.onerror = () => {
+    preparingFor = null;
+    const go = whenReady;
+    whenReady = null;
+    go?.();
+  };
+  preparingFor = save.difficulty;
+  const request: NextRequest = { difficulty: save.difficulty, seed: newSeed() };
+  worker.postMessage(request);
+}
+
+/** `onWait`: told when the grid is still being made in the background. */
+function startGrid(save: DuoSave, onWait?: () => void, patient = true): void {
+  const difficulty = save.difficulty;
+  if (patient && save.next?.difficulty !== difficulty && preparingFor === difficulty) {
+    if (whenReady) return;
+    onWait?.();
+    const go = () => {
+      if (!location.hash.startsWith('#/duo')) return;
+      startGrid(live ?? save, undefined, false);
+    };
+    const timer = window.setTimeout(() => {
+      whenReady = null;
+      go();
+    }, WAIT_MS);
+    whenReady = () => {
+      window.clearTimeout(timer);
+      go();
+    };
+    return;
+  }
+  const puzzle = save.next?.difficulty === difficulty ? save.next.puzzle : generateDuo(DUO_TIERS[difficulty], newSeed());
+  save.next = null;
+  save.current = {
+    number: save.gridsDone + 1,
+    difficulty,
+    size: puzzle.size,
+    solution: puzzle.solution,
+    givens: puzzle.givens,
+    placed: puzzle.givens.map(() => false),
+    mistakes: 0,
+  };
+  saveDuo(save);
+  navigate(PLAY_ROUTE);
+}
+
+function renderMenu(root: HTMLElement, save: DuoSave): void {
+  const pet = petName();
+  const menu = el('main', { class: 'duo-menu' });
+  const current = save.current;
+  if (current) {
+    const left = current.placed.filter((placed, cell) => !placed && !current.givens[cell]).length;
+    menu.append(
+      menuCard('Reprendre ma grille', `Grille n°${current.number} · ${difficultyName(current.difficulty)} · encore ${left} case${left > 1 ? 's' : ''}`, () => (location.hash = PLAY_ROUTE)),
+    );
+  }
+  const size = DUO_TIERS[save.difficulty].size;
+  const newCard: HTMLButtonElement = menuCard(`Grille n°${save.gridsDone + 1}`, `${difficultyName(save.difficulty)} · ${size} × ${size} cases`, () => {
+    if (newCard.disabled || (save.current && !confirm('Abandonner la grille en cours ?'))) return;
+    startGrid(save, () => {
+      newCard.disabled = true;
+      newCard.classList.add('is-loading');
+      const hint = newCard.querySelector('.menu-card-hint');
+      if (hint) hint.textContent = 'Je prépare une grille bien rusée…';
+    });
+  });
+  menu.append(
+    el('p', { class: 'duo-welcome', text: `Range Eloise et ${pet} dans la grille : jamais trois pareils à la suite, et autant de chacun dans chaque ligne et chaque colonne.` }),
+    difficultyPicker(save.difficulty, (difficulty) => {
+      save.difficulty = difficulty;
+      saveDuo(save);
+      root.replaceChildren();
+      renderMenu(root, save);
+      prepareNext(save);
+    }),
+    newCard,
+    modePicker(save),
+    records(save),
+  );
+  root.append(el('div', { class: 'duo-screen' }, topBar('Duo'), menu));
+}
+
+/** How tokens are put, kept in the save: touching the cell (default) or picking a pencil first. */
+function modePicker(save: DuoSave): HTMLElement {
+  const choices: [DuoMode, string][] = [
+    ['tap', 'Toucher la case'],
+    ['pencil', 'Choisir un crayon'],
+  ];
+  const hint = el('p', { class: 'duo-mode-hint' });
+  const buttons = choices.map(([mode, label]) => {
+    const button = el('button', { class: 'difficulty-button', type: 'button' }, label);
+    button.addEventListener('click', () => {
+      save.mode = mode;
+      saveDuo(save);
+      refresh();
+    });
+    return button;
+  });
+  const refresh = () => {
+    choices.forEach(([mode], index) => {
+      buttons[index].classList.toggle('is-active', mode === save.mode);
+      buttons[index].setAttribute('aria-pressed', String(mode === save.mode));
+    });
+    hint.textContent =
+      save.mode === 'tap'
+        ? `1 toucher : Eloise, 2 touchers : ${petName()}, 3 touchers : vide. La case est vérifiée quand tu passes à une autre.`
+        : 'Choisis Eloise ou ' + petName() + ' en bas, puis touche une case : elle est vérifiée aussitôt.';
+  };
+  refresh();
+  return el(
+    'section',
+    { class: 'difficulty duo-mode' },
+    el('h2', { text: 'Comment poser les jetons' }),
+    el('div', { class: 'difficulty-picker duo-mode-picker', role: 'group', 'aria-label': 'Comment poser les jetons' }, ...buttons),
+    hint,
+  );
+}
+
+/** Best stars per difficulty and the grids finished. */
+function records(save: DuoSave): HTMLElement {
+  const list = el('ul', { class: 'duo-records-list' });
+  DIFFICULTY_NAMES.forEach((name, index) => {
+    const best = save.bestStars[index as Difficulty];
+    const size = DUO_TIERS[index].size;
+    list.append(
+      el(
+        'li',
+        { class: index === save.difficulty ? 'is-current' : '' },
+        el('span', { class: 'duo-records-name', text: `${name} · ${size}×${size}` }),
+        el('span', { class: `duo-records-stars${best === 0 ? ' is-none' : ''}`, text: best === 0 ? '—' : '★'.repeat(best) + '☆'.repeat(3 - best) }),
+      ),
+    );
+  });
+  const done = save.gridsDone;
+  return el(
+    'section',
+    { class: 'duo-records' },
+    el('h2', { text: 'Mes records' }),
+    list,
+    el('p', { class: 'duo-records-done', text: done === 0 ? 'Aucune grille finie pour l’instant.' : `${done} grille${done > 1 ? 's' : ''} finie${done > 1 ? 's' : ''}` }),
+  );
+}
+
+function menuCard(title: string, hint: string, onClick: () => void): HTMLButtonElement {
+  const icon = el('span', { class: 'duo-menu-icon', 'aria-hidden': 'true' }, duoIcon());
+  const card = el(
+    'button',
+    { class: 'menu-card', type: 'button' },
+    icon,
+    el('span', { class: 'menu-card-text' }, el('strong', { text: title }), el('span', { class: 'menu-card-hint', text: hint })),
+  );
+  card.addEventListener('click', onClick);
+  return card;
+}

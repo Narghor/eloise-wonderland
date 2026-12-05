@@ -20,6 +20,8 @@ import { loadIslands } from './games/islands/islandsSave';
 import { islandsIcon } from './games/islands/islandsArt';
 import { loadHive } from './games/hive/hiveSave';
 import { hiveIcon } from './games/hive/hiveArt';
+import { loadDuo } from './games/duo/duoSave';
+import { duoIcon } from './games/duo/duoArt';
 import { companionPortrait } from './companion/companionArt';
 import { loadCompanion } from './companion/companionSave';
 import { loadCasino, formatChips } from './games/casino/chips';
@@ -136,7 +138,7 @@ export function renderHome(root: HTMLElement): () => void {
 /** Games outside the daily challenge rotation, shown first in their family. */
 function leadingTiles(title: string): HTMLElement[] {
   if (title === 'Création') return [gardenTile(), pixelArtTile(), coloringBookTile(), origamiTile()];
-  if (title === 'Réflexion') return [catNapTile(), busTile(), ducksTile(), yarnTile(), screwsTile(), islandsTile(), hiveTile()];
+  if (title === 'Réflexion') return [catNapTile(), busTile(), ducksTile(), yarnTile(), screwsTile(), islandsTile(), hiveTile(), duoTile()];
   return [];
 }
 
@@ -281,6 +283,15 @@ function hiveTile(): HTMLElement {
   if (hive.current) progress = `Ruche n°${hive.current.number} en cours`;
   else if (hive.hivesDone > 0) progress = hive.hivesDone === 1 ? '1 ruche' : `${hive.hivesDone} ruches`;
   return tile('#/ruche', icon, 'La Ruche', progress);
+}
+
+function duoTile(): HTMLElement {
+  const duo = loadDuo();
+  const icon = el('span', { class: 'game-card-icon is-duo', 'aria-hidden': 'true' }, duoIcon());
+  let progress = 'À découvrir';
+  if (duo.current) progress = `Grille n°${duo.current.number} en cours`;
+  else if (duo.gridsDone > 0) progress = duo.gridsDone === 1 ? '1 grille' : `${duo.gridsDone} grilles`;
+  return tile('#/duo', icon, 'Duo', progress);
 }
 
 function origamiTile(): HTMLElement {
