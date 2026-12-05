@@ -69,6 +69,17 @@ export const RECIPES: readonly Recipe[] = [
   { item: 'jamCrepe', machine: 'creperie', unlock: atLevel(26), minutes: 45, inputs: { flour: 2, egg: 2, milk: 1, strawberryJam: 1 }, count: 1, xp: 9 },
   { item: 'honeyCrepe', machine: 'creperie', unlock: atLevel(27), minutes: 45, inputs: { flour: 2, egg: 2, milk: 1, honey: 1 }, count: 1, xp: 7 },
   { item: 'truffleGalette', machine: 'creperie', unlock: atLevel(28), minutes: 60, inputs: { flour: 2, egg: 2, truffle: 1, cheese: 1 }, count: 1, xp: 11 },
+  // Uses for the eggs and the truffles near the levels they come (docs/ferme.md 28): the hens lay from level 2, the
+  // pigs find truffles from level 10, and nothing used them in quantity before.
+  { item: 'omelette', machine: 'omelettery', unlock: atLevel(6), minutes: 15, inputs: { egg: 3 }, count: 1, xp: 2 },
+  { item: 'meringue', machine: 'refinery', unlock: atLevel(9), minutes: 30, inputs: { egg: 3, sugar: 1 }, count: 1, xp: 3 },
+  { item: 'truffleOmelette', machine: 'omelettery', unlock: atLevel(10), minutes: 30, inputs: { egg: 2, truffle: 1 }, count: 1, xp: 5 },
+  { item: 'truffleCheese', machine: 'dairy', unlock: atLevel(13), minutes: 120, inputs: { milk: 2, truffle: 2 }, count: 1, xp: 9 },
+  // A use for the wool (docs/ferme.md 28): Eloise had 535 wools in her barn on 05/12, the Filature alone used them.
+  // Felt is pressed straight from the fleece, so the Feutrerie opens with the sheep.
+  { item: 'feltSlippers', machine: 'feltWorks', unlock: atLevel(8), minutes: 45, inputs: { wool: 3 }, count: 1, xp: 4 },
+  { item: 'feltSheep', machine: 'feltWorks', unlock: atLevel(11), minutes: 60, inputs: { wool: 4 }, count: 1, xp: 6 },
+  { item: 'woolRug', machine: 'feltWorks', unlock: atLevel(16), minutes: 120, inputs: { wool: 6 }, count: 1, xp: 9 },
 ];
 
 export function recipe(item: ItemId): Recipe | undefined {

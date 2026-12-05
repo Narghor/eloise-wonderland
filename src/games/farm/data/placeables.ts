@@ -167,6 +167,10 @@ export const PLACEABLES: readonly Placeable[] = [
   treasure('flowerArch', 'Arche fleurie', [2, 1], 150),
   { ...treasure('swing', 'Balançoire', [2, 1], 150), turnsInPlace: true },
   { ...treasure('fountain', 'Fontaine dorée', [2, 1], 400), turnsInPlace: true },
+  // The eggs' and the truffles' own kitchen (docs/ferme.md 28): new ids go at the end, the shop sorts by level.
+  machine('omelettery', 'Omeletterie', 6, 150),
+  // The wool's workshop (docs/ferme.md 28).
+  machine('feltWorks', 'Feutrerie', 8, 300),
 ];
 
 export const PLACEABLE_IDS = PLACEABLES.map((p) => p.id);

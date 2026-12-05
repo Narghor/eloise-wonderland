@@ -19,7 +19,13 @@ type DecorId =
   | 'fence'
   | 'bush'
   | 'bookcase'
-  | 'hangingPlant';
+  | 'hangingPlant'
+  | 'atticWindow'
+  | 'canvasStack'
+  | 'towelRail'
+  | 'laundryBasket'
+  | 'beamLeft'
+  | 'beamRight';
 
 const DECOR_ART: Record<DecorId, Sprite> = {
   windowPink: {
@@ -447,6 +453,164 @@ const DECOR_ART: Record<DecorId, Sprite> = {
     ],
     colors: { a: '#543a20', b: '#a8743f', c: '#2d5425', d: '#546e46', e: '#5aa84a', f: '#a8dc8c', g: '#79543e', h: '#f2a87c', i: '#744930', j: '#e8915f', k: '#d9774a', l: '#b85d38', m: '#6d3c25', n: '#20451e', o: '#3f8a3c', p: '#3e6135', q: '#7cc26a' },
   },
+  atticWindow: {
+    pixels: [
+      '...........aaaa...........',
+      '........aaabbbbaaa........',
+      '......aabbbbaabbbbaa......',
+      '.....abbaaaabcaaaabba.....',
+      '....abbaadddbcdddaabba....',
+      '...abbadddddbcdddddaeea...',
+      '..abbaddddddbcddddddaeea..',
+      '..abaddffdddbcdddddddaea..',
+      '.abaadffffddbcdddddddaaea.',
+      '.abagffffffgbcggggggggaea.',
+      '.abaggggggggbcggggggggaea.',
+      'abbaggggggggbcggggggggaeea',
+      'ababbbbbbbbbbbbbbbbbbbbaea',
+      'abaccccccccccccccccccccaea',
+      'abbaggggggggbcggggggggaeea',
+      '.abahhhhhhhhbchhhhhhhhaea.',
+      '.abahhhhhhhhbchhhhhhhhaea.',
+      '.abaahhhhhhhbchhhhhhhaaea.',
+      '..abahhhhhhhbchhhhhhhaea..',
+      '..abbahhhhhhbchhhhhhaeea..',
+      '...abeahhhhhbchhhhhaeea...',
+      '....aeeaahhhbchhhaaeea....',
+      '.....aeeaaaabcaaaaeea.....',
+      '.....aaaaaaaaaaaaaaaa.....',
+      '.....aeeeeeeeeeeeeeea.....',
+      '.....aaaaaaaaaaaaaaaa.....',
+    ],
+    colors: { a: '#543a25', b: '#c99363', c: '#a8744a', d: '#8ccaf7', e: '#7f5434', f: '#ffffff', g: '#b6defb', h: '#d9eefd' },
+  },
+  canvasStack: {
+    pixels: [
+      '.....aaaaaaaaaaaaaa.',
+      '.....abbbbbbbbbbbba.',
+      '.....abcddddddddcea.',
+      '.....abcddddddddcea.',
+      '.....abdcddddddcdea.',
+      '.....abdcddddddcdea.',
+      '.....abddcddddcddea.',
+      'fffffffffffffffddea.',
+      'fgggggggggggggfddea.',
+      'fghhhhhhhhhhhifddea.',
+      'fghhhhjjhhhhhifddea.',
+      'fghhhjkkjhhlhifddea.',
+      'fghhhhjjhhhlhifddea.',
+      'fghhhhhhhhhlhifddea.',
+      'fgmmmmmmmmmmmifddea.',
+      'fgmnmmmmnmmmmifddea.',
+      'fgmmmmnmmmmmmifddea.',
+      'fgmmmmmmmmnmmifddea.',
+      'fgoooooooooooifddea.',
+      'fgopooopoooopifcdea.',
+      'fgoooooooooooifcdea.',
+      'fgoopoooopoooifdcea.',
+      'fggggggggggggifdcea.',
+      'fiiiiiiiiiiiiifeeea.',
+      'fffffffffffffffaaaa.',
+      '....................',
+    ],
+    colors: { a: '#5e4a3a', b: '#c9a27a', c: '#b08a62', d: '#d8c4a4', e: '#8a6a4a', f: '#6e5a48', g: '#fffaf0', h: '#ffd6e4', i: '#e8dcc8', j: '#ffd34f', k: '#fff3a0', l: '#c3a6f0', m: '#ffb05a', n: '#ffd09a', o: '#8edc8a', p: '#5aa84a' },
+  },
+  towelRail: {
+    pixels: [
+      'aaaa......aaaa',
+      'abba......abba',
+      '.accaaaaaacca.',
+      '.adeffffffeda.',
+      '.aaeggggggeaa.',
+      '.aaeggggggeaa.',
+      '.aaeggggggeaa.',
+      '.aaeggggggeaa.',
+      '.aaeggggggeaa.',
+      '.aaeggggggeaa.',
+      '.aaeggggggeaa.',
+      '.aaeggggggeaa.',
+      '.aaeggggggeaa.',
+      '.aaeggggggeaa.',
+      '.aaeggggggeaa.',
+      '.aaehhhhhheaa.',
+      '.aaehhhhhheaa.',
+      '.aaeggggggeaa.',
+      '.aaehhhhhheaa.',
+      '.aaeggggggeaa.',
+      '.aaeggggggeaa.',
+      '.aaeeeeeeeeaa.',
+      '.aa........aa.',
+      '.aa........aa.',
+      '.aa........aa.',
+      '.aa........aa.',
+      '.aa........aa.',
+      '.aa........aa.',
+      '.aa........aa.',
+      '.aa........aa.',
+      '.aa........aa.',
+      '.aa........aa.',
+      'abba......abba',
+      'aaaa......aaaa',
+    ],
+    colors: { a: '#6d5525', b: '#b07f2c', c: '#f2cf6e', d: '#d9a94a', e: '#a8325f', f: '#ffc0d8', g: '#ff9ec0', h: '#ffffff' },
+  },
+  laundryBasket: {
+    pixels: [
+      '.....aaaaa........',
+      '....abbbbbaaa.....',
+      '...abcccbbbbba....',
+      '...abbbbbbbbbba...',
+      'dddeeeeeeeeeeeeddd',
+      'dffffffffffffffffd',
+      '.dffggffggffggffd.',
+      '.dggffggffggffggd.',
+      '.dffggffggffggffd.',
+      '.dggffggffggffggd.',
+      '.dffggffggffggffd.',
+      '..dgffggffggffgd..',
+      '..dfggffggffggfd..',
+      '..dgffggffggffgd..',
+      '..dfggffggffggfd..',
+      '..dgffggffggffgd..',
+      '...dddddddddddd...',
+      '..................',
+    ],
+    colors: { a: '#30506a', b: '#9fd1ee', c: '#cfeafb', d: '#6e4a20', e: '#e8c48a', f: '#c99050', g: '#e0b070' },
+  },
+  beamLeft: {
+    pixels: [
+      'aaaaaaaaaaaaaaaaaaaaabbc',
+      'aaaaaaaaaaaaaaaaaaadbcc.',
+      'eeeeeeeeeeeeeeeeedbcc...',
+      'aaaaaaaaaaaaaaadbcc.....',
+      'aaaaaaaaaaaaadbcc.......',
+      'eeeeeeeeeeedbcc.........',
+      'aaaaaaaaadbcc...........',
+      'aaaaaaadbcc.............',
+      'eeeeedbcc...............',
+      'aaadbcc.................',
+      'adbcc...................',
+      'bcc.....................',
+    ],
+    colors: { a: '#8a5a3c', b: '#c99363', c: '#5e3b22', d: '#e2b583', e: '#6e4630' },
+  },
+  beamRight: {
+    pixels: [
+      'abbccccccccccccccccccccc',
+      '.aabdccccccccccccccccccc',
+      '...aabdeeeeeeeeeeeeeeeee',
+      '.....aabdccccccccccccccc',
+      '.......aabdccccccccccccc',
+      '.........aabdeeeeeeeeeee',
+      '...........aabdccccccccc',
+      '.............aabdccccccc',
+      '...............aabdeeeee',
+      '.................aabdccc',
+      '...................aabdc',
+      '.....................aab',
+    ],
+    colors: { a: '#5e3b22', b: '#c99363', c: '#8a5a3c', d: '#e2b583', e: '#6e4630' },
+  },
 };
 
 /** A piece of decor, centred on `x` (% of the room width), hung from `top` or standing on `bottom` (% of the room height). */
@@ -455,12 +619,20 @@ export interface DecorPiece {
   x: number;
   top?: number;
   bottom?: number;
+  /** Stuck to that side of the room instead of centred on `x` (the attic's sloping beams). */
+  edge?: 'left' | 'right';
 }
 
 /** Standing pieces share the furniture's floor line. */
 const FLOOR = 24;
 
 const at = (id: DecorId, x: number, place: { top: number } | { bottom: number }): DecorPiece => ({ sprite: DECOR_ART[id], x, ...place });
+
+/** The attic's sloping ceiling, one beam in each top corner. */
+const ATTIC_BEAMS: DecorPiece[] = [
+  { sprite: DECOR_ART.beamLeft, x: 0, top: 0, edge: 'left' },
+  { sprite: DECOR_ART.beamRight, x: 100, top: 0, edge: 'right' },
+];
 
 export const ROOM_DECOR: Record<RoomId, DecorPiece[]> = {
   living: [at('windowPink', 50, { top: 5 }), at('floorLamp', 7, { bottom: FLOOR }), at('floorPlant', 93, { bottom: FLOOR })],
@@ -470,6 +642,8 @@ export const ROOM_DECOR: Record<RoomId, DecorPiece[]> = {
   bedroom: [at('windowLilac', 50, { top: 5 }), at('floorPlant', 93, { bottom: FLOOR })],
   library: [at('windowRed', 50, { top: 5 }), at('bookcase', 4, { bottom: FLOOR }), at('bookcase', 96, { bottom: FLOOR })],
   greenhouse: [at('hangingPlant', 10, { top: 0 }), at('hangingPlant', 50, { top: 0 }), at('hangingPlant', 90, { top: 0 })],
+  atelier: [...ATTIC_BEAMS, at('atticWindow', 50, { top: 7 }), at('canvasStack', 7, { bottom: FLOOR }), at('floorPlant', 94, { bottom: FLOOR })],
+  bathroom: [...ATTIC_BEAMS, at('atticWindow', 50, { top: 7 }), at('towelRail', 5, { bottom: FLOOR }), at('laundryBasket', 94, { bottom: FLOOR })],
 };
 
 /** The garden fence, repeated along the bottom of the sky. */

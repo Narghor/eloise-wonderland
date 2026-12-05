@@ -5,7 +5,7 @@ import { hasRareLooks, placeableBreeds, waitingBreedHint } from './farmParcels';
 import { BOOSTERS, booster } from './data/boosters';
 import { CROPS, crop } from './data/crops';
 import { DAILY_TASKS, dailyChestReward, dailyTaskReward } from './data/daily';
-import { ITEMS, item, itemCount } from './data/items';
+import { item, itemCount } from './data/items';
 import { MEDALS, MEDAL_TIERS } from './data/medals';
 import { PLACEABLES, TREE_YIELDS, copyLevel, hasCopies, isTree, placeable, type Placeable } from './data/placeables';
 import { PROJECTS } from './data/projects';
@@ -20,6 +20,7 @@ import { animalSprite, boosterIcon, breedSprite, faceSprite, parcelSprite, field
 import type { SheetId } from './farmHud';
 import { buyRefusal, capOf, decorShopList, parcelOffers, priceOf, type ParcelOffer } from './farmMap';
 import { canDeliver } from './farmOrders';
+import { barnGroups, whereFrom } from './farmBarn';
 import {
   animalsLeftOut,
   fieldState,
@@ -457,19 +458,22 @@ function bagSheet(ui: FarmUi): Node[] {
   ];
 }
 
+/** The barn sorted by kind, each group under its title; what is known but used up stays, greyed, at 0 (docs/ferme.md 28). */
 function barnSheet(ui: FarmUi): Node[] {
   const save = ui.save;
-  const owned = ITEMS.filter((i) => have(save, i.id) > 0);
-  if (owned.length === 0) return [el('p', { class: 'farm-note', text: 'La grange est vide. Récolte, ramasse, fabrique : tout arrive ici, sans limite de place.' })];
+  const groups = barnGroups(save);
+  if (!groups.some((g) => g.items.some((i) => i.count > 0))) return [el('p', { class: 'farm-note', text: 'La grange est vide. Récolte, ramasse, fabrique : tout arrive ici, sans limite de place.' })];
   const chosen = ui.sheetState.barnItem && have(save, ui.sheetState.barnItem) > 0 ? ui.sheetState.barnItem : null;
-  const cards = owned.map((i) => {
-    const card = el('button', { class: `farm-item${i.id === chosen ? ' is-chosen' : ''}`, type: 'button' }, img(itemIcon(i.id), 3), el('b', { text: String(have(save, i.id)) }), el('span', { text: i.name }));
-    card.addEventListener('click', () => {
-      ui.sheetState.barnItem = i.id === chosen ? null : i.id;
+  const card = ({ id, count }: { id: ItemId; count: number }) => {
+    const c = el('button', { class: `farm-item${id === chosen ? ' is-chosen' : ''}${count === 0 ? ' is-empty' : ''}`, type: 'button' }, img(itemIcon(id), 3), el('b', { text: String(count) }), el('span', { text: item(id).name }));
+    c.addEventListener('click', () => {
+      if (count === 0) return ui.toast(`${item(id).name} : plus rien en grange. ${whereFrom(id)}`);
+      ui.sheetState.barnItem = id === chosen ? null : id;
       ui.openSheet('barn');
     });
-    return card;
-  });
+    return c;
+  };
+  const cards = groups.flatMap((g) => [el('p', { class: 'farm-subtitle', text: g.title }), el('div', { class: 'farm-items' }, ...g.items.map(card))]);
   const sellPanel: Node[] = [];
   if (chosen) {
     const n = have(save, chosen);
@@ -484,7 +488,7 @@ function barnSheet(ui: FarmUi): Node[] {
       ),
     );
   }
-  return [el('p', { class: 'farm-note', text: 'Pas de limite de place. Touche un produit pour le vendre au marchand.' }), ...sellPanel, el('div', { class: 'farm-items' }, ...cards)];
+  return [el('p', { class: 'farm-note', text: 'Pas de limite de place. Touche un produit pour le vendre au marchand.' }), ...sellPanel, ...cards];
 }
 
 function ordersSheet(ui: FarmUi): Node[] {

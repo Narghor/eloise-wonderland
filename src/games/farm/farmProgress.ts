@@ -11,6 +11,7 @@ import { totalCharm } from './data/charm';
 import { COPY_LEVELS, PLACEABLES, copyLevel, hasCopies, placeable } from './data/placeables';
 import { PROJECTS, project } from './data/projects';
 import { FAMILY_NAMES, SKINS } from './data/skins';
+import { PARCEL_STEPS } from './data/land';
 import { MAX_OPEN_QUESTS, QUESTS, quest, type Quest } from './data/quests';
 import { MAX_LEVEL, levelReward, xpToNext } from './data/levels';
 import type { AnimalId, FarmEvent, ItemId, Objective, PlaceableId, ProjectId, QuestId, Reward, Unlock } from './data/types';
@@ -306,6 +307,8 @@ export function unlocksAt(level: number): string[] {
     ...PLACEABLES.filter((p) => p.kind === 'deco' && !p.treasure && !p.retired && at(p.unlock)).map((p) => `Déco : ${p.name}`),
     ...SKINS.filter((s) => at(s.unlock)).map((s) => `Style de ${FAMILY_NAMES[s.family]} : ${s.name}`),
     ...PROJECTS.filter((p) => at(p.unlock)).map((p) => `Grand projet : ${p.name}`),
+    // The land grows with the levels too (docs/ferme.md 28: the south's eight parcels, from level 16).
+    ...PARCEL_STEPS.filter((s) => s.level === level).map((s) => `Terrain : un de plus à vendre, ${s.price.toLocaleString('fr-FR')} Éloisettes, sur son panneau`),
   ];
 }
 

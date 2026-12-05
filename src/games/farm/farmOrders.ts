@@ -26,6 +26,20 @@ const MIN_CAP = 4;
 export const SPECIAL_CHANCE = 0.12;
 export const SPECIAL_LEVEL = 2;
 
+/**
+ * The village asks for these more often than the rest (each counts as this many items when an order is drawn): the hens
+ * and the pigs give a lot, and their eggs and truffles piled up in the barn, the sheep's wool too (docs/ferme.md 28).
+ */
+export const ORDER_WEIGHTS: Partial<Record<ItemId, number>> = { egg: 3, truffle: 4, wool: 3 };
+
+/** One item of the pool, each drawn as often as its weight (ORDER_WEIGHTS, 1 by default); one random number per draw. */
+export function drawItem(pool: readonly ItemId[], random: () => number): ItemId {
+  const weight = (id: ItemId) => ORDER_WEIGHTS[id] ?? 1;
+  let roll = random() * pool.reduce((sum, id) => sum + weight(id), 0);
+  for (const id of pool) if ((roll -= weight(id)) < 0) return id;
+  return pool[pool.length - 1];
+}
+
 /** Items the farm can make right now and that people ask for (feeds stay for the animals). */
 export function orderable(save: FarmSave): ItemId[] {
   const list: ItemId[] = CROPS.filter((c) => isUnlocked(save, c.unlock)).map((c) => c.id);
@@ -53,7 +67,7 @@ export function rollOrder(save: FarmSave, random: () => number): Order {
   // From a small basket to a big one: the same mean as before, a wider spread so no two orders look alike.
   const target = orderBasket(save.level) * (0.45 + 1.1 * random());
   const picked = new Set<ItemId>();
-  while (picked.size < n) picked.add(pool[Math.floor(random() * pool.length)]);
+  while (picked.size < n) picked.add(drawItem(pool, random));
   const items: Partial<Record<ItemId, number>> = {};
   let value = 0;
   for (const id of picked) {
@@ -145,7 +159,7 @@ export function rollCart(save: FarmSave, random: () => number): CartOrder {
   const pool = orderable(save);
   const kinds = Math.min(3, pool.length);
   const picked = new Set<ItemId>();
-  while (picked.size < kinds) picked.add(pool[Math.floor(random() * pool.length)]);
+  while (picked.size < kinds) picked.add(drawItem(pool, random));
   const total = 6 + Math.floor(random() * 4);
   const items: Partial<Record<ItemId, number>> = {};
   [...picked].forEach((id, i) => (items[id] = Math.floor(total / kinds) + (i < total % kinds ? 1 : 0)));

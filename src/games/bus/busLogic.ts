@@ -3,6 +3,7 @@ import { PIXEL_MODELS } from '../../pictures/pixelModels';
 import type { PixelModel } from '../../pictures/pixelModel';
 import { buildRoad, planOf, roadCells, type Road, type RoadPlan, type RoadShape, type RoadSpot } from './busRoad';
 import { isPattern, PATTERN_KINDS, patternId, patternModel } from './busPatterns';
+import { BUS_MODELS } from './busModels';
 
 // -----------------------------------------------
 // BUS BAZAR: THE RULES, WITHOUT ANY SCREEN
@@ -343,6 +344,14 @@ export interface BusTier {
   mystery: number;
   /** Jams the careful player (wiseJams) must suffer for the level to be kept; the most found otherwise. */
   minWiseJams?: number;
+  /** The bus's own drawings (busModels.ts, some bigger) and the Expert patterns join the pictures. */
+  expertArt?: boolean;
+  /** The picture is drawn once per level, on its own dice like the road: the search for a hard level only changes the buses. */
+  pictureFirst?: boolean;
+  /** Instead of minWiseJams: shares of the levels where the careful player must suffer exactly 1, 2 and 3 jams. */
+  wiseJamsMix?: readonly [number, number, number];
+  /** The planning game fills the last place of the road with a bus that can fill up in one lap: fewer plans jam, so every picture gets levels. */
+  planAhead?: boolean;
 }
 
 /** Road shapes. Under the picture with notches; all around it, notches from the bottom or the top; a horseshoe. */
@@ -359,6 +368,15 @@ const AROUND_TOP: RoadShape = { kind: 'around', notches: [notch('top', 0.5, 0.2,
 const AROUND_SNAKE: RoadShape = { kind: 'around', notches: [notch('top', 0.3, 0.18, 0.5), notch('bottom', 0.7, 0.18, 0.5)] };
 const HORSESHOE: RoadShape = { kind: 'horseshoe', notches: [] };
 const HORSESHOE_NOTCH: RoadShape = { kind: 'horseshoe', notches: [notch('bottom', 0.5, 0.2, 0.4)] };
+// The Expert's own shapes.
+const UNDER_CROWN: RoadShape = { kind: 'under', notches: [notch('bottom', 0.2, 0.14, 0.35), notch('bottom', 0.5, 0.14, 0.55), notch('bottom', 0.8, 0.14, 0.35)] };
+const UNDER_BAY: RoadShape = { kind: 'under', notches: [notch('bottom', 0.5, 0.36, 0.35)] };
+const AROUND_TWO_TOP: RoadShape = { kind: 'around', notches: [notch('top', 0.28, 0.16, 0.45), notch('top', 0.72, 0.16, 0.45)] };
+const AROUND_TWO_BOTTOM: RoadShape = { kind: 'around', notches: [notch('bottom', 0.28, 0.16, 0.45), notch('bottom', 0.72, 0.16, 0.45)] };
+const AROUND_SNAKE_BACK: RoadShape = { kind: 'around', notches: [notch('bottom', 0.3, 0.18, 0.5), notch('top', 0.7, 0.18, 0.5)] };
+const AROUND_PINCH: RoadShape = { kind: 'around', notches: [notch('top', 0.5, 0.18, 0.36), notch('bottom', 0.5, 0.18, 0.36)] };
+const AROUND_TRIDENT: RoadShape = { kind: 'around', notches: [notch('bottom', 0.2, 0.14, 0.4), notch('top', 0.5, 0.14, 0.45), notch('bottom', 0.8, 0.14, 0.4)] };
+const HORSESHOE_TWO: RoadShape = { kind: 'horseshoe', notches: [notch('bottom', 0.3, 0.16, 0.45), notch('bottom', 0.7, 0.16, 0.45)] };
 
 export const BUS_TIERS: readonly BusTier[] = [
   { modelSize: 10, scale: 2, roadCap: 5, columns: 2, buses: 14, maxNaiveWins: 6, blind: 0, shapes: [AROUND, AROUND_BOTTOM, UNDER_DEEP, HORSESHOE], minColors: 2, mystery: 0 },
@@ -403,14 +421,36 @@ export const BUS_TIERS: readonly BusTier[] = [
     scale: 3,
     roadCap: 2,
     columns: 3,
-    buses: 30,
+    // 27 asked for, about 35 made: the planning game cuts the buses that fill the road short (planAhead).
+    buses: 27,
     maxNaiveWins: 1,
     blind: 0.6,
-    shapes: [AROUND_SNAKE, AROUND_TOP, UNDER_MIDDLE, UNDER_LEFT, UNDER_RIGHT, UNDER_TWO, UNDER_SHALLOW, HORSESHOE_NOTCH],
+    shapes: [
+      AROUND_SNAKE,
+      AROUND_TOP,
+      UNDER_MIDDLE,
+      UNDER_LEFT,
+      UNDER_RIGHT,
+      UNDER_TWO,
+      UNDER_SHALLOW,
+      HORSESHOE_NOTCH,
+      UNDER_CROWN,
+      UNDER_BAY,
+      AROUND_TWO_TOP,
+      AROUND_TWO_BOTTOM,
+      AROUND_SNAKE_BACK,
+      AROUND_PINCH,
+      AROUND_TRIDENT,
+      HORSESHOE_TWO,
+    ],
     minColors: 6,
     mystery: 0.33,
-    // Eloise found Expert a bit easy: even a careful player must get caught once.
-    minWiseJams: 1,
+    // Eloise found Expert a bit easy: even a careful player must get caught once, sometimes twice or three times.
+    wiseJamsMix: [0.58, 0.3, 0.12],
+    // Eloise plays Expert a lot and saw the same pictures again and again: more of them, each as likely.
+    expertArt: true,
+    pictureFirst: true,
+    planAhead: true,
   },
 ];
 
@@ -429,17 +469,35 @@ const MAX_TICKS = 60000;
 function pickPicture(tier: BusTier, pattern: boolean, random: () => number): { model: PixelModel; scale: number } {
   const size = tier.modelSize * tier.scale;
   if (pattern) {
-    const kinds = Object.entries(PATTERN_KINDS).filter(([, kind]) => kind.colors[1] >= tier.minColors);
+    const kinds = Object.entries(PATTERN_KINDS).filter(([, kind]) => kind.colors[1] >= tier.minColors && (!kind.expert || tier.expertArt));
     const [name, kind] = kinds[Math.floor(random() * kinds.length)];
     const low = Math.max(kind.colors[0], Math.min(tier.minColors, kind.colors[1]));
     const colors = low + Math.floor(random() * (kind.colors[1] - low + 1));
     const model = patternModel(patternId(name, size, colors, Math.floor(random() * 9)));
     if (model) return { model, scale: 1 };
   }
+  const drawings = drawingsOf(tier);
+  return drawings[Math.floor(random() * drawings.length)];
+}
+
+const drawingPools = new Map<BusTier, { model: PixelModel; scale: number }[]>();
+
+/**
+ * The drawings a tier picks from, with their scale: the shared models of its size with colours enough
+ * and, for the Expert, the bus's own drawings, blown up to about the same crowd whatever their size.
+ */
+function drawingsOf(tier: BusTier): { model: PixelModel; scale: number }[] {
+  const cached = drawingPools.get(tier);
+  if (cached) return cached;
   const sized = PIXEL_MODELS.filter((model) => model.rows.length === tier.modelSize);
   const colorful = sized.filter((model) => buildPicture(model, 1).colors.length >= tier.minColors);
-  const models = colorful.length > 0 ? colorful : sized;
-  return { model: models[Math.floor(random() * models.length)], scale: tier.scale };
+  const pool = (colorful.length > 0 ? colorful : sized).map((model) => ({ model, scale: tier.scale }));
+  if (tier.expertArt) {
+    const crowd = tier.modelSize * tier.scale;
+    for (const model of BUS_MODELS) pool.push({ model, scale: Math.max(1, Math.round(crowd / model.rows.length)) });
+  }
+  drawingPools.set(tier, pool);
+  return pool;
 }
 
 /**
@@ -467,21 +525,26 @@ function findLevel(tier: BusTier, seed: number, attempts: number): { level: BusL
   // The road shape, and a pattern or a drawing, are drawn once, on their own dice: the search for a hard level must not favour some shapes.
   const shape = tier.shapes[Math.floor(mulberry32(seed ^ 0x2545f491)() * tier.shapes.length)];
   const pattern = mulberry32(seed ^ 0x68e31da4)() < PATTERN_SHARE;
+  // The picture too, if the tier says so: otherwise the pictures that make hard levels easily come up far more often.
+  const picked = tier.pictureFirst ? pickPicture(tier, pattern, mulberry32(seed ^ 0x1b873593)) : null;
   // Short of one hard enough, the hardest found: the one random play wins least.
-  let fallback: { level: BusLevel; scale: number; wins: number; wise: number } | null = null;
-  const wanted = tier.minWiseJams ?? 0;
+  let fallback: { level: BusLevel; scale: number; wins: number; off: number } | null = null;
+  // The careful player's jams wanted: at least minWiseJams, or exactly a number drawn (on its own dice) from wiseJamsMix.
+  const mix = tier.wiseJamsMix;
+  const wanted = mix ? 1 + pickWeighted([...mix], mulberry32(seed ^ 0x27d4eb2f)) : (tier.minWiseJams ?? 0);
+  const miss = (wise: number) => (mix ? Math.abs(wise - wanted) : Math.max(0, wanted - wise));
   for (let attempt = 0; attempt < attempts; attempt++) {
-    const { model, scale } = pickPicture(tier, pattern, random);
+    const { model, scale } = picked ?? pickPicture(tier, pattern, random);
     const whole = buildPicture(model, scale);
     const plan = planOf(shape, whole.width, whole.height);
     const level = planBuses(cutRoad(whole, plan), plan, tier, random);
     if (!level) continue;
     const wins = naiveWins(level, 6, random);
-    const wise = wanted > 0 ? wiseJams(level) : 0;
-    if (wins <= tier.maxNaiveWins && wise >= wanted) return { level, scale };
-    // Short of that, the careful player's jams count first (capped at what is wanted), then the random play's wins.
-    const better = !fallback || Math.min(wise, wanted) > Math.min(fallback.wise, wanted) || (Math.min(wise, wanted) === Math.min(fallback.wise, wanted) && wins < fallback.wins);
-    if (better) fallback = { level, scale, wins, wise };
+    const off = miss(wanted > 0 ? wiseJams(level) : 0);
+    if (wins <= tier.maxNaiveWins && off === 0) return { level, scale };
+    // Short of that, the careful player's jams count first (the closest to what is wanted), then the random play's wins.
+    const better = !fallback || off < fallback.off || (off === fallback.off && wins < fallback.wins);
+    if (better) fallback = { level, scale, wins, off };
   }
   return fallback ?? findLevel(tier, seed + 1, attempts);
 }
@@ -508,9 +571,13 @@ function planBuses(picture: BusPicture, plan: RoadPlan, tier: BusTier, random: (
     if (unassigned.some((count) => count > 0)) {
       state.queues[0] = [{ color: 0, seats: 1 }];
       if (launchRefusal(level, state, 0) === null) {
-        const color = pickColor(state, picture, spots, unassigned, tier.blind, random);
+        // The bus filling the last place of the road must be able to fill up and leave, or the plan often jams:
+        // a colour a lone bus could take in one lap, and no more seats than that.
+        const reach = tier.planAhead && state.road.length === roadCap - 1 ? lapReach(state.cells, picture, spots, unassigned) : null;
+        const color = reach ? pickWeighted(reach, random) : pickColor(state, picture, spots, unassigned, tier.blind, random);
         let seats = Math.min(unassigned[color], Math.max(2, Math.round(average * (0.6 + random() * 0.8))));
         if (unassigned[color] - seats < average * 0.35) seats = unassigned[color];
+        if (reach) seats = Math.min(seats, reach[color]);
         unassigned[color] -= seats;
         state.queues[0] = [{ color, seats }];
         queues[Math.floor(random() * queues.length)].push({ color, seats });
@@ -524,6 +591,38 @@ function planBuses(picture: BusPicture, plan: RoadPlan, tier: BusTier, random: (
   return null;
 }
 
+/**
+ * For each colour still needing buses, the people a lone bus of that colour, with seats to spare, would
+ * take in one lap from now. Null when none would take anyone.
+ */
+function lapReach(cells: readonly number[], picture: BusPicture, spots: RoadSpot[], unassigned: number[]): number[] | null {
+  const reach = picture.colors.map((_, color) => {
+    if (unassigned[color] <= 0) return 0;
+    const crowd = [...cells];
+    let taken = 0;
+    for (const spot of spots) {
+      for (;;) {
+        const cell = firstInLine(crowd, picture.width, picture.height, spot);
+        if (cell < 0 || crowd[cell] !== color) break;
+        fall(crowd, picture.width, cell);
+        taken++;
+      }
+    }
+    return Math.min(taken, unassigned[color]);
+  });
+  return reach.some((count) => count > 0) ? reach : null;
+}
+
+/** An index drawn with these weights (at least one above 0). */
+function pickWeighted(weights: number[], random: () => number): number {
+  let roll = random() * weights.reduce((sum, weight) => sum + weight, 0);
+  for (let i = 0; i < weights.length; i++) {
+    roll -= weights[i];
+    if (weights[i] > 0 && roll <= 0) return i;
+  }
+  return weights.findIndex((weight) => weight > 0);
+}
+
 /** A colour still needing buses, preferring the ones people face right now. */
 function pickColor(state: FlowState, picture: BusPicture, spots: RoadSpot[], unassigned: number[], blind: number, random: () => number): number {
   const total = unassigned.reduce((sum, n) => sum + n, 0) || 1;
@@ -534,12 +633,7 @@ function pickColor(state: FlowState, picture: BusPicture, spots: RoadSpot[], una
   }
   const seen = facing.reduce((sum, n) => sum + n, 0) || 1;
   const weights = unassigned.map((count, color) => (count > 0 ? (1 - blind) * (facing[color] / seen) + blind * (count / total) + 0.01 : 0));
-  let roll = random() * weights.reduce((sum, weight) => sum + weight, 0);
-  for (let color = 0; color < weights.length; color++) {
-    roll -= weights[color];
-    if (weights[color] > 0 && roll <= 0) return color;
-  }
-  return unassigned.findIndex((count) => count > 0);
+  return pickWeighted(weights, random);
 }
 
 /** Games won by a player who sends the front of a random column whenever the road has room. */

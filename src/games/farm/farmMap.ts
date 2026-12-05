@@ -5,11 +5,15 @@ import { STARTING_QUEUE } from './data/machines';
 import { COPY_LEVELS, DECOR, PLACEABLES, TREE_YIELDS, copyLevel, hasCopies, placeable, type Placeable } from './data/placeables';
 import type { TreasureId } from './data/parcels';
 import {
-  MAP_SIZE,
+  MAP_H,
+  MAP_W,
   OBSTACLES,
   OBSTACLES_PER_PARCEL,
+  OPEN_ROWS,
   PARCEL,
-  PARCELS_PER_SIDE,
+  PARCELS_H,
+  PARCELS_W,
+  PARCEL_COUNT,
   PARCEL_STEPS,
   RIVER_PARCELS,
   RIVER_PARCEL_PRICE,
@@ -32,11 +36,34 @@ import { chosenSkin } from './farmJoins';
 // -----------------------------------------------
 
 export function parcelOf(x: number, y: number): number {
-  return Math.floor(y / PARCEL) * PARCELS_PER_SIDE + Math.floor(x / PARCEL);
+  return Math.floor(y / PARCEL) * PARCELS_W + Math.floor(x / PARCEL);
 }
 
 export function isOwned(save: FarmSave, x: number, y: number): boolean {
-  return x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE && save.parcels.includes(parcelOf(x, y));
+  return x >= 0 && y >= 0 && x < MAP_W && y < MAP_H && save.parcels.includes(parcelOf(x, y));
+}
+
+/**
+ * The land drawn as meadow around the farm: lot 1's rows always, and a parcel of the south once it is owned or touches
+ * the farm (docs/ferme.md 28). Past it, the forest.
+ */
+export function isOpenLand(save: FarmSave, x: number, y: number): boolean {
+  if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) return false;
+  if (y < OPEN_ROWS) return true;
+  const parcel = parcelOf(x, y);
+  return save.parcels.includes(parcel) || isNextToFarm(save, parcel);
+}
+
+/** The row just south of the open land: the forest starts there, and the village road comes out of it. */
+export function openBottom(save: FarmSave): number {
+  let rows = OPEN_ROWS;
+  for (let y = OPEN_ROWS; y < MAP_H; y += PARCEL) if ([...Array(PARCELS_W).keys()].some((px) => isOpenLand(save, px * PARCEL, y))) rows = y + PARCEL;
+  return rows;
+}
+
+/** Where everyone coming by the road appears and goes back to: six tiles into the forest, out of sight. */
+export function roadEndRow(save: FarmSave): number {
+  return Math.max(openBottom(save), gateTile(save)[1]) + 6;
 }
 
 /** Width and height on the map: a quarter turn swaps them, unless the piece turns in place. */
@@ -72,8 +99,8 @@ export function canStand(save: FarmSave, x: number, y: number, w: number, h: num
 export function freeSpotNear(save: FarmSave, cx: number, cy: number, w: number, h: number): [number, number] | null {
   let best: [number, number] | null = null;
   let bestDistance = Infinity;
-  for (let y = 0; y <= MAP_SIZE - h; y++) {
-    for (let x = 0; x <= MAP_SIZE - w; x++) {
+  for (let y = 0; y <= MAP_H - h; y++) {
+    for (let x = 0; x <= MAP_W - w; x++) {
       const distance = (x + w / 2 - cx) ** 2 + (y + h / 2 - cy) ** 2;
       if (distance < bestDistance && canStand(save, x, y, w, h)) {
         best = [x, y];
@@ -291,8 +318,8 @@ function scatterObstacles(save: FarmSave, parcels: readonly number[], count: num
   const random = mulberry32(seed);
   const tiles: [number, number][] = [];
   for (const parcel of parcels) {
-    const px = (parcel % PARCELS_PER_SIDE) * PARCEL;
-    const py = Math.floor(parcel / PARCELS_PER_SIDE) * PARCEL;
+    const px = (parcel % PARCELS_W) * PARCEL;
+    const py = Math.floor(parcel / PARCELS_W) * PARCEL;
     for (let y = py; y < py + PARCEL; y++) for (let x = px; x < px + PARCEL; x++) if (!isWater(x, y) && !keepClear(x, y)) tiles.push([x, y]);
   }
   const total = OBSTACLES.reduce((s, o) => s + o.weight, 0);
@@ -330,7 +357,7 @@ export function parcelOffers(save: FarmSave): ParcelOffer[] {
   const offers: ParcelOffer[] = [];
   const step = PARCEL_STEPS[save.parcelsBought];
   const riverOpen = save.projectsDone.includes(RIVER_PROJECT);
-  for (let parcel = 0; parcel < PARCELS_PER_SIDE ** 2; parcel++) {
+  for (let parcel = 0; parcel < PARCEL_COUNT; parcel++) {
     if (save.parcels.includes(parcel) || !isNextToFarm(save, parcel)) continue;
     const river = RIVER_PARCELS.includes(parcel);
     if (river && riverOpen) offers.push({ parcel, price: RIVER_PARCEL_PRICE, level: 0, river });
@@ -340,12 +367,12 @@ export function parcelOffers(save: FarmSave): ParcelOffer[] {
 }
 
 function isNextToFarm(save: FarmSave, parcel: number): boolean {
-  const px = parcel % PARCELS_PER_SIDE;
-  const py = Math.floor(parcel / PARCELS_PER_SIDE);
+  const px = parcel % PARCELS_W;
+  const py = Math.floor(parcel / PARCELS_W);
   return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => {
     const x = px + dx;
     const y = py + dy;
-    return x >= 0 && y >= 0 && x < PARCELS_PER_SIDE && y < PARCELS_PER_SIDE && save.parcels.includes(y * PARCELS_PER_SIDE + x);
+    return x >= 0 && y >= 0 && x < PARCELS_W && y < PARCELS_H && save.parcels.includes(y * PARCELS_W + x);
   });
 }
 
@@ -452,10 +479,10 @@ export function ensureCart(save: FarmSave, now: number): void {
 function gateSpot(save: FarmSave, w = 1, h = 1): [number, number] | null {
   const [gx, gy] = gateTile(save);
   const free = (x: number, y: number) =>
-    x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE && !isOwned(save, x, y) && !isWater(x, y) && !isRoad(save, x, y) && !objectAt(save, x, y);
+    isOpenLand(save, x, y) && !isOwned(save, x, y) && !isWater(x, y) && !isRoad(save, x, y) && !objectAt(save, x, y);
   let best: [number, number] | null = null;
-  for (let y = 0; y + h <= MAP_SIZE; y++) {
-    for (let x = 0; x + w <= MAP_SIZE; x++) {
+  for (let y = 0; y + h <= MAP_H; y++) {
+    for (let x = 0; x + w <= MAP_W; x++) {
       let fits = true;
       let nextToFarm = false;
       for (let j = 0; j < h && fits; j++) {

@@ -1,5 +1,6 @@
 import type { PixelModel } from '../../pictures/pixelModel';
 import { findModel } from '../../pictures/pixelModels';
+import { findBusModel } from './busModels';
 
 // -----------------------------------------------
 // BUS BAZAR: PATTERNS
@@ -17,6 +18,8 @@ interface PatternKind {
   colors: readonly [number, number];
   /** The colour index of the cell (x, y) of an n x n grid, for k colours. */
   cell(x: number, y: number, n: number, k: number): number;
+  /** Only for the Expert crowd (tiers with `expertArt`). */
+  expert?: boolean;
 }
 
 const TAU = Math.PI * 2;
@@ -159,6 +162,65 @@ export const PATTERN_KINDS: Readonly<Record<string, PatternKind>> = {
       return 3;
     },
   },
+  // The Expert's own patterns.
+  rayures: {
+    name: 'Rayures',
+    colors: [4, 6],
+    expert: true,
+    cell: (x, y, n, k) => Math.floor((x + y + 1) / (n / 9)) % k,
+  },
+  arlequin: {
+    name: 'Arlequin',
+    colors: [4, 6],
+    expert: true,
+    cell: (x, y, n, k) => {
+      const size = n / 4.5;
+      const u = Math.floor((x + y + 1) / size);
+      const v = Math.floor((x - y + n) / size);
+      return (u + 2 * v) % k;
+    },
+  },
+  kaleido: {
+    name: 'Kaléidoscope',
+    colors: [4, 6],
+    expert: true,
+    cell: (x, y, n, k) => {
+      const dx = x + 0.5 - n / 2;
+      const dy = y + 0.5 - n / 2;
+      const slice = Math.floor(((Math.atan2(dy, dx) / TAU + 1) % 1) * 8);
+      const ring = Math.floor(Math.hypot(dx, dy) / (n / 8));
+      return (slice + ring) % k;
+    },
+  },
+  pois: {
+    name: 'Pois',
+    colors: [4, 6],
+    expert: true,
+    cell: (x, y, n, k) => {
+      // Dots in rows, every other row shifted by half a dot, each dot of a colour; colour 0 around them.
+      const step = n / 5;
+      const row = Math.floor((y + 0.5) / step);
+      const shift = row % 2 === 1 ? step / 2 : 0;
+      const col = Math.floor((x + 0.5 + shift) / step);
+      const dx = x + 0.5 + shift - (col + 0.5) * step;
+      const dy = y + 0.5 - (row + 0.5) * step;
+      return Math.hypot(dx, dy) < step * 0.36 ? 1 + ((col + 2 * row) % (k - 1)) : 0;
+    },
+  },
+  briques: {
+    name: 'Briques',
+    colors: [4, 6],
+    expert: true,
+    cell: (x, y, n, k) => {
+      // A wall: rows of bricks, every other row shifted by half a brick, the joints in colour 0.
+      const high = n / 9;
+      const long = n / 4;
+      const row = Math.floor(y / high);
+      const along = x + (row % 2 === 1 ? long / 2 : 0);
+      if (y - row * high < 1 || along % long < 1) return 0;
+      return 1 + ((Math.floor(along / long) + 2 * row) % (k - 1));
+    },
+  },
 };
 
 const PATTERN_ID = /^motif-([a-z]+)-(\d+)-(\d)-(\d)$/;
@@ -199,7 +261,7 @@ export function isPattern(model: PixelModel): boolean {
   return PATTERN_ID.test(model.id);
 }
 
-/** A drawing or a pattern. */
+/** A drawing (shared, or the bus's own) or a pattern. */
 export function busModel(id: string): PixelModel | undefined {
-  return findModel(id) ?? patternModel(id);
+  return findModel(id) ?? findBusModel(id) ?? patternModel(id);
 }

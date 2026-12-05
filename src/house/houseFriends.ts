@@ -61,7 +61,7 @@ export function requestText(request: FriendRequest): string {
 }
 
 function roomLabel(room: string): string {
-  return { living: 'Salon', kitchen: 'Cuisine', cafe: 'Café', garden: 'Jardin', bedroom: 'Chambre', library: 'Bibliothèque', greenhouse: 'Serre' }[room] ?? room;
+  return { living: 'Salon', kitchen: 'Cuisine', cafe: 'Café', garden: 'Jardin', bedroom: 'Chambre', library: 'Bibliothèque', greenhouse: 'Serre', atelier: 'Atelier', bathroom: 'Salle de bain' }[room] ?? room;
 }
 
 export function canFulfil(save: HouseSave, request: FriendRequest): boolean {
@@ -98,6 +98,8 @@ const LOST_THINGS: Record<string, string> = {
   bambou: 'sa tasse préférée',
   opaline: 'sa baguette magique',
   givrette: 'son flocon de verre',
+  pastel: 'son pinceau le plus fin',
+  bulle: 'Amiral, son canard en plastique',
 };
 
 export function lostThing(visitor: string): string {
@@ -148,6 +150,9 @@ export const PAIRS: Pair[] = [
   { id: 'brume-bambou', friends: ['brume', 'bambou'], lines: ['Une tasse ? Juste pour la vapeur.', 'Ooooh… Comme au premier jour.'] },
   { id: 'mirabelle-brume', friends: ['mirabelle', 'brume'], lines: ['Le noyau a germé, regarde !', 'Ta mamie serait fière de toi.'] },
   { id: 'butine-givrette', friends: ['butine', 'givrette'], lines: ['Tes fleurs de givre font un miel incroyable !', 'Et tu n’as même pas éternué !'] },
+  { id: 'noisette-pastel', friends: ['noisette', 'pastel'], lines: ['Alors, ce tableau, tu l’as envoyé ?', 'Pas fini… mais envoyé ! Comme une carte postale.'] },
+  { id: 'flocon-bulle', friends: ['flocon', 'bulle'], lines: ['Le dos droit, mon neveu. Même dans l’eau.', 'Regarde, tonton : je flotte !'] },
+  { id: 'brindille-bulle', friends: ['brindille', 'bulle'], lines: ['Et un, et deux, on bat des pieds !', 'Plouf ! … Je suis encore à la surface !'] },
 ];
 
 /** Pairs whose two friends are both at home right now. */

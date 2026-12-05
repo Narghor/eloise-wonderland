@@ -95,6 +95,8 @@ const ROOM_ICONS: Record<RoomId, string> = {
   bedroom: '🛏️',
   library: '📚',
   greenhouse: '🪴',
+  atelier: '🎨',
+  bathroom: '🛁',
 };
 
 const ROOM_GUIDES: Record<RoomId, string> = {
@@ -105,12 +107,16 @@ const ROOM_GUIDES: Record<RoomId, string> = {
   bedroom: 'Une pièce calme : certains visiteurs ne viennent que si elle est ouverte.',
   library: 'Une pièce studieuse : certains visiteurs ne viennent que si elle est ouverte.',
   greenhouse: 'Avec la serre, toutes les graines se sèment au jardin, même hors saison.',
+  atelier: 'Un atelier sous le toit pour peindre, coudre et modeler : certains visiteurs ne viennent que s’il est ouvert.',
+  bathroom: 'Bain moussant et petits soins : certains visiteurs ne viennent que si elle est ouverte.',
 };
 
 const ROOM_PITCHES: Partial<Record<RoomId, string>> = {
   bedroom: 'Une pièce douillette à décorer. Elle attire des visiteurs qui ne viennent pas sans elle.',
   library: 'Des livres, un bureau, un télescope… Elle attire des visiteurs qui ne viennent pas sans elle.',
   greenhouse: 'Toutes les graines se sèment, même hors saison. Elle attire un visiteur qui aime le calme.',
+  atelier: 'Sous le toit, un atelier plein de lumière : chevalet, couture, poterie… Il attire une visiteuse qui ne vient pas sans lui.',
+  bathroom: 'Sous le toit, une salle de bain toute douce, avec une baignoire à pattes. Elle attire un visiteur qui ne vient pas sans elle.',
 };
 
 const SEASON_ICONS: Record<Season, string> = { spring: '🌸', summer: '☀️', autumn: '🍂', winter: '❄️' };

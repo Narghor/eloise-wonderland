@@ -7,7 +7,7 @@ import { BOOSTER_IDS } from './data/boosters';
 import { PERSON_IDS } from './data/people';
 import { PROJECTS } from './data/projects';
 import { QUESTS } from './data/quests';
-import { MAP_SIZE } from './data/land';
+import { MAP_H, MAP_W, PARCEL_COUNT } from './data/land';
 import { BREED_IDS, PARCEL_EVERY_MINUTES, TREASURES, type TreasureId } from './data/parcels';
 import { SKINS, SKIN_IDS, skin } from './data/skins';
 import { DECOR_STYLE_IDS, STYLE_IDS, fitsStyle, isTreasureStyle, style } from './data/styles';
@@ -171,7 +171,7 @@ export function loadFarm(): FarmSave | null {
     stock: counts(data.stock, ITEM_IDS),
     objects: asArray(data.objects).flatMap(readObject),
     nextUid: Math.max(1, count(data.nextUid)),
-    parcels: asArray(data.parcels).filter((p): p is number => isCount(p) && p < (MAP_SIZE / 6) ** 2),
+    parcels: asArray(data.parcels).filter((p): p is number => isCount(p) && p < PARCEL_COUNT),
     parcelsBought: count(data.parcelsBought),
     decorStore: counts(data.decorStore, PLACEABLE_IDS.filter((id) => placeable(id).kind === 'deco') as DecorId[]),
     orders: asArray(data.orders).flatMap(readOrder),
@@ -220,7 +220,7 @@ export function saveFarm(save: FarmSave): void {
 
 function readObject(value: unknown): PlacedObject[] {
   const o = asRecord(value);
-  if (!isCount(o.uid) || !isOneOf(o.type, PLACEABLE_IDS) || !isCount(o.x) || !isCount(o.y) || o.x >= MAP_SIZE || o.y >= MAP_SIZE) return [];
+  if (!isCount(o.uid) || !isOneOf(o.type, PLACEABLE_IDS) || !isCount(o.x) || !isCount(o.y) || o.x >= MAP_W || o.y >= MAP_H) return [];
   // A joined piece is never turned: its shape comes from its neighbours (old fences were turned by hand).
   const rot = isCount(o.rot) && o.rot <= 3 && !placeable(o.type).joins ? (o.rot as Rotation) : 0;
   const object: PlacedObject = { uid: o.uid, type: o.type, x: o.x, y: o.y, rot };

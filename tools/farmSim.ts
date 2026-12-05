@@ -24,7 +24,7 @@ import { CHARM_STEPS, charmOf, charmStep, totalCharm } from '../src/games/farm/d
 import { project } from '../src/games/farm/data/projects';
 import type { BreedId, BuildingId, ItemId, PlaceableId, Rarity, TreeId, Unlock } from '../src/games/farm/data/types';
 import {
-  CART_BACK_MINUTES, CART_NUTS, CART_PARCEL_CHANCE, CART_SENT_AWAY_MINUTES, CART_XP, ORDER_NUTS, ORDER_XP, SPECIAL_CHANCE, SPECIAL_LEVEL, orderBasket,
+  CART_BACK_MINUTES, CART_NUTS, CART_PARCEL_CHANCE, CART_SENT_AWAY_MINUTES, CART_XP, ORDER_NUTS, ORDER_WEIGHTS, ORDER_XP, SPECIAL_CHANCE, SPECIAL_LEVEL, orderBasket,
 } from '../src/games/farm/farmOrders';
 import { BREEDS, MAILBOX_SIZE, PITY, PRIZES, RARITIES, TREASURES, breed, treasureOf, type Prize } from '../src/games/farm/data/parcels';
 import { DECOR_STYLES, STYLES, decorStyle, isTreasureStyle, stylePrice } from '../src/games/farm/data/styles';
@@ -40,6 +40,11 @@ import { strollerTip } from '../src/games/farm/farmStrollers';
 const STROLLER_VISIT_MINUTES = 5.9;
 const STROLLER_ARRIVALS_PER_MINUTE = 2;
 const STROLLER_TIPS = process.env.STROLLER_TIPS !== '0';
+/** FARM_DETAIL: the products whose flow is followed (Farm.flow), and the bands of levels it is told by. */
+const FLOW_WATCH = (process.env.FLOW ?? 'egg,truffle,wool').split(',');
+/** The day told like Eloise's save (Farm.describe), printed with ELOISE=1 or for Accro++. */
+const ELOISE_DAY = Number(process.env.ELOISE_DAY ?? 20);
+const FLOW_BANDS: [number, number][] = [[1, 9], [10, 19], [20, 30]];
 
 const DAYS = Number(process.argv[2] ?? 90);
 const SEED = Number(process.argv[3] ?? 7);
@@ -50,6 +55,17 @@ const MIN_PER_DAY = 1440;
 // -----------------------------------------------
 
 const levelOf = (u: Unlock) => ('level' in u ? u.level : 99);
+/** The game's weighted draw of an order's item (farmOrders.drawItem, ORDER_WEIGHTS), as an index of the pool. NO_ORDER_WEIGHTS=1: uniform. */
+/** ORDER_WEIGHTS="egg:2,truffle:3" tries other weights than the game's. */
+const SIM_ORDER_WEIGHTS: Record<string, number> = process.env.ORDER_WEIGHTS
+  ? Object.fromEntries(process.env.ORDER_WEIGHTS.split(',').map((x) => [x.split(':')[0], Number(x.split(':')[1])]))
+  : (ORDER_WEIGHTS as Record<string, number>);
+const drawIndex = (pool: { id: string }[], random: () => number): number => {
+  const weight = (id: string) => (process.env.NO_ORDER_WEIGHTS || process.env.BEFORE_28 || (BEFORE_WOOL && id === 'wool') ? 1 : SIM_ORDER_WEIGHTS[id] ?? 1);
+  let roll = random() * pool.reduce((sum, p) => sum + weight(p.id), 0);
+  for (let i = 0; i < pool.length; i++) if ((roll -= weight(pool[i].id)) < 0) return i;
+  return pool.length - 1;
+};
 const valueOf = (id: ItemId) => item(id).value;
 
 interface Crop { id: string; level: number; minutes: number; seed: number; yield: number; value: number; xp: number }
@@ -59,25 +75,40 @@ const CROPS: Crop[] = DATA_CROPS.map((c) => ({ id: c.id, level: levelOf(c.unlock
 /** `capacity` is one pen's; `penLevels`: from which level the 1st, 2nd and 3rd pen may be built (copy n costs n times). */
 interface Animal { id: string; level: number; pen: string; penPrice: number; capacity: number; penLevels: number[]; price: number; feed: string; minutes: number; product: string; value: number; xp: number }
 
+/** ANIMAL_TRY="pig:360:8" tries another time (minutes) and XP for an animal without touching the game. */
+const ANIMAL_TRY: Record<string, [number, number]> = Object.fromEntries((process.env.ANIMAL_TRY ?? '').split(',').filter(Boolean).map((x) => { const [id, m, xp] = x.split(':'); return [id, [Number(m), Number(xp)]]; }));
 const ANIMALS: Animal[] = DATA_ANIMALS.map((a) => ({
   id: a.id, level: levelOf(a.unlock), pen: a.pen, penPrice: placeable(a.pen).price, capacity: PEN_CAPACITY[a.pen],
   penLevels: COPY_LEVELS.map((_, i) => copyLevel(placeable(a.pen), i + 1)!),
-  price: a.price, feed: a.feed, minutes: a.minutes, product: a.product, value: valueOf(a.product), xp: a.xp,
+  price: a.price, feed: a.feed, minutes: ANIMAL_TRY[a.id]?.[0] ?? a.minutes, product: a.product, value: valueOf(a.product), xp: ANIMAL_TRY[a.id]?.[1] ?? a.xp,
 }));
 
 /** copyLevels: from which level the 1st, 2nd and 3rd copies may be built (each costs its rank times the price). */
 interface Machine { id: string; level: number; price: number; copyLevels: number[] }
 
-const MACHINES: Machine[] = PLACEABLES.filter((p) => p.kind === 'machine').map((p) => ({
+/**
+ * BEFORE_28=1 plays the farm as it was before docs/ferme.md 28, to compare: no Omeletterie nor its recipes, no meringue
+ * nor truffle cheese, orders drawn uniformly, the land of lot 1 only (the ten parcel steps up to level 15).
+ */
+const BEFORE_28 = !!process.env.BEFORE_28;
+const NEW_IN_28: string[] = ['omelettery', 'omelette', 'meringue', 'truffleOmelette', 'truffleCheese'];
+/** BEFORE_WOOL=1 (or BEFORE_28=1): without the Feutrerie, its three recipes, and the wool drawn like any item. */
+const BEFORE_WOOL = BEFORE_28 || !!process.env.BEFORE_WOOL;
+const NEW_FOR_WOOL: string[] = ['feltWorks', 'feltSlippers', 'feltSheep', 'woolRug'];
+const keep28 = (id: string) => (!BEFORE_28 || !NEW_IN_28.includes(id)) && (!BEFORE_WOOL || !NEW_FOR_WOOL.includes(id));
+
+const MACHINES: Machine[] = PLACEABLES.filter((p) => p.kind === 'machine' && keep28(p.id)).map((p) => ({
   id: p.id, level: levelOf(p.unlock), price: p.price, copyLevels: COPY_LEVELS.map((_, i) => copyLevel(p, i + 1)!),
 }));
 
 interface Recipe { id: string; machine: string; level: number; minutes: number; inputs: Record<string, number>; count: number; value: number; xp: number; feed?: boolean }
 
-const RECIPES: Recipe[] = DATA_RECIPES.map((r) => ({
+const RECIPES: Recipe[] = DATA_RECIPES.filter((r) => keep28(r.item)).map((r) => ({
   id: r.item, machine: r.machine, level: levelOf(r.unlock), minutes: r.minutes, inputs: r.inputs as Record<string, number>,
   count: r.count, value: valueOf(r.item), xp: r.xp, feed: FEEDS.includes(r.item),
 }));
+/** Every shop style on every kind of building (a style is bought per building kind). */
+const ALL_SHOP_STYLES = (MACHINES.length + DATA_ANIMALS.length) * STYLES.filter((s) => !isTreasureStyle(s)).length;
 const RECIPE_OF = new Map(RECIPES.map((r) => [r.id, r]));
 /** DEMAND_ONE_LEVEL=1: the old demand, inputs prepared one level deep only (to compare). */
 const DEMAND_ONE_LEVEL = !!process.env.DEMAND_ONE_LEVEL;
@@ -118,7 +149,7 @@ const BREED_LEVEL = Object.fromEntries(BREEDS.map((b) => [b.id, levelOf(DATA_ANI
 interface Obstacle { cost: number; xp: number; weight: number }
 const OBSTACLE_KINDS: Obstacle[] = DATA_OBSTACLES.map((o) => ({ cost: o.cost, xp: o.xp, weight: o.weight }));
 /** Buyable parcels of lot 1 (the river bank opens with the bridge, not counted here). */
-const PARCELS = PARCEL_STEPS;
+const PARCELS = BEFORE_28 ? PARCEL_STEPS.slice(0, 10) : PARCEL_STEPS;
 
 const bridge = project('bridge');
 const BRIDGE = {
@@ -163,7 +194,8 @@ interface BoosterRule {
  */
 interface DecorRule { share: number; style: 'mix' | 'cheap' }
 
-interface Profile { name: string; visits: [number, number][]; boosters: BoosterRule | null; decor?: DecorRule }
+/** `keeps`: never sells to the merchant, keeps everything in the barn (Eloise sold 50 items in 20 days). */
+interface Profile { name: string; visits: [number, number][]; boosters: BoosterRule | null; decor?: DecorRule; keeps?: boolean; cushion?: number }
 
 const hm = (h: number, m = 0) => h * 60 + m;
 const every = (from: number, to: number, step: number, length: number): [number, number][] => {
@@ -172,10 +204,18 @@ const every = (from: number, to: number, step: number, length: number): [number,
   return list;
 };
 const CAPPED: BoosterRule = { shop: { fertilizer: 5, wateringCan: 1, hourglass: 3 }, fromGames: 2 };
+/** Uses the boosters she earns, buys none. */
+const OWN_BOOSTERS: BoosterRule = { shop: { fertilizer: 0, wateringCan: 0, hourglass: 0 }, fromGames: 0 };
 const UNLIMITED: BoosterRule = { shop: { fertilizer: Infinity, wateringCan: Infinity, hourglass: Infinity }, fromGames: 0 };
 
 const POSEE: [number, number][] = [[hm(8), 10], [hm(20), 15]];
 const REGULIERE: [number, number][] = [[hm(7, 30), 10], [hm(12, 30), 10], [hm(18), 15], [hm(22), 10]];
+/**
+ * ACCRO++ (docs/ferme.md 28): the profile every farm update is sized for (Flo, 05/12). Calibrated on Eloise's real save
+ * of 05/12 (farm opened on 15/11: level 17 on day 20). ACCROPP="step,length,from,to" (minutes) tries other visits.
+ */
+const ACCRO_PP_VISITS = process.env.ACCROPP?.split(',').map(Number) ?? [90, 15, hm(8), hm(23)];
+const ACCRO_PP: [number, number][] = every(ACCRO_PP_VISITS[2], ACCRO_PP_VISITS[3], ACCRO_PP_VISITS[0], ACCRO_PP_VISITS[1]);
 
 const PROFILES: Profile[] = [
   { name: 'Posee (2 x 10-15 min)', visits: POSEE, boosters: null },
@@ -186,6 +226,7 @@ const PROFILES: Profile[] = [
   { name: 'Reguliere deco 50 % (melange)', visits: REGULIERE, boosters: null, decor: { share: 0.5, style: 'mix' } },
   { name: 'Reguliere deco 15 % (chemins)', visits: REGULIERE, boosters: null, decor: { share: 0.15, style: 'cheap' } },
   { name: 'Accro (11 x 15 min)', visits: every(hm(8), hm(23), 90, 15), boosters: null },
+  { name: 'Accro++ (Eloise)', visits: ACCRO_PP, boosters: OWN_BOOSTERS, keeps: true, cushion: Number(process.env.PP_CUSHION ?? 100_000) },
   { name: 'Accro + boosters plafonnes', visits: every(hm(8), hm(23), 90, 15), boosters: CAPPED },
   { name: 'Accro + boosters SANS plafond', visits: every(hm(8), hm(23), 90, 15), boosters: UNLIMITED },
 ];
@@ -289,6 +330,9 @@ class Farm {
     }
   }
 
+  /** When the n-th parcel was bought (1 to PARCEL_STEPS.length). */
+  parcelAt: number[] = [];
+
   /** When each showpiece was bought. */
   showpieceAt: Partial<Record<PlaceableId, number>> = {};
 
@@ -315,8 +359,8 @@ class Farm {
    */
   buyStyles(): void {
     const nextShowpiece = DECOR.filter((d) => d.showpiece && this.showpieceAt[d.id] === undefined && levelOf(d.unlock) <= this.level)[0];
-    const keep = 2 * (20 + 5 * this.level) + (nextShowpiece?.price ?? 0);
-    const buildings = new Set([...[...this.machines.values()].map((m) => m.type), ...DATA_ANIMALS.filter((a) => (this.penCount.get(a.id) ?? 0) > 0).map((a) => a.pen)]);
+    const keep = 2 * (20 + 5 * this.level) + (nextShowpiece?.price ?? 0) + this.cushion;
+    const buildings = new Set([...[...this.machines.values()].map((m) => m.type), ...DATA_ANIMALS.filter((a) => this.pens.has(a.id)).map((a) => a.pen)]);
     const offers = [...buildings].flatMap((b) =>
       STYLES.filter((s) => !isTreasureStyle(s) && levelOf(s.unlock!) <= this.level && !this.styles.has(`${b}:${s.id}`)).map((s) => ({ key: `${b}:${s.id}`, price: stylePrice(b as BuildingId) })),
     );
@@ -326,8 +370,12 @@ class Farm {
       this.styleSpent += offer.price;
       this.styles.add(offer.key);
       this.stylesAt[this.level] = this.styles.size;
+      if (this.styles.size === ALL_SHOP_STYLES) this.stylesDoneAt = this.now;
     }
   }
+  /** When the last shop style, the last showpiece, the last parcel were bought (PLAY_ON=1 plays past level 30 to see it). */
+  stylesDoneAt?: number;
+  now = 0;
 
   /** Collects Gaston's rounds and opens every parcel, as a player would on each visit. */
   openMail(now: number): void {
@@ -341,6 +389,7 @@ class Farm {
     }
     for (; this.mail.waiting > 0; this.mail.waiting--) {
       this.mail.opened++;
+      this.count('collect:parcel', 1);
       const pool = this.mail.sinceRare >= PITY - 1 ? SIM_RARITIES.filter((x) => x.id !== 'common') : SIM_RARITIES;
       let roll = this.random() * pool.reduce((sum, x) => sum + x.weight, 0);
       const rarity = (pool.find((x) => (roll -= x.weight) < 0) ?? pool[0]).id;
@@ -427,8 +476,49 @@ class Farm {
   canPay(inputs: Record<string, number>): boolean {
     return Object.entries(inputs).every(([id, n]) => this.has(id) >= n);
   }
-  pay(inputs: Record<string, number>): void {
-    for (const [id, n] of Object.entries(inputs)) this.stock[id] -= n;
+  pay(inputs: Record<string, number>, why: string): void {
+    for (const [id, n] of Object.entries(inputs)) {
+      this.stock[id] -= n;
+      this.flowNote(id, why, n);
+      if (why === 'commandes') this.count('deliver', n);
+    }
+  }
+
+  keeps = false;
+  /** Eloisettes kept aside before buying any building style (Accro++: Eloise had 111 121 in her pocket on day 20). */
+  cushion = 0;
+  /** ELOISE_DAY: the farm on that day, told like Eloise's save of 05/12 (to calibrate Accro++). */
+  snapshot = '';
+  describe(day: number): string {
+    const t = (k: string) => Math.round(this.tally[k] ?? 0);
+    const kinds = (list: string[]) => Object.entries(list.reduce((m, k) => ({ ...m, [k]: (m[k] ?? 0) + 1 }), {} as Record<string, number>)).map(([k, n]) => `${n} ${k}`).join(', ');
+    const pens = ANIMALS.filter((a) => this.pens.has(a.id)).map((a) => `${this.penCount.get(a.id) ?? 1} ${a.pen} (${this.pens.get(a.id)!.length} ${a.id})`).join(', ');
+    const stock = ['egg', 'wool', 'truffle', 'apple', 'flour', 'corn'].map((id) => `${id} ${this.has(id)}`).join(', ');
+    return [
+      `jour ${day} : niv ${this.level} (${Math.round(this.xp)} XP dans le niveau), ${Math.round(this.coins)} en poche ; earn ${t('earn')}, order ${t('order')}, deliver ${t('deliver')}, harvest ${t('harvest')}, produce ${t('produce')}, collect:egg ${t('collect:egg')}, collect:truffle ${t('collect:truffle')}, collect:wool ${t('collect:wool')}, collect:parcel ${t('collect:parcel')}, sell ${t('sell')}`,
+      `parcelles ${this.parcelsBought} ; machines : ${kinds([...this.machines.values()].map((m) => m.type))} ; enclos : ${pens}`,
+      `stocks : ${stock} ; boosters en reserve ${this.boosters.fertilizer}/${this.boosters.wateringCan}/${this.boosters.hourglass}`,
+    ].join(String.fromCharCode(10) + '    ');
+  }
+
+  /** The game's own counters (save.counters), kept the same way, to compare with a real save: earn, order, deliver... */
+  tally: Record<string, number> = {};
+  count(key: string, n: number): void {
+    this.tally[key] = (this.tally[key] ?? 0) + n;
+  }
+
+  /**
+   * FARM_DETAIL: where the watched products go (FLOW="egg,truffle" by default), by band of levels: produced by the
+   * animals, used in recipes, asked by the orders and the cart, sold to the merchant because nothing wanted them
+   * (docs/ferme.md 28: what a real player keeps in the barn without a use).
+   */
+  flow: Record<string, number> = {};
+  flowNote(id: string, why: string, n: number): void {
+    if (!FLOW_WATCH.includes(id)) return;
+    const band = FLOW_BANDS.find(([from, to]) => this.level >= from && this.level <= to);
+    if (!band) return;
+    const key = `${id}|${band[0]}-${band[1]}|${why}`;
+    this.flow[key] = (this.flow[key] ?? 0) + n;
   }
 
   xpFrom: Record<string, number> = {};
@@ -450,6 +540,7 @@ class Farm {
     this.decorBudget += kept;
     this.coins += coins - kept;
     this.note(this.coinsFrom, source, coins);
+    this.count('earn', coins);
   }
 
   gainXp(xp: number, now: number, source: string): void {
@@ -561,7 +652,7 @@ class Farm {
     const items: Record<string, number> = {};
     let value = 0;
     const picked = new Set<number>();
-    while (picked.size < n) picked.add(Math.floor(this.random() * pool.length));
+    while (picked.size < n) picked.add(drawIndex(pool, this.random));
     for (const i of picked) {
       const { id, value: v } = pool[i];
       const qty = Math.max(1, Math.min(12, Math.round(target / n / v)));
@@ -587,7 +678,7 @@ class Farm {
       const pool = this.orderable();
       const kinds = Math.min(3, pool.length);
       const picked = new Set<number>();
-      while (picked.size < kinds) picked.add(Math.floor(this.random() * pool.length));
+      while (picked.size < kinds) picked.add(drawIndex(pool, this.random));
       const total = 6 + Math.floor(this.random() * 4);
       const items: Record<string, number> = {};
       let value = 0;
@@ -601,12 +692,13 @@ class Farm {
     }
     if (!this.cart) return;
     if (this.canPay(this.cart.items)) {
-      this.pay(this.cart.items);
+      this.pay(this.cart.items, 'commandes');
       const bonus = 1 + charmStep(this.charm).step.orderBonusPercent / 100;
       this.earn(Math.round(this.cart.value * CART_NUTS * bonus), 'charrette');
       this.gainXp(Math.max(1, Math.round(this.cart.value * CART_XP)), now, 'charrette');
       if (this.cart.parcel) this.mail.waiting++;
       this.stats.note('cart served', now - this.cart.since);
+      this.count('order', 1);
       this.cart = null;
       this.cartNextAt = now + CART_BACK_MINUTES;
     } else if (now - this.cart.since > MIN_PER_DAY) {
@@ -620,6 +712,7 @@ class Farm {
   // -----------------------------------------------
 
   act(now: number, visitEnd: number, nextVisit: number, rule: BoosterRule | null): void {
+    this.now = now;
     this.collect(now);
     this.refillOrders(now);
     this.serveOrders(now);
@@ -640,6 +733,7 @@ class Farm {
     for (const f of this.fields) {
       if (f.crop && f.readyAt <= now) {
         this.add(f.crop.id, f.crop.yield);
+        this.count('harvest', f.crop.yield);
         this.gainXp(f.crop.xp, now, 'champs');
         f.crop = null;
       }
@@ -648,6 +742,7 @@ class Farm {
       while (machine.queue.length && machine.queue[0].readyAt <= now) {
         const job = machine.queue.shift()!;
         this.add(job.recipe.id, job.recipe.count);
+        this.count('produce', job.recipe.count);
         this.gainXp(job.recipe.xp, now, 'machines');
       }
     }
@@ -657,7 +752,10 @@ class Farm {
       const bonus = this.bonusOf(a.id);
       pen.forEach((readyAt, i) => {
         if (readyAt >= 0 && readyAt <= now) {
-          this.add(a.product, bonus[i] > 0 && this.random() < bonus[i] ? 2 : 1);
+          const got = bonus[i] > 0 && this.random() < bonus[i] ? 2 : 1;
+          this.add(a.product, got);
+          this.flowNote(a.product, 'produits', got);
+          this.count(`collect:${a.product}`, got);
           this.gainXp(a.xp, now, 'animaux');
           pen[i] = -1;
         }
@@ -682,12 +780,13 @@ class Farm {
     const ready = this.orders.filter((o) => this.canPay(o.items)).sort((a, b) => b.value - a.value);
     for (const order of ready) {
       if (!this.canPay(order.items)) continue;
-      this.pay(order.items);
+      this.pay(order.items, 'commandes');
       const bonus = 1 + charmStep(this.charm).step.orderBonusPercent / 100;
       this.earn(Math.round(order.value * ORDER_COINS * bonus * (order.special ? 2 : 1)), order.special ? 'coups de coeur' : 'commandes');
       if (order.special) this.mail.waiting++;
       this.gainXp(Math.round(order.value * ORDER_XP), now, 'commandes');
       this.stats.note('order served', now - order.since);
+      this.count('order', 1);
       this.orders.splice(this.orders.indexOf(order), 1);
       this.nextOrderAt.push(now + 1);
     }
@@ -709,6 +808,7 @@ class Farm {
       const give = Math.min(this.has(id), n - (this.bridgePaid[id] ?? 0));
       if (give > 0) {
         this.stock[id] -= give;
+        this.flowNote(id, 'recettes', give);
         this.bridgePaid[id] = (this.bridgePaid[id] ?? 0) + give;
       }
     }
@@ -792,6 +892,7 @@ class Farm {
     if (parcel && !this.obstacles.length && parcel.level <= this.level && this.coins >= parcel.price + reserve * 2) {
       this.coins -= parcel.price;
       this.parcelsBought++;
+      this.parcelAt[this.parcelsBought] = now;
       for (let i = 0; i < OBSTACLES_PER_PARCEL; i++) this.obstacles.push(this.rollObstacle());
     }
   }
@@ -818,7 +919,7 @@ class Farm {
         const extra = options.filter((r) => !r.feed && this.has(r.id) + this.queued(r.id) < 3);
         const pick = (wanted.length ? wanted : extra).sort((a, b) => b.value * b.count - a.value * a.count)[0];
         if (!pick) break;
-        this.pay(pick.inputs);
+        this.pay(pick.inputs, 'recettes');
         const start = machine.queue.length ? machine.queue[machine.queue.length - 1].readyAt : now;
         machine.queue.push({ recipe: pick, readyAt: start + pick.minutes });
         this.stats.note(`machine ${machine.type}`, pick.minutes);
@@ -897,12 +998,15 @@ class Farm {
   }
 
   sellSurplus(): void {
+    if (this.keeps) return;
     const want = this.demand();
     for (const [id, n] of Object.entries(this.stock)) {
       const keep = 20 + Math.max(0, want.get(id) ?? 0);
       if (n > keep && !RECIPES.find((r) => r.id === id)?.feed) {
         const value = CROPS.find((c) => c.id === id)?.value ?? RECIPES.find((r) => r.id === id)?.value ?? ANIMALS.find((a) => a.product === id)?.value ?? 0;
         this.earn(Math.floor((n - keep) * value * MERCHANT_SHARE), 'vente');
+        this.flowNote(id, 'vendus', n - keep);
+        this.count('sell', n - keep);
         this.stock[id] = keep;
       }
     }
@@ -916,6 +1020,8 @@ class Farm {
 function play(profile: Profile, seed: number): Farm {
   const farm = new Farm(seed);
   farm.decor = profile.decor ?? null;
+  farm.keeps = !!profile.keeps;
+  farm.cushion = profile.cushion ?? 0;
   const visits = [...profile.visits].sort((a, b) => a[0] - b[0]);
   for (let day = 0; day < DAYS; day++) {
     const rule = profile.boosters;
@@ -942,8 +1048,9 @@ function play(profile: Profile, seed: number): Farm {
     farm.boosters.hourglass += DAILY.chestHourglass;
     farm.mail.waiting += dailyChestReward(farm.level).parcels ?? 0;
     farm.boosters.fertilizer += DAILY.tasks;
+    if (day + 1 === ELOISE_DAY) farm.snapshot = farm.describe(day + 1);
     const albumDone = !process.env.ALBUM || SIM_TREASURES.every((t) => farm.album[t.id] !== undefined);
-    if (farm.level >= MAX_LEVEL && farm.bridgeDoneAt >= 0 && albumDone) break;
+    if (farm.level >= MAX_LEVEL && farm.bridgeDoneAt >= 0 && albumDone && !process.env.PLAY_ON) break;
   }
   farm.endAt = Math.min(DAYS * MIN_PER_DAY, farm.levelAt[MAX_LEVEL] ?? Infinity);
   return farm;
@@ -966,9 +1073,15 @@ for (const profile of PICKED) {
   const steps = CHARM_STEPS.slice(1).map((s, i) => `${s.min} ${when(farm.charmAt[i + 1]).trim()}`).join(' · ');
   const deco = farm.decor ? `, deco : ${farm.decorBought} achats, ${Math.round(farm.decorSpent)} Eloisettes` : '';
   console.log(`    charme ${Math.round(farm.charm)} a la fin ; paliers : ${steps}${deco}`);
+  if (PARCELS.length > 10) console.log(`    terrains du sud : ${PARCELS.slice(10).map((p, i) => `${p.price / 1000}k ${when(farm.parcelAt[11 + i]).trim()}`).join(' · ')}`);
   console.log(`    grandes pieces : ${DECOR.filter((p) => p.showpiece).map((p) => `${p.id} ${when(farm.showpieceAt[p.id]).trim()}`).join(' · ')}`);
   const stylesBy = (l: number) => Math.max(0, ...farm.stylesAt.slice(0, l + 1).filter((n) => n !== undefined));
   console.log(`    styles : ${farm.styles.size} achetes (${Math.round(farm.styleSpent)} Eloisettes) ; au niv10 ${stylesBy(10)}, niv15 ${stylesBy(15)}, niv20 ${stylesBy(20)}, niv30 ${stylesBy(30)} ; colis : ${['cherry', 'icing', 'winter', 'golden'].map((id) => `${id} ${when(farm.album[id]).trim()}`).join(' · ')}`);
+  if (farm.snapshot && (process.env.ELOISE || profile.keeps)) console.log('    ' + farm.snapshot);
+  if (process.env.PLAY_ON || profile.keeps) {
+    const lastShowpiece = DECOR.filter((p) => p.showpiece).map((p) => farm.showpieceAt[p.id]);
+    console.log(`    tout achete : terrains ${when(farm.parcelsBought === PARCELS.length ? farm.parcelAt[PARCELS.length] : undefined).trim()}, grandes pieces ${when(lastShowpiece.every((t) => t !== undefined) ? Math.max(...(lastShowpiece as number[])) : undefined).trim()}, styles ${when(farm.stylesDoneAt).trim()} (${farm.styles.size}/${ALL_SHOP_STYLES}) ; Eloisettes en poche a la fin ${Math.round(farm.coins)}`);
+  }
   console.log(`    styles de decos : ${DECOR_STYLES.map((s) => `${s.id} ${when(farm.album[s.id]).trim()}`).join(' · ')}`);
   if (process.env.FARM_DETAIL) {
     console.log(`    XP : ${shares(farm.xpFrom)}\n    Eloisettes : ${shares(farm.coinsFrom)}`);
@@ -1004,6 +1117,13 @@ function detail(farm: Farm): string {
   const neverMade = RECIPES.filter((r) => !r.feed && !count[`made ${r.id}`]).map((r) => r.id);
   lines.push(`moins demandes : ${asked.slice(0, 8).map(([id, k]) => `${id} ${k}`).join(', ')} ; jamais demandes : ${neverAsked.join(', ') || '-'}`);
   lines.push(`commandes refusees a cause de : ${refused.slice(0, 8).map(([id, k]) => `${id} ${k}`).join(', ') || '-'} ; jamais fabriques : ${neverMade.join(', ') || '-'}`);
+  for (const id of FLOW_WATCH) {
+    const bands = FLOW_BANDS.map(([from, to]) => {
+      const k = (why: string) => farm.flow[`${id}|${from}-${to}|${why}`] ?? 0;
+      return k('produits') || k('recettes') ? `niv${from}-${to} produits ${k('produits')}, recettes ${k('recettes')}, commandes ${k('commandes')}, vendus ${k('vendus')}` : '';
+    }).filter(Boolean);
+    if (bands.length) lines.push(`${id} : ${bands.join(' ; ')}`);
+  }
   lines.push(`Eloisettes en poche : ${[10, 15, 20, 25, 30].filter((l) => farm.coinsAt[l] !== undefined).map((l) => `niv${l} ${Math.round(farm.coinsAt[l])}`).join(', ')}`);
   return lines.join('\n    ');
 }

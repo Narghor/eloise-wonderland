@@ -1,7 +1,6 @@
-import { MAP_SIZE } from './data/land';
 import type { ItemId, PersonId } from './data/types';
 import { TILE, heartSprite, itemIcon, readyBubble, type Sprite } from './farmArt';
-import { gateTile } from './farmMap';
+import { gateTile, roadEndRow } from './farmMap';
 import { canDeliver } from './farmOrders';
 import { basketSprite, bikeSprite, placedKey, villagerSprite, type PersonView, type Placed } from './farmPeopleArt';
 import type { FarmSave, Order } from './farmSave';
@@ -25,8 +24,6 @@ const STEP_MS = 170;
 const DROP_MS = 1400;
 /** How often the queue is checked against the orders and the barn. */
 const SYNC_MS = 400;
-/** Where everyone comes from and goes back to: down the road, in the forest south of the map. */
-const ROAD_END_Y = (MAP_SIZE + 6) * TILE;
 
 interface Walker {
   who: PersonId;
@@ -65,6 +62,11 @@ export class FarmVillage {
     this.save = save;
     this.reduced = reduced;
     this.takeFromStroll = takeFromStroll;
+  }
+
+  /** Where everyone comes from and goes back to: down the road, in the forest south of the farm (farmMap.roadEndRow). */
+  private roadEndY(): number {
+    return roadEndRow(this.save) * TILE;
   }
 
   /** This villager is on the map for an order, or is Gaston on his round. */
@@ -113,7 +115,7 @@ export class FarmVillage {
     const gate = this.gatePoint();
     // He stops just left of the box, his front wheel against it.
     const stop = { x: mailbox.x * TILE - 4, y: (mailbox.y + 1) * TILE - 1 };
-    this.walkers.push(this.walker('gaston', null, { x: gate.x, y: ROAD_END_Y }, [gate, stop], true));
+    this.walkers.push(this.walker('gaston', null, { x: gate.x, y: this.roadEndY() }, [gate, stop], true));
   }
 
   /** The order of the villager under a world point, if one is there for it. */
@@ -192,7 +194,7 @@ export class FarmVillage {
         }
         // Opening the farm finds them already waiting; later ones walk up the road.
         const already = !this.started || this.reduced || strolling !== null;
-        const walker = this.walker(order.who, order.id, already ? spot : { x: gate.x, y: ROAD_END_Y }, already ? [] : [gate, spot], false);
+        const walker = this.walker(order.who, order.id, already ? spot : { x: gate.x, y: this.roadEndY() }, already ? [] : [gate, spot], false);
         if (already) walker.state = 'waiting';
         this.walkers.push(walker);
         return;
@@ -214,7 +216,7 @@ export class FarmVillage {
   private sendHome(w: Walker): void {
     const gate = this.gatePoint();
     w.state = 'leaving';
-    w.route = this.reduced ? [] : [gate, { x: gate.x, y: ROAD_END_Y }];
+    w.route = this.reduced ? [] : [gate, { x: gate.x, y: this.roadEndY() }];
   }
 
   private move(w: Walker, dt: number): void {

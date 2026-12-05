@@ -11,6 +11,9 @@ export const TILE_COLORS: readonly { top: string; side: string }[] = [
   { top: '#b99af0', side: '#8467bf' },
   { top: '#ffae6b', side: '#cc7a39' },
   { top: '#ff9ccf', side: '#cc6399' },
+  { top: '#b8e35a', side: '#7fa82c' },
+  { top: '#6f7ee8', side: '#4350b0' },
+  { top: '#b48a68', side: '#7f5b3f' },
 ];
 
 export const CELL_RIM = '#ecc35a';

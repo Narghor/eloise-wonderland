@@ -544,6 +544,64 @@ export const QUESTS: readonly Quest[] = [
     objectives: [{ key: 'produce:giftBasket', count: 1, text: 'Préparer 1 panier gourmand' }],
     reward: { nuts: 1000, xp: 100 },
   },
+  // -----------------------------------------------
+  // USES FOR THE EGGS AND THE TRUFFLES (docs/ferme.md 28): at the end of the list, they open beside the story
+  // -----------------------------------------------
+  {
+    id: 'omelettery', who: 'gaston', title: 'L’omelette de Gaston',
+    intro: 'Tes poules pondent plus vite que tu ne cuisines ! Construis une Omeletterie : trois œufs, une poêle, et hop. Ça creuse, le vélo…',
+    thanks: 'Baveuse comme je l’aime ! Les gens du village vont t’en commander, crois-moi.',
+    unlock: atLevel(6), after: 'carrotPie',
+    objectives: [
+      { own: 'omelettery', count: 1, text: 'Construire l’Omeletterie' },
+      { key: 'produce:omelette', count: 3, text: 'Faire 3 omelettes' },
+    ],
+    reward: { nuts: 150, xp: 20 },
+  },
+  {
+    id: 'meringue', who: 'pivoine', title: 'Les meringues de Mme Pivoine',
+    intro: 'Des œufs et du sucre, c’est tout ce qu’il faut pour des meringues. Ta Sucrerie sait les faire, essaie !',
+    thanks: 'Légères comme un nuage. Mes clients vont les adorer.',
+    unlock: atLevel(9), after: 'refinery',
+    objectives: [{ key: 'produce:meringue', count: 3, text: 'Faire 3 meringues' }],
+    reward: { nuts: 280, xp: 30 },
+  },
+  {
+    id: 'truffleOmelette', who: 'gaston', title: 'L’omelette aux truffes',
+    intro: 'On m’a parlé de tes cochons truffiers… Une omelette aux truffes, c’est le plat des grands jours !',
+    thanks: 'Quel parfum ! Je vais faire ma tournée en chantant.',
+    unlock: atLevel(10), after: 'omelettery',
+    objectives: [{ key: 'produce:truffleOmelette', count: 2, text: 'Faire 2 omelettes aux truffes' }],
+    reward: { nuts: 320, xp: 35 },
+  },
+  {
+    id: 'truffleCheese', who: 'leon', title: 'Le fromage truffé',
+    intro: 'Un fromage avec des truffes dedans, ça se fait en ville. Ta laiterie peut le faire aussi, j’en suis sûr.',
+    thanks: 'Une merveille. Même ma grand-mère n’en faisait pas d’aussi bon !',
+    unlock: atLevel(13), after: 'cheese',
+    objectives: [{ key: 'produce:truffleCheese', count: 1, text: 'Faire 1 fromage truffé' }],
+    reward: { nuts: 400, xp: 40 },
+  },
+  // A use for the wool (docs/ferme.md 28).
+  {
+    id: 'feltWorks', who: 'jules', title: 'Des chaussons tout doux',
+    intro: 'J’ai toujours froid aux pieds ! Avec la laine de tes moutons, une Feutrerie peut faire des chaussons. Tu m’en fais ?',
+    thanks: 'Ils sont trop doux ! Maman dit merci, et moi je ne les enlève plus.',
+    unlock: atLevel(8), after: 'sheep',
+    objectives: [
+      { own: 'feltWorks', count: 1, text: 'Construire la Feutrerie' },
+      { key: 'produce:feltSlippers', count: 2, text: 'Faire 2 chaussons en feutre' },
+    ],
+    reward: { nuts: 260, xp: 30 },
+  },
+  {
+    id: 'woolRug', who: 'rosalie', title: 'Un tapis pour la boutique',
+    intro: 'Ma boutique a besoin d’un tapis bien chaud pour l’hiver. Un tapis de laine de ta Feutrerie serait parfait.',
+    thanks: 'Les clients s’essuient les pieds en souriant. Merci !',
+    unlock: atLevel(16), after: 'feltWorks',
+    objectives: [{ key: 'produce:woolRug', count: 1, text: 'Faire 1 tapis de laine' }],
+    reward: { nuts: 600, xp: 60 },
+  },
 ];
 
 export const MAX_OPEN_QUESTS = 2;

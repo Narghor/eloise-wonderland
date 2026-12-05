@@ -3,7 +3,7 @@ import { DECOR_STYLES, isDecorStyle, style } from './data/styles';
 import { decorStyleGlows, decorStyledSprite, styledSprite } from './farmArtStyles';
 import { LOT3_SYMMETRIC, WALL_SEAT, isLot3Decor, lot3Decor, lot3Glows, moonGate, perchedTorch, stoneWall, type Lot3Decor } from './farmArtLot3';
 import { JOIN_CARRIES, JOIN_EAST, JOIN_NORTH, JOIN_NORTH_GATE, JOIN_SOUTH, JOIN_WEST, SKINS } from './data/skins';
-import { BRIDGE_TILES, MAP_SIZE, ROAD_COLUMN, isWater } from './data/land';
+import { BRIDGE_TILES, MAP_H, MAP_W, OPEN_ROWS, ROAD_COLUMN, isWater } from './data/land';
 import { mulberry32 } from '../../random';
 import {
   TILE, OUTLINE, canvas, sprite, cached, mapSprite, C, ROOF_RED, ROOF_BLUE, ROOF_BROWN, ROOF_SLATE, DOOR, DOOR_BLUE, TIMBER, TIMBER_LIGHT,
@@ -12,7 +12,7 @@ import {
 } from './farmPaint';
 import type { Sprite, View, FieldStage, Painter, PixelMap } from './farmPaint';
 import { LOT2_CROP_PAINT, LOT2_ITEM_MAPS, type Lot2Crop, type Lot2Item } from './farmArtItems';
-import { LOT2_CHIMNEYS, lot2Machine } from './farmArtMachines';
+import { FELT_WORKS_CHIMNEY, LOT2_CHIMNEYS, OMELETTERY_CHIMNEY, feltWorks, lot2Machine, omelettery } from './farmArtMachines';
 import { LOT2_PEN_AREAS, animalArt, breedArt, lot2Pen, type Lot2Pen } from './farmArtAnimals';
 import { faceSprite } from './farmArtFaces';
 import { GARDEN_SYMMETRIC, gardenDecor, gardenGlows, gardenPath, isGardenDecor, isGardenPath, type GardenDecor, type GardenPath, type Glow } from './farmArtDecor';
@@ -661,6 +661,8 @@ const CHIMNEYS: Partial<Record<PlaceableId, Partial<Record<View, { x: number; y:
 };
 
 export function chimneyOf(id: PlaceableId, view: View): { x: number; y: number } | null {
+  if (id === 'omelettery') return OMELETTERY_CHIMNEY[view] ?? null;
+  if (id === 'feltWorks') return FELT_WORKS_CHIMNEY[view] ?? null;
   return (CHIMNEYS[id] ?? LOT2_CHIMNEYS[id as keyof typeof LOT2_CHIMNEYS])?.[view] ?? null;
 }
 
@@ -2219,6 +2221,8 @@ export function objectSprite(id: ObjectId, view: View, wearing?: ObjectStyleId):
       case 'iceCream':
       case 'soapWorks':
       case 'creperie': return lot2Machine(own, v);
+      case 'omelettery': return omelettery(v);
+      case 'feltWorks': return feltWorks(v);
       case 'sheepfold':
       case 'pigsty':
       case 'hive':
@@ -2516,23 +2520,25 @@ function noise(x: number, y: number, scale: number, seed: number): number {
 /**
  * The whole ground with GROUND_MARGIN tiles of forest floor around the map; map tile (0, 0) is at pixel
  * (GROUND_MARGIN * TILE, GROUND_MARGIN * TILE). Mown grass on the farm, meadow outside, the farm's edge wobbling
- * like real grass, the stream with its banks, the old bridge, the village road up to the gate.
+ * like real grass, the stream with its banks, the old bridge, the village road up to the gate. `open`: the land drawn as
+ * meadow (farmMap.isOpenLand); the rest is forest.
  */
-export function paintGround(owned: (x: number, y: number) => boolean, bridgeDone: boolean, gate: readonly [number, number]): HTMLCanvasElement {
+export function paintGround(owned: (x: number, y: number) => boolean, open: (x: number, y: number) => boolean, bridgeDone: boolean, gate: readonly [number, number]): HTMLCanvasElement {
   const M = GROUND_MARGIN * TILE;
-  const size = MAP_SIZE * TILE + 2 * M;
-  const c = canvas(size, size);
+  const width = MAP_W * TILE + 2 * M;
+  const height = MAP_H * TILE + 2 * M;
+  const c = canvas(width, height);
   const g = c.getContext('2d')!;
-  const inMap = (tx: number, ty: number) => tx >= 0 && ty >= 0 && tx < MAP_SIZE && ty < MAP_SIZE;
+  const inMap = open;
   const water = (tx: number, ty: number) => isWater(tx, ty);
   type Region = 'mown' | 'meadow' | 'forest';
   const regionOfTile = (tx: number, ty: number): Region => (!inMap(tx, ty) ? 'forest' : owned(tx, ty) ? 'mown' : 'meadow');
 
   // Pixels first, straight into the image: textures, the wobbling edges, water and banks.
-  const image = g.createImageData(size, size);
+  const image = g.createImageData(width, height);
   const data = image.data;
-  for (let py = 0; py < size; py++) {
-    for (let px = 0; px < size; px++) {
+  for (let py = 0; py < height; py++) {
+    for (let px = 0; px < width; px++) {
       const wx = px - M;
       const wy = py - M;
       const tx = Math.floor(wx / TILE);
@@ -2559,7 +2565,7 @@ export function paintGround(owned: (x: number, y: number) => boolean, bridgeDone
         else if (region === 'meadow') col = h < 0.07 ? GROUND.meadowLight : h > 0.92 ? GROUND.meadowDark : patch > 0.68 ? GROUND.meadowShade : GROUND.meadow;
         else col = patch > 0.6 ? GROUND.forestDark : h < 0.06 ? GROUND.forestLight : GROUND.forest;
       }
-      const i = (py * size + px) * 4;
+      const i = (py * width + px) * 4;
       data[i] = col[0];
       data[i + 1] = col[1];
       data[i + 2] = col[2];
@@ -2569,7 +2575,7 @@ export function paintGround(owned: (x: number, y: number) => boolean, bridgeDone
   g.putImageData(image, 0, 0);
 
   // Then the details, drawn tile by tile with a fixed seed: the ground looks the same at every visit.
-  const r = mulberry32(21);
+  const lot1 = mulberry32(21);
   const dot = (x: number, y: number, w: number, hh: number, col: string) => {
     g.fillStyle = col;
     g.fillRect(x + M, y + M, w, hh);
@@ -2588,8 +2594,11 @@ export function paintGround(owned: (x: number, y: number) => boolean, bridgeDone
     dot(x, y, 1, 1, '#f2c94c');
   };
   const FLOWERS = ['#ffc0d6', '#fff6e0', '#ffe27a', '#d7c2ff'];
-  for (let ty = -GROUND_MARGIN; ty < MAP_SIZE + GROUND_MARGIN; ty++) {
-    for (let tx = -GROUND_MARGIN; tx < MAP_SIZE + GROUND_MARGIN; tx++) {
+  // Lot 1's ground first, then the rows of the south with their own seed: lot 1's details stay where they always were.
+  const south = mulberry32(22);
+  for (let ty = -GROUND_MARGIN; ty < MAP_H + GROUND_MARGIN; ty++) {
+    const r = ty < OPEN_ROWS + GROUND_MARGIN ? lot1 : south;
+    for (let tx = -GROUND_MARGIN; tx < MAP_W + GROUND_MARGIN; tx++) {
       const X = tx * TILE;
       const Y = ty * TILE;
       const at = () => [X + 2 + Math.floor(r() * 12), Y + 3 + Math.floor(r() * 11)] as const;
@@ -2698,7 +2707,7 @@ function paintRoad(g: CanvasRenderingContext2D, gate: readonly [number, number])
   const top = gate[1] * TILE - 3;
   const left = centre - yard.rx - 3;
   const width = 2 * (yard.rx + 3);
-  const height = (MAP_SIZE + GROUND_MARGIN) * TILE - top;
+  const height = (MAP_H + GROUND_MARGIN) * TILE - top;
   const image = g.getImageData(left + M, top + M, width, height);
   const data = image.data;
   for (let py = 0; py < height; py++) {
@@ -2925,6 +2934,7 @@ export function artBoard(): HTMLElement {
   // The starting farm plus one parcel bought to the west, to see an L-shaped edge.
   const own = (x: number, y: number) => (x >= 6 && x < 18 && y >= 6 && y < 18) || (x >= 0 && x < 6 && y >= 6 && y < 12);
   const gate: [number, number] = [ROAD_COLUMN, 18];
-  section('Sol', [[paintGround(own, false, gate), 'pont cassé'], [paintGround(own, true, gate), 'pont réparé']], 1);
+  const open = (x: number, y: number) => x >= 0 && y >= 0 && x < MAP_W && y < OPEN_ROWS;
+  section('Sol', [[paintGround(own, open, false, gate), 'pont cassé'], [paintGround(own, open, true, gate), 'pont réparé']], 1);
   return board;
 }

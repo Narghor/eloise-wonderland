@@ -14,7 +14,7 @@ const store = new Map<string, string>();
 };
 
 import { mulberry32 } from '../src/random';
-import { MAP_SIZE } from '../src/games/farm/data/land';
+import { MAP_H, MAP_W, PARCEL_COUNT, PARCEL_STEPS } from '../src/games/farm/data/land';
 import { PLACEABLES, TREE_YIELDS, placeable } from '../src/games/farm/data/placeables';
 import { ANIMALS } from '../src/games/farm/data/animals';
 import { CROPS } from '../src/games/farm/data/crops';
@@ -27,9 +27,9 @@ import { FarmStrollers, strollerCap, strollerTip } from '../src/games/farm/farmS
 import { PITY, PRIZES, TREASURES } from '../src/games/farm/data/parcels';
 import { ITEMS } from '../src/games/farm/data/items';
 import {
-  buyAndPlace, buyRefusal, capOf, decorShopList, ensureCart, priceOf, canPerch, canStand, ensureMailbox, footprint, freePerchNear, freeSpotNear, gateTile, isOwned, isRoad, moveObject, newFarm, objectAt, storeObject,
+  buyAndPlace, buyRefusal, capOf, decorShopList, ensureCart, priceOf, canPerch, canStand, ensureMailbox, footprint, freePerchNear, freeSpotNear, gateTile, isOwned, isRoad, moveObject, newFarm, objectAt, storeObject, buyParcel, isOpenLand, openBottom, parcelOffers, roadEndRow,
 } from '../src/games/farm/farmMap';
-import { CART_BACK_MINUTES, averageOrderNuts, deliverCart, orderable, refillCart, rollOrder } from '../src/games/farm/farmOrders';
+import { CART_BACK_MINUTES, ORDER_WEIGHTS, averageOrderNuts, deliverCart, drawItem, orderable, refillCart, rollOrder } from '../src/games/farm/farmOrders';
 import { deliverMail, hasRareLooks, isPrizeOpen, openParcel, restyleAnimal, welcomeBreed } from '../src/games/farm/farmParcels';
 import { buyAnimal, collectMachine, collectPen, collectTree, feedPen, harvest, hungryAnimals, queueRecipe, sow } from '../src/games/farm/farmProduction';
 import { loadFarm, saveFarm, type FarmSave } from '../src/games/farm/farmSave';
@@ -40,6 +40,7 @@ import { claimQuest, settle } from '../src/games/farm/farmProgress';
 import { MAX_LEVEL, xpToNext } from '../src/games/farm/data/levels';
 import { DECOR_STYLES, stylePrice } from '../src/games/farm/data/styles';
 import { buyStyle, styleRefusal, stylesFor, wearStyle } from '../src/games/farm/farmStyles';
+import { barnGroups, whereFrom } from '../src/games/farm/farmBarn';
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = ''): void {
@@ -48,11 +49,13 @@ function check(name: string, ok: boolean, detail = ''): void {
 }
 
 const now = Date.UTC(2026, 10, 15, 12);
+/** The middle of lot 1's farm (the starting parcels), where the tests build. */
+const MID = MAP_W / 2;
 
 /** Buys and places a placeable on the first free spot near the middle. */
 function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   const [w, h] = id === 'coop' ? [3, 3] : [2, 2];
-  const spot = freeSpotNear(farm, MAP_SIZE / 2, MAP_SIZE / 2, w, h);
+  const spot = freeSpotNear(farm, MID, MID, w, h);
   return spot ? buyAndPlace(farm, id, spot[0], spot[1], 0, now) : null;
 }
 
@@ -90,7 +93,7 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   const farm = newFarm(now);
   farm.objects = farm.objects.filter((o) => o.type !== 'mailbox');
   let uid = 10_000;
-  for (let y = 0; y < MAP_SIZE; y++) for (let x = 0; x < MAP_SIZE; x++) if (canStand(farm, x, y, 1, 1)) farm.objects.push({ uid: uid++, type: 'fence', x, y, rot: 0 });
+  for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) if (canStand(farm, x, y, 1, 1)) farm.objects.push({ uid: uid++, type: 'fence', x, y, rot: 0 });
   ensureMailbox(farm);
   const box = farm.objects.find((o) => o.type === 'mailbox');
   check('a full farm gets its mailbox at the gate', !!box && !isOwned(farm, box.x, box.y));
@@ -105,7 +108,7 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   farm.level = 15;
   const random = mulberry32(3);
   const ids = ['field', 'cookiery', 'mill', 'bakery', 'coop', 'cowshed', 'fence', 'bench', 'well', 'pond'] as const;
-  for (let i = 0; i < 400; i++) buyAndPlace(farm, ids[i % ids.length], Math.floor(random() * MAP_SIZE), Math.floor(random() * MAP_SIZE), (Math.floor(random() * 4) as 0 | 1 | 2 | 3), now);
+  for (let i = 0; i < 400; i++) buyAndPlace(farm, ids[i % ids.length], Math.floor(random() * MAP_W), Math.floor(random() * MAP_H), (Math.floor(random() * 4) as 0 | 1 | 2 | 3), now);
   const taken = new Set<string>();
   let overlap = false;
   for (const o of farm.objects) {
@@ -309,7 +312,7 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   const gnome = placeable('gnome');
   const locked = buyRefusal(farm, gnome);
   farm.album.push('gnome');
-  const [x, y] = freeSpotNear(farm, MAP_SIZE / 2, MAP_SIZE / 2, 1, 1)!;
+  const [x, y] = freeSpotNear(farm, MID, MID, 1, 1)!;
   const bought = buyAndPlace(farm, 'gnome', x, y, 0, now);
   check('a treasure is locked until found, then costs its price', locked === 'locked' && !!bought && farm.nuts === 1000 - gnome.price && gnome.price > 0, `${locked}, ${farm.nuts}`);
 }
@@ -321,7 +324,7 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   const farm = newFarm(now);
   farm.nuts = 1000;
   // A row of three fences, and a lone one touching the row only by a corner.
-  const [x, y] = freeSpotNear(farm, MAP_SIZE / 2, MAP_SIZE / 2, 5, 3)!;
+  const [x, y] = freeSpotNear(farm, MID, MID, 5, 3)!;
   const row = [1, 2, 3].map((dx) => buyAndPlace(farm, 'fence', x + dx, y + 1, 0, now)!);
   const lone = buyAndPlace(farm, 'fence', x, y, 0, now)!;
   check('a new fence wears the first skin', row.every((f) => skinOf(f) === 'fenceRanch'));
@@ -356,7 +359,7 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   const farm = newFarm(now);
   farm.nuts = 1000;
   farm.level = 5;
-  const [x, y] = freeSpotNear(farm, MAP_SIZE / 2, MAP_SIZE / 2, 3, 2)!;
+  const [x, y] = freeSpotNear(farm, MID, MID, 3, 2)!;
   buyAndPlace(farm, 'hedge', x, y, 0, now);
   buyAndPlace(farm, 'hedge', x + 1, y, 0, now);
   buyAndPlace(farm, 'fence', x + 2, y, 0, now);
@@ -375,7 +378,7 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   const farm = newFarm(now);
   farm.nuts = 5000;
   farm.level = 10;
-  const [x, y] = freeSpotNear(farm, MAP_SIZE / 2, MAP_SIZE / 2, 4, 1)!;
+  const [x, y] = freeSpotNear(farm, MID, MID, 4, 1)!;
   const fences = [0, 1, 2].map((dx) => buyAndPlace(farm, 'fence', x + dx, y, 0, now)!);
   const gate = buyAndPlace(farm, 'fenceGate', x + 3, y, 0, now)!;
   const lamp = buyAndPlace(farm, 'lantern', 0, 0, 0, now, fences[0]);
@@ -384,7 +387,7 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
     !canPerch(farm, 'flowerPot', fences[0]) && !canPerch(farm, 'flowerPot', gate) && !canPerch(farm, 'flowerPot', lamp!) && canPerch(farm, 'flowerPot', fences[1]));
   check('the next free post is found beside', freePerchNear(farm, 'flowerPot', x, y, 4) === fences[1]);
 
-  const [gx, gy] = freeSpotNear(farm, MAP_SIZE / 2, MAP_SIZE / 2 + 4, 1, 1)!;
+  const [gx, gy] = freeSpotNear(farm, MID, MID + 4, 1, 1)!;
   check('a moved fence takes its lantern along', moveObject(farm, fences[0], gx, gy, 0) && lamp!.x === gx && lamp!.y === gy);
   check('the lantern moves to another post, then down to the ground',
     moveObject(farm, lamp!, 0, 0, 0, fences[2]) && lamp!.on === fences[2].uid
@@ -461,13 +464,13 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   check('pens come in copies too: a 2nd Etable from level 12', ((farm.level = 11), capOf(farm, cowshed) === 1) && ((farm.level = 12), capOf(farm, cowshed) === 2));
 
   farm.level = 9;
-  const spot = freeSpotNear(farm, MAP_SIZE / 2, MAP_SIZE / 2, 2, 2)!;
+  const spot = freeSpotNear(farm, MID, MID, 2, 2)!;
   const tree = buyAndPlace(farm, 'apple', spot[0], spot[1], 0, now)!;
   const early = collectTree(farm, tree, now);
   const ripe = collectTree(farm, tree, now + TREE_YIELDS.apple.minutes * MINUTE_MS);
   check('an apple tree gives apples when ripe, not before', early === null && ripe?.item === 'apple' && (farm.stock.apple ?? 0) === ripe.count);
   // The hazel keeps up with the farm: about a third of an average order, whatever the level.
-  const hazelSpot = freeSpotNear(farm, MAP_SIZE / 2, MAP_SIZE / 2, 2, 2)!;
+  const hazelSpot = freeSpotNear(farm, MID, MID, 2, 2)!;
   const hazelTree = buyAndPlace(farm, 'hazel', hazelSpot[0], hazelSpot[1], 0, now)!;
   const hazelPick = (level: number) => {
     farm.level = level;
@@ -571,7 +574,7 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   const behindWell = walk.routeTo([gx + 3, 17]);
   check('a route never crosses anything standing', !!well && behindWell.length > 0 && behindWell.every(([x, y]) => isWalkable(farm, x, y) && objectAt(farm, x, y) !== well));
   check('the fields, the mailbox and land not bought cannot be walked', !isWalkable(farm, 10, 10) && !isWalkable(farm, 9, 9) && !isWalkable(farm, 2, 2));
-  check('the strollers by charm step are 1, 2, 2, 3, 3, 4', CHARM_STEPS.map((s) => s.strollers).join() === '1,2,2,3,3,4');
+  check('the strollers by charm step are 1, 2, 2, 3, 3, 4, then 4 and 5 (docs/ferme.md 28)', CHARM_STEPS.map((s) => s.strollers).join() === '1,2,2,3,3,4,4,5,5,5');
   check('a tip is 3 % of an average order, at least 1', strollerTip(1) === 1 && strollerTip(10) === 5 && strollerTip(20) === Math.round(averageOrderNuts(20) * 0.03));
 
   for (const id of ['flowersPink', 'flowersYellow', 'scarecrow', 'bench', 'pond', 'lantern'] as const) {
@@ -727,19 +730,19 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
 
   farm.level = 10;
   farm.nuts = 30000;
-  const [x, y] = freeSpotNear(farm, MAP_SIZE / 2, MAP_SIZE / 2, 5, 4)!;
+  const [x, y] = freeSpotNear(farm, MID, MID, 5, 4)!;
   const pergola = buyAndPlace(farm, 'pergola', x + 1, y + 1, 0, now);
   check('a showpiece is one per farm, stored or not', !!pergola && buyRefusal(farm, placeable('pergola')) === 'max'
     && storeObject(farm, pergola!) && buyRefusal(farm, placeable('pergola')) === 'max');
 
-  const [px, py] = freeSpotNear(farm, MAP_SIZE / 2, MAP_SIZE / 2 + 5, 3, 1)!;
+  const [px, py] = freeSpotNear(farm, MID, MID + 5, 3, 1)!;
   buyAndPlace(farm, 'pathFlag', px, py, 0, now);
   buyAndPlace(farm, 'pathFlag', px + 1, py, 0, now);
   buyAndPlace(farm, 'pathGravel', px + 2, py, 0, now);
   const index = joinIndex(farm.objects);
   check('a flagstone path joins its kind, not the gravel', joinMask(index, px + 1, py, 'pathFlag') === JOIN_WEST && joinMask(index, px + 2, py, 'pathGravel') === 0);
 
-  const [bx, by] = freeSpotNear(farm, MAP_SIZE / 2 - 4, MAP_SIZE / 2, 2, 1)!;
+  const [bx, by] = freeSpotNear(farm, MID - 4, MID, 2, 1)!;
   const bench = buyAndPlace(farm, 'bench', bx, by, 0, now)!;
   const can = buyAndPlace(farm, 'wateringCan', 0, 0, 0, now, bench);
   check('the watering can sits on a bench', !!can && can.on === bench.uid);
@@ -810,7 +813,7 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   const farm = newFarm(now);
   farm.level = 30;
   farm.nuts = 1000000;
-  const [x, y] = freeSpotNear(farm, MAP_SIZE / 2, MAP_SIZE / 2, 5, 2)!;
+  const [x, y] = freeSpotNear(farm, MID, MID, 5, 2)!;
   // wall, round gate (two tiles), wall
   const west = buyAndPlace(farm, 'stoneWall', x, y, 0, now)!;
   const gate = buyAndPlace(farm, 'moonGate', x + 1, y, 0, now)!;
@@ -838,9 +841,9 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   const farm = newFarm(now);
   farm.level = 20;
   farm.nuts = 100000;
-  const [x, y] = freeSpotNear(farm, MAP_SIZE / 2, MAP_SIZE / 2, 2, 1)!;
+  const [x, y] = freeSpotNear(farm, MID, MID, 2, 1)!;
   const bench = buyAndPlace(farm, 'bench', x, y, 0, now)!;
-  const [px, py] = freeSpotNear(farm, MAP_SIZE / 2, MAP_SIZE / 2, 2, 2)!;
+  const [px, py] = freeSpotNear(farm, MID, MID, 2, 2)!;
   const pond = buyAndPlace(farm, 'lilyPond', px, py, 0, now)!;
   const mill = placeAnywhere(farm, 'mill')!;
   check('every decoration style belongs to a decoration that does not join', DECOR_STYLES.every((s) => placeable(s.decor).kind === 'deco' && !placeable(s.decor).joins));
@@ -883,6 +886,120 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   }
   check('each decoration style is found exactly once', found.size === DECOR_STYLES.length && [...found.values()].every((n) => n === 1), `${found.size} / ${DECOR_STYLES.length}`);
   check('they all fill the album', TREASURES.filter((t) => DECOR_STYLES.some((s) => s.id === t.id)).every((t) => late.album.includes(t.id)));
+}
+
+// -----------------------------------------------
+// ELOISE'S FEEDBACK OF 05/12 (docs/ferme.md 28): uses for eggs and truffles, the land of the south
+// -----------------------------------------------
+{
+  // The Omeletterie turns eggs into omelettes, and eggs and truffles into truffle omelettes.
+  const farm = newFarm(now);
+  farm.level = 10;
+  farm.nuts = 10_000;
+  const spot = freeSpotNear(farm, MID, MID, 2, 2)!;
+  const kitchen = buyAndPlace(farm, 'omelettery', spot[0], spot[1], 0, now);
+  farm.stock.egg = 5;
+  farm.stock.truffle = 1;
+  const queued = !!kitchen && queueRecipe(farm, kitchen, 'omelette', now) && queueRecipe(farm, kitchen, 'truffleOmelette', now);
+  collectMachine(farm, kitchen!, now + 2 * 60 * MINUTE_MS);
+  check('the Omeletterie makes omelettes and truffle omelettes', queued && farm.stock.omelette === 1 && farm.stock.truffleOmelette === 1 && farm.stock.egg === 0 && farm.stock.truffle === 0);
+  // Eggs and truffles have a use within a few levels of their animal, and a recipe of their own.
+  const firstUse = (id: ItemId) => Math.min(...RECIPES.filter((r) => id in r.inputs).map((r) => ('level' in r.unlock ? r.unlock.level : 99)));
+  check('eggs are used from level 6 at most, truffles from level 10', firstUse('egg') <= 6 && firstUse('truffle') <= 10, `œufs niv. ${firstUse('egg')}, truffes niv. ${firstUse('truffle')}`);
+  // Orders draw them more often, as ORDER_WEIGHTS says.
+  const random = mulberry32(28);
+  const drawn: Record<string, number> = {};
+  for (let i = 0; i < 40_000; i++) {
+    const id = drawItem(['wheat', 'egg', 'truffle'], random);
+    drawn[id] = (drawn[id] ?? 0) + 1;
+  }
+  const ratio = (id: ItemId) => drawn[id] / drawn.wheat;
+  check('orders ask for eggs and truffles as often as their weight says', Math.abs(ratio('egg') - (ORDER_WEIGHTS.egg ?? 1)) < 0.25 && Math.abs(ratio('truffle') - (ORDER_WEIGHTS.truffle ?? 1)) < 0.3, `${ratio('egg').toFixed(2)} / ${ratio('truffle').toFixed(2)}`);
+}
+{
+  // The land of the south: a forest until the farm reaches it, then eight more parcels, the last at level 30.
+  const farm = newFarm(now);
+  farm.nuts = 1e7;
+  farm.projectsDone.push('bridge');
+  check('a small farm sits in its clearing: the south is forest, the road comes out of it as before', !isOpenLand(farm, 12, 24) && isOpenLand(farm, 12, 23) && openBottom(farm) === 24 && roadEndRow(farm) === 30);
+  const buyAll = (level: number) => {
+    farm.level = level;
+    for (let guard = 0; guard < 60; guard++) {
+      const offer = parcelOffers(farm).find((o) => o.level <= farm.level);
+      if (!offer || !buyParcel(farm, offer.parcel)) return;
+    }
+  };
+  buyAll(15);
+  const at15 = farm.parcels.length;
+  const nextAt15 = parcelOffers(farm).find((o) => !o.river);
+  check('lot 1 ends at level 15, the next parcel waits for level 16 and costs a lot', at15 === 16 && nextAt15?.level === 16 && nextAt15.price >= 10_000, `${at15} parcelles, puis niv. ${nextAt15?.level} à ${nextAt15?.price}`);
+  buyAll(30);
+  check('every parcel can be bought by level 30', farm.parcels.length === PARCEL_COUNT && farm.parcelsBought === PARCEL_STEPS.length, `${farm.parcels.length} / ${PARCEL_COUNT}`);
+  const [gx, gy] = gateTile(farm);
+  check('the gate follows the farm to the south edge; the road still comes out of the forest', gx === 12 && gy === MAP_H && openBottom(farm) === MAP_H && roadEndRow(farm) === MAP_H + 6, `${gx},${gy}`);
+  for (const o of [...farm.objects]) if (placeable(o.type).kind === 'obstacle') farm.objects.splice(farm.objects.indexOf(o), 1);
+  const walk = new WalkMap(farm, [gx, gy]);
+  check('villagers walk from the gate to the far corners of the south', walk.canReach([0, MAP_H - 1]) && walk.canReach([MAP_W - 1, MAP_H - 1]) && walk.canReach([0, 0]));
+  const shed = buyAndPlace(farm, 'cowshed', 3, MAP_H - 4, 0, now);
+  saveFarm(farm);
+  const back = loadFarm()!;
+  check('the south parcels and what stands on them survive a save', back.parcels.length === PARCEL_COUNT && !!shed && back.objects.some((o) => o.uid === shed.uid && o.y === MAP_H - 4));
+}
+
+{
+  // The barn sorted by kind (docs/ferme.md 28): every item in one group, what is known shown at 0.
+  const late = newFarm(now);
+  late.level = 30;
+  late.stock = {};
+  const groups = barnGroups(late);
+  const shown = groups.flatMap((g) => g.items.map((i) => i.id));
+  check('at level 30 the barn shows every item once, at 0, sorted by kind', shown.length === ITEMS.length && new Set(shown).size === ITEMS.length && groups[0].title === 'Cultures' && !groups.some((g) => g.title === 'Autres') && groups.every((g) => g.items.every((i) => i.count === 0)), `${shown.length} / ${ITEMS.length}, ${groups.length} groupes`);
+  const early = newFarm(now);
+  early.stock = { wheat: 0, truffle: 2 };
+  const few = barnGroups(early);
+  check('at level 1: the wheat at 0, and a truffle held before its level is shown too', few.length === 2 && few[0].items.map((i) => `${i.id}:${i.count}`).join() === 'wheat:0' && few[1].items.map((i) => `${i.id}:${i.count}`).join() === 'truffle:2', few.map((g) => `${g.title}=${g.items.map((i) => i.id)}`).join(' | '));
+  check('an empty item says where it comes from', whereFrom('omelette') === 'Se fait à l’Omeletterie.' && whereFrom('cheese') === 'Se fait à la Laiterie.' && whereFrom('bread') === 'Se fait au Fournil.' && whereFrom('egg') === 'Vient des poules.');
+  // More charm steps past the « Ferme de rêve » of 300, each a little better than the one before.
+  const ordered = CHARM_STEPS.every((s, i) => i === 0 || (s.min > CHARM_STEPS[i - 1].min && s.orderBonusPercent > CHARM_STEPS[i - 1].orderBonusPercent && s.parcelMinutes < CHARM_STEPS[i - 1].parcelMinutes));
+  check('four charm steps past 300, each better than the one before', ordered && CHARM_STEPS.filter((s) => s.min > 300).length === 4);
+}
+
+{
+  // A use for the wool (docs/ferme.md 28): Eloise had 535 wools in her barn on 05/12.
+  const farm = newFarm(now);
+  farm.level = 16;
+  farm.nuts = 10_000;
+  const spot = freeSpotNear(farm, MID, MID, 2, 2)!;
+  const felt = buyAndPlace(farm, 'feltWorks', spot[0], spot[1], 0, now);
+  farm.stock.wool = 7;
+  const queued = !!felt && queueRecipe(farm, felt, 'feltSlippers', now) && queueRecipe(farm, felt, 'feltSheep', now);
+  collectMachine(farm, felt!, now + 3 * 60 * MINUTE_MS);
+  const woolFirst = Math.min(...RECIPES.filter((r) => 'wool' in r.inputs).map((r) => ('level' in r.unlock ? r.unlock.level : 99)));
+  const sheepLevel = ANIMALS.find((a) => a.id === 'sheep')!.unlock;
+  check('the Feutrerie turns wool into slippers and felt sheep, from the sheep\'s own level', queued && farm.stock.feltSlippers === 1 && farm.stock.feltSheep === 1 && farm.stock.wool === 0 && 'level' in sheepLevel && woolFirst === sheepLevel.level, `laine utilisée dès le niv. ${woolFirst}`);
+  check('orders ask for wool more often than a plain item', (ORDER_WEIGHTS.wool ?? 1) > 1);
+}
+
+{
+  // Fewer truffles (docs/ferme.md 28): the pigs dig for 4 h 30, one truffle each per collect; a pigsty fed before the
+  // change keeps its old time and is collected as it was.
+  const farm = newFarm(now);
+  farm.level = 12;
+  farm.nuts = 10_000;
+  const spot = freeSpotNear(farm, MID, MID, 3, 3)!;
+  const sty = buyAndPlace(farm, 'pigsty', spot[0], spot[1], 0, now)!;
+  for (let i = 0; i < 3; i++) buyAnimal(farm, sty);
+  farm.stock.pigFeed = 3;
+  feedPen(farm, sty, now);
+  const newTime = sty.readyAt === now + 270 * MINUTE_MS;
+  const early = collectPen(farm, sty, now + 269 * MINUTE_MS);
+  const late = collectPen(farm, sty, now + 270 * MINUTE_MS);
+  // An old save: the meal started under the 3-hour pigs, readyAt already written.
+  saveFarm({ ...farm, objects: farm.objects.map((o) => (o.uid === sty.uid ? { ...o, fed: 3, readyAt: now + 180 * MINUTE_MS } : o)) });
+  const back = loadFarm()!;
+  const oldSty = back.objects.find((o) => o.uid === sty.uid)!;
+  const oldDone = collectPen(back, oldSty, now + 180 * MINUTE_MS);
+  check('the pigs dig for 4 h 30, one truffle each; a meal started before keeps its old time', newTime && early === null && farm.stock.truffle === 3 && !!late && back.stock.truffle === 3 + (oldDone ? 3 : 0) && !!oldDone, `${farm.stock.truffle} puis ${back.stock.truffle}`);
 }
 
 console.log(failures === 0 ? '\nTout est bon.' : `\n${failures} vérification(s) en échec.`);

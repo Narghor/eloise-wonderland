@@ -21,11 +21,15 @@ export interface Animal {
   xp: number;
 }
 
+/**
+ * The pigs dig for 4 h 30 since 05/12 (3 h before): their truffles piled up unused, two thirds of them past level 20
+ * for Accro++. Still one truffle per pig at each collect, with a little more XP (docs/ferme.md 28).
+ */
 export const ANIMALS: readonly Animal[] = [
   { id: 'chicken', feminine: true, name: 'Poule', plural: 'Poules', pen: 'coop', unlock: atLevel(2), price: 20, feed: 'chickenFeed', minutes: 20, product: 'egg', xp: 1 },
   { id: 'cow', feminine: true, name: 'Vache', plural: 'Vaches', pen: 'cowshed', unlock: atLevel(6), price: 60, feed: 'cowFeed', minutes: 60, product: 'milk', xp: 3 },
   { id: 'sheep', feminine: false, name: 'Mouton', plural: 'Moutons', pen: 'sheepfold', unlock: atLevel(8), price: 80, feed: 'sheepFeed', minutes: 120, product: 'wool', xp: 4 },
-  { id: 'pig', feminine: false, name: 'Cochon', plural: 'Cochons', pen: 'pigsty', unlock: atLevel(10), price: 100, feed: 'pigFeed', minutes: 180, product: 'truffle', xp: 5 },
+  { id: 'pig', feminine: false, name: 'Cochon', plural: 'Cochons', pen: 'pigsty', unlock: atLevel(10), price: 100, feed: 'pigFeed', minutes: 270, product: 'truffle', xp: 7 },
   { id: 'bee', feminine: true, name: 'Colonie d’abeilles', plural: 'Colonies d’abeilles', pen: 'hive', unlock: atLevel(12), price: 120, feed: 'beeFeed', minutes: 180, product: 'honey', xp: 5 },
   { id: 'goat', feminine: true, name: 'Chèvre', plural: 'Chèvres', pen: 'goatShed', unlock: atLevel(16), price: 150, feed: 'goatFeed', minutes: 90, product: 'goatMilk', xp: 3 },
   { id: 'duck', feminine: false, name: 'Canard', plural: 'Canards', pen: 'duckPond', unlock: atLevel(19), price: 170, feed: 'duckFeed', minutes: 150, product: 'feather', xp: 4 },

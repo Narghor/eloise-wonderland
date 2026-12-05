@@ -11,6 +11,9 @@ import { mulberry32, shuffled } from '../../random';
 // the level is lost.
 // A level is drawn from a removal order that respects the plates; its boxes follow that order,
 // a little shuffled. Playing the order itself always wins: every level has an answer.
+// GRAVITY (levels made from 2026-12-05): a plate held by its last screw swings down around it,
+// until its centre hangs under the screw or its edge rests on the frame. It may then uncover
+// screws, or cover others, until it falls.
 
 export const BOARD_WIDTH = 300;
 export const BOARD_HEIGHT = 320;
@@ -48,6 +51,10 @@ export interface ScrewsLevel {
   /** Colour of every box, in the order they come. */
   boxes: number[];
   reserve: number;
+  /** Plates held by one screw swing down (levels made before it have none: their saved taps replay the same). */
+  gravity?: boolean;
+  /** Fewest screws in the reserve at once that the generator found: stars never ask for less. */
+  bestPeak?: number;
 }
 
 export interface ScrewsTier {
@@ -94,6 +101,59 @@ export function plateCovers(plate: Plate, x: number, y: number, margin = SCREW_R
   return Math.abs(lx) <= plate.w / 2 + margin && Math.abs(ly) <= plate.h / 2 + margin;
 }
 
+/** The plate swung around a pivot by `turn` degrees. */
+function swung(plate: Plate, px: number, py: number, turn: number): Plate {
+  const a = rad(turn);
+  const dx = plate.x - px;
+  const dy = plate.y - py;
+  return { ...plate, x: px + dx * Math.cos(a) - dy * Math.sin(a), y: py + dx * Math.sin(a) + dy * Math.cos(a), angle: plate.angle + turn };
+}
+
+/**
+ * How far a plate held by one screw at (px, py) turns, in degrees: until its centre hangs right under
+ * the screw, or less if its edge would leave the board (it rests against the frame).
+ */
+export function hangTurn(plate: Plate, px: number, py: number): number {
+  const dx = plate.x - px;
+  const dy = plate.y - py;
+  if (Math.hypot(dx, dy) < 4) return 0;
+  let turn = 90 - (Math.atan2(dy, dx) * 180) / Math.PI;
+  turn = ((turn + 540) % 360) - 180;
+  if (fitsBoard(swung(plate, px, py, turn), 0)) return turn;
+  let low = 0;
+  let high = 1;
+  for (let k = 0; k < 12; k++) {
+    const mid = (low + high) / 2;
+    if (fitsBoard(swung(plate, px, py, turn * mid), 0)) low = mid;
+    else high = mid;
+  }
+  return turn * low;
+}
+
+/** Where a plate lies now: swung down when gravity holds it by its last screw. */
+function poseFor(level: ScrewsLevel, p: number, left: number, isLeft: (screw: number) => boolean): Plate {
+  const plate = level.plates[p];
+  if (!level.gravity || left !== 1) return plate;
+  const pivot = level.screws.findIndex((s, i) => s.plate === p && isLeft(i));
+  if (pivot < 0) return plate;
+  // The hanging pose only depends on the plate and its pivot: worked out once.
+  let poses = hangingPoses.get(level);
+  if (!poses) hangingPoses.set(level, (poses = new Map()));
+  let pose = poses.get(pivot);
+  if (!pose) {
+    const { x, y } = level.screws[pivot];
+    pose = swung(plate, x, y, hangTurn(plate, x, y));
+    poses.set(pivot, pose);
+  }
+  return pose;
+}
+
+const hangingPoses = new WeakMap<ScrewsLevel, Map<number, Plate>>();
+
+export function plateNow(level: ScrewsLevel, state: ScrewsState, p: number): Plate {
+  return poseFor(level, p, state.plateScrews[p], (i) => state.place[i] === 'board');
+}
+
 /** Where screws may go on a plate, in its own frame. */
 function screwSpots(plate: Plate, random: () => number): [number, number][] {
   const inset = 17;
@@ -112,8 +172,7 @@ function screwSpots(plate: Plate, random: () => number): [number, number][] {
 }
 
 /** Every outline point of the plate stays on the board. */
-function fitsBoard(plate: Plate): boolean {
-  const pad = 6;
+function fitsBoard(plate: Plate, pad = 6): boolean {
   const probes: [number, number][] =
     plate.shape === 'round'
       ? [0, 90, 180, 270].map((d) => [(plate.w / 2) * Math.cos(rad(d)), (plate.w / 2) * Math.sin(rad(d))])
@@ -158,6 +217,7 @@ export type ScrewEvent =
   | { kind: 'toBox'; screw: number; slot: number; seat: number }
   | { kind: 'toReserve'; screw: number; seat: number }
   | { kind: 'plateFalls'; plate: number }
+  | { kind: 'plateSwings'; plate: number; turn: number }
   | { kind: 'boxLeaves'; slot: number }
   | { kind: 'boxArrives'; slot: number; box: number }
   | { kind: 'reserveToBox'; screw: number; from: number; slot: number; seat: number };
@@ -183,7 +243,7 @@ export function isFree(level: ScrewsLevel, state: ScrewsState, screw: number): b
   const { plate, x, y } = level.screws[screw];
   if (state.place[screw] !== 'board') return false;
   for (let above = plate + 1; above < level.plates.length; above++) {
-    if (state.plateScrews[above] > 0 && plateCovers(level.plates[above], x, y)) return false;
+    if (state.plateScrews[above] > 0 && plateCovers(plateNow(level, state, above), x, y)) return false;
   }
   return true;
 }
@@ -210,7 +270,13 @@ export function takeScrew(level: ScrewsLevel, state: ScrewsState, screw: number)
     state.peak = Math.max(state.peak, state.reserve.filter((s) => s !== null).length);
     events.push({ kind: 'toReserve', screw, seat });
   }
-  if (--state.plateScrews[plate] === 0) events.push({ kind: 'plateFalls', plate });
+  const left = --state.plateScrews[plate];
+  if (left === 0) events.push({ kind: 'plateFalls', plate });
+  else if (left === 1 && level.gravity) {
+    const pivot = level.screws.findIndex((s, i) => s.plate === plate && state.place[i] === 'board');
+    const turn = hangTurn(level.plates[plate], level.screws[pivot].x, level.screws[pivot].y);
+    if (Math.abs(turn) > 0.5) events.push({ kind: 'plateSwings', plate, turn });
+  }
   if (slot >= 0) closeFullBoxes(level, state, events);
   return events;
 }
@@ -251,9 +317,19 @@ export function outcome(level: ScrewsLevel, state: ScrewsState): 'playing' | 'wo
   return free.some((screw) => openSlotFor(level, state, level.screws[screw].color) >= 0) ? 'playing' : 'lost';
 }
 
+/**
+ * The fullest the reserve may get for 3 stars, then for 2. Never less than what the level forces:
+ * when it cannot be finished with 2 screws in the reserve, 3 stars ask for the best way found.
+ */
+export function starPeaks(level: ScrewsLevel): [number, number] {
+  const best = level.bestPeak ?? 0;
+  return [Math.max(2, best), Math.max(3, best + 1)];
+}
+
 /** Stars from the fullest the reserve ever got. */
-export function screwStars(peak: number): number {
-  return peak <= 2 ? 3 : peak <= 3 ? 2 : 1;
+export function screwStars(level: ScrewsLevel, peak: number): number {
+  const [three, two] = starPeaks(level);
+  return peak <= three ? 3 : peak <= two ? 2 : 1;
 }
 
 // -----------------------------------------------
@@ -293,13 +369,16 @@ function removalOrder(plates: Plate[], spots: Omit<Screw, 'color'>[], random: ()
   const left = plates.map((_, p) => spots.filter((s) => s.plate === p).length);
   const gone = spots.map(() => false);
   const order: number[] = [];
+  const shape: ScrewsLevel = { plates, screws: spots.map((s) => ({ ...s, color: 0 })), boxes: [], reserve: 0, gravity: true };
   while (order.length < spots.length) {
     const free = spots
       .map((_, i) => i)
       .filter((i) => {
         if (gone[i]) return false;
         const s = spots[i];
-        for (let above = s.plate + 1; above < plates.length; above++) if (left[above] > 0 && plateCovers(plates[above], s.x, s.y)) return false;
+        for (let above = s.plate + 1; above < plates.length; above++) {
+          if (left[above] > 0 && plateCovers(poseFor(shape, above, left[above], (k) => !gone[k]), s.x, s.y)) return false;
+        }
         return true;
       });
     const i = free[Math.floor(random() * free.length)];
@@ -312,7 +391,10 @@ function removalOrder(plates: Plate[], spots: Omit<Screw, 'color'>[], random: ()
 
 /** Plays a level with a policy; true when won. */
 function plays(level: ScrewsLevel, choose: (free: number[], state: ScrewsState) => number): boolean {
-  const state = newScrewsState(level);
+  return playsFrom(level, newScrewsState(level), choose);
+}
+
+function playsFrom(level: ScrewsLevel, state: ScrewsState, choose: (free: number[], state: ScrewsState) => number): boolean {
   for (let guard = 0; guard < level.screws.length + 2; guard++) {
     const status = outcome(level, state);
     if (status !== 'playing') return status === 'won';
@@ -344,6 +426,52 @@ function colorBoxes(tier: ScrewsTier, random: () => number): number[] {
   return shuffled(boxes, random).slice(0, tier.boxes);
 }
 
+function cloneState(state: ScrewsState): ScrewsState {
+  return {
+    ...state,
+    place: [...state.place],
+    plateScrews: [...state.plateScrews],
+    open: [...state.open],
+    filled: [...state.filled],
+    seats: state.seats.map((seated) => [...seated]),
+    reserve: [...state.reserve],
+  };
+}
+
+/**
+ * The fewest screws the reserve must hold at once, as far as a bounded search finds (at most
+ * `known`, a peak already reached). A screw that fits an open box is always taken first.
+ */
+export function bestPeak(level: ScrewsLevel, known: number, budget = 6000): number {
+  let best = known;
+  let nodes = 0;
+  const seen = new Set<string>();
+  const search = (state: ScrewsState): void => {
+    if (nodes++ > budget || state.peak >= best) return;
+    for (;;) {
+      const fitting = freeScrews(level, state).find((s) => openSlotFor(level, state, level.screws[s].color) >= 0);
+      if (fitting === undefined) break;
+      takeScrew(level, state, fitting);
+    }
+    const status = outcome(level, state);
+    if (status === 'won') {
+      best = Math.min(best, state.peak);
+      return;
+    }
+    if (status === 'lost' || state.peak >= best) return;
+    const key = state.place.map((p) => p[0]).join('');
+    if (seen.has(key)) return;
+    seen.add(key);
+    for (const screw of freeScrews(level, state)) {
+      const next = cloneState(state);
+      takeScrew(level, next, screw);
+      search(next);
+    }
+  };
+  search(newScrewsState(level));
+  return best;
+}
+
 /** How much the boxes may differ from the removal order: [swaps, farthest swap]. */
 const SHUFFLES: readonly [number, number][] = [[0, 1], [4, 4], [8, 4], [14, 5], [22, 6], [32, 7], [45, 8], [60, 10]];
 
@@ -371,10 +499,13 @@ export function generateScrews(tier: ScrewsTier, seed: number): ScrewsLevel {
         screws: built.spots.map((s, i) => ({ ...s, color: colors[i] })),
         boxes,
         reserve: tier.reserve,
+        gravity: true,
       };
       // The removal order must win: that is the level's answer.
       let step = 0;
-      if (!plays(level, () => order[step++])) continue;
+      const answer = newScrewsState(level);
+      if (!playsFrom(level, answer, () => order[step++])) continue;
+      level.bestPeak = answer.peak;
       const gap = Math.abs(hastyLossRate(level, 40, random) - tier.hastyLoss);
       if (gap < bestGap) {
         best = level;
@@ -382,6 +513,7 @@ export function generateScrews(tier: ScrewsTier, seed: number): ScrewsLevel {
       }
     }
   }
+  best!.bestPeak = bestPeak(best!, best!.bestPeak ?? best!.reserve);
   return best!;
 }
 
@@ -396,6 +528,8 @@ export function isScrewsLevel(value: unknown): value is ScrewsLevel {
     level.screws.every((s) => typeof s === 'object' && s !== null && Number.isInteger((s as Screw).plate) && num((s as Screw).x) && num((s as Screw).y) && Number.isInteger((s as Screw).color)) &&
     Array.isArray(level.boxes) &&
     level.boxes.every(Number.isInteger) &&
-    Number.isInteger(level.reserve)
+    Number.isInteger(level.reserve) &&
+    (level.gravity === undefined || typeof level.gravity === 'boolean') &&
+    (level.bestPeak === undefined || Number.isInteger(level.bestPeak))
   );
 }

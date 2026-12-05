@@ -351,4 +351,60 @@ export const STORIES: Record<string, Story> = {
       'Flocon m’appelle encore « Mademoiselle de la chambre douze ».',
     ],
   },
+  pastel: {
+    chapters: [
+      [
+        'Oh, bonjour ! Ne regarde pas, ce n’est pas fini. Ce n’est jamais fini, d’ailleurs.',
+        'Je suis peintre. J’ai quarante-sept tableaux commencés dans mon atelier. Pas un seul de terminé.',
+        'Il manque toujours un petit quelque chose. Une ombre, un reflet, une touche de rose… Alors je le pose contre le mur, et j’en commence un autre.',
+      ],
+      [
+        'J’ai appris à peindre chez Madame Gouache, une vieille chatte qui sentait la térébenthine et la tarte aux pommes.',
+        'Elle disait : « Un tableau est fini quand il te sourit. » Les miens ne m’ont jamais souri. Ils me regardent d’un air de reproche.',
+        'Elle est partie vivre au bord de la mer, il y a longtemps. Elle m’a fait promettre de lui envoyer mon premier tableau fini.',
+        'Je ne lui ai jamais rien envoyé. J’attends toujours d’être prête.',
+      ],
+      [
+        'Noisette est passée dans l’atelier. Elle a regardé mes quarante-sept toiles, longtemps, sans rien dire.',
+        'Puis elle a dit : « Ce ne sont pas des tableaux pas finis. Ce sont des cartes postales pas envoyées. Crois-moi, je m’y connais. »',
+        'Alors j’ai emballé le premier, celui de ta maison, avec une ombre qui manque sur le toit. Et je l’ai posté. Comme ça.',
+        'Madame Gouache a répondu hier. Une seule phrase, d’une écriture toute tremblante : « Il me sourit. »',
+        'Tiens : c’est la couleur de l’aquarelle quand elle sèche au soleil. Pas finie, et parfaite.',
+      ],
+    ],
+    chatter: [
+      'Ne bouge pas ! … Ah, trop tard. Tu avais une lumière parfaite sur l’oreille.',
+      'Ton mur de gauche appelle un tableau. Je l’entends d’ici.',
+      'J’ai mis du bleu partout. Même dans mon thé. Surtout dans mon thé.',
+      'Une part de tarte aux pommes, et je peins jusqu’au soir.',
+    ],
+  },
+  bulle: {
+    chapters: [
+      [
+        'Bonjour ! Tu as une baignoire ? Une vraie, avec de la mousse ? Oh, je t’aime déjà.',
+        'Je m’appelle Bulle. Je suis un pingouin. Et j’adore l’eau… quand j’ai pied.',
+        'Ne le répète pas, mais je ne sais pas nager. Pas du tout. Je coule comme un caillou avec des plumes.',
+      ],
+      [
+        'Dans ma famille, tout le monde plonge dans la mer glacée, du plus petit au plus vieux. Même ma grand-mère fait des saltos.',
+        'Moi, la première fois, j’ai fait plouf. Pas un joli plouf. Un plouf de caillou. Il a fallu me repêcher avec une épuisette.',
+        'Depuis, je prends des bains. Beaucoup de bains. Avec de la mousse jusqu’au bec, et Amiral, mon canard en plastique.',
+        'Mon oncle est le seul qui ne s’est jamais moqué de moi. Il est parti travailler dans un grand hôtel, très loin. Il me manque.',
+      ],
+      [
+        'TONTON ! Mon oncle, c’est Flocon ! Il était dans ton salon, en train de redresser un coussin. Je l’ai reconnu à son nœud papillon.',
+        'Il ne m’a pas demandé si je savais nager, maintenant. Il m’a juste dit : « Le dos droit, mon neveu. » Comme avant.',
+        'Et Brindille m’a donné des leçons dans ton petit bassin. Elle chante, et je bats des pieds en rythme. Un, deux, plouf !',
+        'Hier, j’ai traversé le bassin tout seul. D’un bout à l’autre. Flocon a applaudi avec ses gants blancs.',
+        'Tiens : c’est la couleur des bulles de savon quand le soleil passe dedans. Merci de m’avoir prêté ta baignoire.',
+      ],
+    ],
+    chatter: [
+      'Plic, ploc… Je peux reprendre un bain ? Juste un petit ?',
+      'Mon canard s’appelle Amiral. Lui, il n’a jamais coulé.',
+      'Tonton Flocon range mes serviettes par couleur. Je fais semblant de ne pas voir.',
+      'Un smoothie à la framboise après le bain, c’est le paradis.',
+    ],
+  },
 };

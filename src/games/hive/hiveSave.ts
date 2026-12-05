@@ -1,6 +1,6 @@
 import { readGame, writeGame } from '../../save';
 import { isDifficulty, type Difficulty } from '../../difficulty';
-import { isHiveLevel, neighbours, newHiveState, setPile, type HiveLevel, type HiveState } from './hiveLogic';
+import { isHiveLevel, neighbours, newHiveState, setPile, type HiveLevel, type HiveRules, type HiveState } from './hiveLogic';
 
 const GAME_ID = 'hive';
 
@@ -10,6 +10,8 @@ export interface CurrentHive {
   level: HiveLevel;
   /** Piles set, in order: [offered pile, cell]. The hive is rebuilt by setting them again. */
   moves: [number, number][];
+  /** The rules the hive was begun with; missing in hives begun before rules 2 (they replay with rules 1). */
+  rules?: HiveRules;
 }
 
 export interface HiveSave {
@@ -40,8 +42,13 @@ export function saveHive(save: HiveSave): void {
 export function replayHive(current: CurrentHive): HiveState {
   const around = neighbours(current.level);
   const state = newHiveState(current.level);
-  for (const [offer, cell] of current.moves) setPile(current.level, state, around, offer, cell);
+  for (const [offer, cell] of current.moves) setPile(current.level, state, around, offer, cell, rulesOf(current));
   return state;
+}
+
+/** The rules a hive is played with. */
+export function rulesOf(current: CurrentHive): HiveRules {
+  return current.rules === 2 ? 2 : 1;
 }
 
 function isCount(value: unknown): value is number {
@@ -56,6 +63,7 @@ function isCurrent(value: unknown): value is CurrentHive {
     isCount(current.number) &&
     isDifficulty(current.difficulty) &&
     Array.isArray(current.moves) &&
-    current.moves.every((move) => Array.isArray(move) && move.length === 2 && move.every(isCount))
+    current.moves.every((move) => Array.isArray(move) && move.length === 2 && move.every(isCount)) &&
+    (current.rules === undefined || current.rules === 1 || current.rules === 2)
   );
 }

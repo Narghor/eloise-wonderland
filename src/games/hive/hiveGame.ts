@@ -6,7 +6,7 @@ import { armSoundUnlock, playChime, playFanfare, playGambleLose, playPlip, playP
 import { CELL_FACE, CELL_HEART, CELL_LIT, CELL_RIM, HONEY, HONEY_DARK, TILE_COLORS } from './hiveArt';
 import { HIVE_HELP } from './hiveHelp';
 import { canSet, hiveOutcome, hiveStars, neighbours, setPile, topRun, wouldJoin, type HiveEvent, type HiveState } from './hiveLogic';
-import { replayHive, saveHive, type CurrentHive, type HiveSave } from './hiveSave';
+import { replayHive, rulesOf, saveHive, type CurrentHive, type HiveSave } from './hiveSave';
 
 // -----------------------------------------------
 // ONE HIVE
@@ -482,7 +482,7 @@ export class HiveGame {
   private place(offer: number, cell: number): void {
     const pile = this.state.offered[offer];
     if (!pile || !canSet(this.state, cell) || this.busy || this.over) return;
-    const events = setPile(this.current.level, this.state, this.around, offer, cell);
+    const events = setPile(this.current.level, this.state, this.around, offer, cell, rulesOf(this.current));
     this.current.moves.push([offer, cell]);
     saveHive(this.save);
     this.selected = null;

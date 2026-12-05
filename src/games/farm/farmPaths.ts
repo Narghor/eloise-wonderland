@@ -1,4 +1,4 @@
-import { BRIDGE_TILES, MAP_SIZE, isWater } from './data/land';
+import { BRIDGE_TILES, MAP_H, MAP_W, isWater } from './data/land';
 import { placeable } from './data/placeables';
 import { gateTile, isOwned, isRoad, objectAt } from './farmMap';
 import type { FarmSave } from './farmSave';
@@ -14,11 +14,11 @@ export type Tile = [number, number];
 
 const GRASS_COST = 3;
 /** The grid covers the map and the row under it, where the gate's yard is once the south edge is bought. */
-const ROWS = MAP_SIZE + 1;
+const ROWS = MAP_H + 1;
 
 /** What a step onto this tile costs, or null when it cannot be walked. */
 export function stepCost(save: FarmSave, x: number, y: number): number | null {
-  if (x < 0 || x >= MAP_SIZE || y < 0 || y >= ROWS) return null;
+  if (x < 0 || x >= MAP_W || y < 0 || y >= ROWS) return null;
   if (isRoad(save, x, y)) return y === gateTile(save)[1] ? 1 : null;
   if (!isOwned(save, x, y)) return null;
   if (isWater(x, y)) return isBridge(save, x, y) ? 1 : null;
@@ -36,13 +36,13 @@ function isBridge(save: FarmSave, x: number, y: number): boolean {
   return save.projectsDone.includes('bridge') && BRIDGE_TILES.some(([bx, by]) => bx === x && by === y);
 }
 
-/** Every walkable tile reachable from `from`, with the cheapest way there (Dijkstra; the grid is 24 x 25). */
+/** Every walkable tile reachable from `from`, with the cheapest way there (Dijkstra; the grid is MAP_W x MAP_H + 1). */
 export class WalkMap {
   private readonly cost: Float64Array;
   private readonly prev: Int32Array;
 
   constructor(save: FarmSave, from: Tile) {
-    const size = MAP_SIZE * ROWS;
+    const size = MAP_W * ROWS;
     this.cost = new Float64Array(size).fill(Infinity);
     this.prev = new Int32Array(size).fill(-1);
     if (!isWalkable(save, from[0], from[1])) return;
@@ -58,8 +58,8 @@ export class WalkMap {
       open.pop();
       if (done[current]) continue;
       done[current] = 1;
-      const cx = current % MAP_SIZE;
-      const cy = Math.floor(current / MAP_SIZE);
+      const cx = current % MAP_W;
+      const cy = Math.floor(current / MAP_W);
       for (const [dx, dy] of STEPS) {
         const step = stepCost(save, cx + dx, cy + dy);
         if (step === null) continue;
@@ -87,7 +87,7 @@ export class WalkMap {
   routeTo(to: Tile): Tile[] {
     if (!this.canReach(to)) return [];
     const tiles: Tile[] = [];
-    for (let i = index(to); i !== -1; i = this.prev[i]) tiles.push([i % MAP_SIZE, Math.floor(i / MAP_SIZE)]);
+    for (let i = index(to); i !== -1; i = this.prev[i]) tiles.push([i % MAP_W, Math.floor(i / MAP_W)]);
     return tiles.reverse();
   }
 }
@@ -95,9 +95,9 @@ export class WalkMap {
 const STEPS: readonly Tile[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 function inGrid([x, y]: Tile): boolean {
-  return x >= 0 && x < MAP_SIZE && y >= 0 && y < ROWS;
+  return x >= 0 && x < MAP_W && y >= 0 && y < ROWS;
 }
 
 function index([x, y]: Tile): number {
-  return y * MAP_SIZE + x;
+  return y * MAP_W + x;
 }

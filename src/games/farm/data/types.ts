@@ -21,7 +21,11 @@ export type ItemId =
   | 'strawberryIce' | 'honeyIce' | 'blueberryIce' | 'lavenderSoap' | 'honeyCandle'
   | 'crepe' | 'jamCrepe' | 'honeyCrepe' | 'truffleGalette'
   // Fruit trees.
-  | 'apple' | 'cherry' | 'appleJuice' | 'applePie' | 'cherryJam' | 'cherryIce';
+  | 'apple' | 'cherry' | 'appleJuice' | 'applePie' | 'cherryJam' | 'cherryIce'
+  // Uses for the eggs and the truffles (docs/ferme.md 28).
+  | 'omelette' | 'meringue' | 'truffleOmelette' | 'truffleCheese'
+  // A use for the wool (docs/ferme.md 28).
+  | 'feltSlippers' | 'feltSheep' | 'woolRug';
 
 export type CropId = 'wheat' | 'corn' | 'carrot' | 'tomato' | 'strawberry' | 'sunflower' | 'pumpkin' | 'cotton' | 'beet' | 'blueberry' | 'lavender';
 
@@ -29,7 +33,8 @@ export type AnimalId = 'chicken' | 'cow' | 'sheep' | 'pig' | 'bee' | 'goat' | 'd
 
 export type MachineId =
   | 'mill' | 'bakery' | 'dairy' | 'spinning' | 'cookiery'
-  | 'refinery' | 'press' | 'jamKitchen' | 'candyShop' | 'sewing' | 'iceCream' | 'soapWorks' | 'creperie';
+  | 'refinery' | 'press' | 'jamKitchen' | 'candyShop' | 'sewing' | 'iceCream' | 'soapWorks' | 'creperie'
+  | 'omelettery' | 'feltWorks';
 export type PenId = 'coop' | 'cowshed' | 'sheepfold' | 'pigsty' | 'hive' | 'goatShed' | 'duckPond' | 'hutch';
 /** `appleTree` is the old decorative apple tree's id (a DecorId): the fruit tree is `apple`. */
 export type TreeId = 'hazel' | 'apple' | 'cherry';

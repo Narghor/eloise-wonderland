@@ -5,7 +5,7 @@ import { levelReward } from '../../companion/reward';
 import { armSoundUnlock, playChime, playFanfare, playGambleLose, playLose, playPlip, playPop, playThunk } from '../casino/fx/sound';
 import { SCREW_COLORS, lighter, plateShape, plateTint, screwHead } from './screwsArt';
 import { SCREWS_HELP } from './screwsHelp';
-import { BOARD_HEIGHT, BOARD_WIDTH, OPEN_BOXES, outcome, plateCovers, screwStars, takeScrew, type ScrewEvent, type ScrewsState } from './screwsLogic';
+import { BOARD_HEIGHT, BOARD_WIDTH, OPEN_BOXES, hangTurn, outcome, plateCovers, plateNow, screwStars, starPeaks, takeScrew, type ScrewEvent, type ScrewsState } from './screwsLogic';
 import { replay, saveScrews, type CurrentBoard, type ScrewsSave } from './screwsSave';
 
 // -----------------------------------------------
@@ -70,10 +70,13 @@ export class ScrewsGame {
   private readonly boardLayer = svg('g', { transform: `translate(${BOARD_X} ${BOARD_Y})` });
   private readonly flyLayer = svg('g');
   private readonly plates: SVGGElement[] = [];
+  /** How each plate is swung now (gravity), as an SVG transform: falling starts from it. */
+  private readonly swings: string[] = [];
   private readonly screws: ScrewNode[] = [];
   private readonly boxes: (SVGGElement | null)[] = Array(OPEN_BOXES).fill(null);
   private readonly boxCount = el('span', { class: 'screws-pill' });
   private readonly reserveCount = el('span', { class: 'screws-pill screws-pill-reserve' });
+  private readonly starCount = el('span', { class: 'screws-pill screws-pill-stars' });
   private readonly controls = el('div', { class: 'screws-controls' });
   private readonly state: ScrewsState;
   private busy = 0;
@@ -93,7 +96,7 @@ export class ScrewsGame {
         'div',
         { class: 'screws-screen screws-play' },
         topBar(`Niveau ${board.number} · ${difficultyName(board.difficulty)}`, helpSlot(SCREWS_HELP)),
-        el('div', { class: 'screws-hud' }, this.boxCount, this.reserveCount),
+        el('div', { class: 'screws-hud' }, this.boxCount, this.reserveCount, this.starCount),
         el('div', { class: 'screws-stage' }, this.view),
         this.controls,
       ),
@@ -153,6 +156,11 @@ export class ScrewsGame {
       }
       if (this.state.plateScrews[p] === 0) group.style.display = 'none';
       this.plates.push(group);
+      this.swings.push('');
+      if (this.state.plateScrews[p] === 1 && level.gravity) {
+        const pivot = level.screws.findIndex((screw, i) => screw.plate === p && this.state.place[i] === 'board');
+        if (pivot >= 0) this.swing(p, hangTurn(plate, level.screws[pivot].x, level.screws[pivot].y));
+      }
       this.boardLayer.append(group, svg('g', { 'data-plate': p }));
     });
 
@@ -187,6 +195,21 @@ export class ScrewsGame {
       group.setAttribute('transform', `translate(${BOX_X[slot]} ${BOX_Y})`);
       this.state.seats[slot].forEach((screw, seat) => this.seat(screw, group, seat));
     });
+  }
+
+  /** Draws a plate turned around its last screw. */
+  private swing(p: number, turn: number): void {
+    const { screws } = this.board.level;
+    const pivot = screws.findIndex((screw, i) => screw.plate === p && this.state.place[i] === 'board');
+    if (pivot < 0) return;
+    this.swings[p] = `rotate(${turn.toFixed(2)} ${screws[pivot].x.toFixed(1)} ${screws[pivot].y.toFixed(1)})`;
+    this.plates[p].setAttribute('transform', this.swings[p]);
+  }
+
+  /** Gravity: the plate swings down around its last screw, overshoots a little and settles. */
+  private swingDown(p: number, turn: number): Promise<void> {
+    window.setTimeout(() => playThunk(), 60);
+    return tween(900, (_, t) => this.swing(p, turn * (1 - Math.cos(t * Math.PI * 2.5) * (1 - t) ** 2)), (t) => t);
   }
 
   private reserveX(seat: number): number {
@@ -227,6 +250,10 @@ export class ScrewsGame {
     this.boxCount.textContent = `📦 ${this.state.boxesDone}/${level.boxes.length} boîtes`;
     this.reserveCount.textContent = `Réserve ${used}/${level.reserve}`;
     this.reserveCount.classList.toggle('is-tight', used >= level.reserve - 1);
+    // The stars still in reach, from the fullest the reserve got so far.
+    const [three, two] = starPeaks(level);
+    const peak = this.state.peak;
+    this.starCount.textContent = peak <= three ? `★★★ si réserve ≤ ${three}` : peak <= two ? `★★ si réserve ≤ ${two}` : '★';
   }
 
   // -----------------------------------------------
@@ -280,7 +307,7 @@ export class ScrewsGame {
     const { plates, screws } = this.board.level;
     const { x, y, plate } = screws[screw];
     for (let above = plates.length - 1; above > plate; above--) {
-      if (this.state.plateScrews[above] > 0 && plateCovers(plates[above], x, y)) {
+      if (this.state.plateScrews[above] > 0 && plateCovers(plateNow(this.board.level, this.state, above), x, y)) {
         const group = this.plates[above];
         group.classList.remove('is-blocking');
         void group.getBoundingClientRect();
@@ -313,6 +340,9 @@ export class ScrewsGame {
           break;
         case 'plateFalls':
           void this.drop(event.plate);
+          break;
+        case 'plateSwings':
+          void this.swingDown(event.plate, event.turn);
           break;
         case 'boxLeaves':
           await Promise.all(flights);
@@ -369,7 +399,7 @@ export class ScrewsGame {
     return wait(140)
       .then(() =>
         tween(820, (_, t) => {
-          group.setAttribute('transform', `translate(${side * 34 * t} ${520 * t * t}) rotate(${side * 38 * t} ${centre.x} ${centre.y})`);
+          group.setAttribute('transform', `translate(${side * 34 * t} ${520 * t * t}) rotate(${side * 38 * t} ${centre.x} ${centre.y}) ${this.swings[plate]}`);
           group.style.opacity = String(1 - t * t);
         }, (t) => t),
       )
@@ -421,7 +451,7 @@ export class ScrewsGame {
       );
       return;
     }
-    const stars = screwStars(this.state.peak);
+    const stars = screwStars(this.board.level, this.state.peak);
     this.save.boardsDone++;
     this.save.bestStars[difficulty] = Math.max(this.save.bestStars[difficulty], stars);
     this.save.current = null;

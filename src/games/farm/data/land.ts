@@ -3,11 +3,21 @@ import type { BoosterId, ObstacleId, ProjectId } from './types';
 // -----------------------------------------------
 // THE LAND (docs/ferme.md 4.1 and 7.5)
 // -----------------------------------------------
-// A grid of MAP_SIZE tiles, cut in parcels of PARCEL tiles. Parcel index = py * PARCELS_PER_SIDE + px.
+// A grid of MAP_W x MAP_H tiles, cut in parcels of PARCEL tiles. Parcel index = py * PARCELS_W + px.
+// Lot 1 was 24 x 24 (rows 0 to 23); two rows of parcels were added south of it on 05/12 (docs/ferme.md 28): the
+// indexes of the first sixteen parcels did not change, so old saves read as they are.
 
-export const MAP_SIZE = 24;
+export const MAP_W = 24;
+export const MAP_H = 36;
 export const PARCEL = 6;
-export const PARCELS_PER_SIDE = MAP_SIZE / PARCEL;
+export const PARCELS_W = MAP_W / PARCEL;
+export const PARCELS_H = MAP_H / PARCEL;
+export const PARCEL_COUNT = PARCELS_W * PARCELS_H;
+/**
+ * The rows of lot 1's map, always meadow; south of them the land is forest until a parcel there touches the farm
+ * (farmMap.isOpenLand), so a small farm still sits in its clearing.
+ */
+export const OPEN_ROWS = 24;
 
 /** The four parcels of the centre, owned from the start (12 x 12 tiles). */
 export const STARTING_PARCELS: readonly number[] = [5, 6, 9, 10];
@@ -19,11 +29,14 @@ export const RIVER_PARCEL_PRICE = 1000;
 
 /**
  * The n-th parcel bought (river bank excepted): level needed and price.
- * Ten of them in lot 1; the bank's two come with the bridge.
+ * Ten of them in lot 1; the bank's two come with the bridge. Then the eight of the south (docs/ferme.md 28), one every
+ * two levels from 16 to 30, very dear: where the Eloisettes of the late game go (about 600 000 in all).
  */
 export const PARCEL_STEPS: readonly { level: number; price: number }[] = [
   { level: 3, price: 100 }, { level: 4, price: 200 }, { level: 6, price: 350 }, { level: 7, price: 550 }, { level: 8, price: 800 },
   { level: 9, price: 1100 }, { level: 10, price: 1500 }, { level: 12, price: 2000 }, { level: 13, price: 2600 }, { level: 15, price: 3300 },
+  { level: 16, price: 15000 }, { level: 18, price: 25000 }, { level: 20, price: 40000 }, { level: 22, price: 60000 },
+  { level: 24, price: 80000 }, { level: 26, price: 100000 }, { level: 28, price: 125000 }, { level: 30, price: 150000 },
 ];
 
 /**

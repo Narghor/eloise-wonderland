@@ -1652,3 +1652,13 @@
   color: var(--ui-muted);
   font-size: 10px;
 }
+
+/* The barn keeps what she knows at 0, greyed (docs/ferme.md 28). */
+.farm-item.is-empty {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.farm-item.is-empty img {
+  filter: grayscale(1);
+}

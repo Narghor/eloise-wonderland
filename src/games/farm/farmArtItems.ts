@@ -17,7 +17,11 @@ export type Lot2Item =
   | 'scarf' | 'cushion' | 'sweater' | 'plushie'
   | 'strawberryIce' | 'honeyIce' | 'blueberryIce' | 'lavenderSoap' | 'honeyCandle'
   | 'crepe' | 'jamCrepe' | 'honeyCrepe' | 'truffleGalette'
-  | 'apple' | 'cherry' | 'appleJuice' | 'applePie' | 'cherryJam' | 'cherryIce';
+  | 'apple' | 'cherry' | 'appleJuice' | 'applePie' | 'cherryJam' | 'cherryIce'
+  // Uses for the eggs and the truffles (docs/ferme.md 28).
+  | 'omelette' | 'meringue' | 'truffleOmelette' | 'truffleCheese'
+  // A use for the wool (docs/ferme.md 28).
+  | 'feltSlippers' | 'feltSheep' | 'woolRug';
 
 const BEET = { light: '#d45a84', base: '#a8325a', dark: '#7a2244', stem: '#c0406a' };
 const BERRY = { light: '#8fb0ee', base: '#4f6fc0', dark: '#34488a' };
@@ -299,5 +303,38 @@ export const LOT2_ITEM_MAPS: Record<Lot2Item, PixelMap> = {
   cherry: {
     rows: ['......sll', '.....ss..', '....s.s..', '...s...s.', '..s....s.', '.rr...rr.', 'rhrr.rhrr', 'rrrd.rrrd', '.dd...dd.'],
     pal: { s: '#6b8a3a', l: '#5aa54a', r: '#e0475b', h: '#ff8a96', d: '#a9233a' },
+  },
+
+  // Uses for the eggs and the truffles (docs/ferme.md 28): a folded omelette on its plate (with black truffle
+  // shavings for the truffle one), a meringue swirl, a cream cheese speckled with truffle.
+  omelette: {
+    rows: ['...yyyy...', '.yylllyyy.', 'yylyyyyygy', 'yyyyyyyyoo', '.oooooooo.', 'pppppppppp', '.qqqqqqqq.'],
+    pal: { y: '#f8d65a', l: '#fff0a8', o: '#e0a83a', g: '#5aa54a', p: '#e8eef4', q: '#b9c8d6' },
+  },
+  meringue: {
+    rows: ['....w.....', '...wwk....', '..swwwk...', '..wwswwk..', '.swwwwswk.', '.wwswwwwkk', 'swwwwswwwk', 'bbbbbbbbbb'],
+    pal: { w: '#fffafc', s: '#f7d6e0', k: '#e8c8d4', b: '#f0b8ca' },
+  },
+  truffleOmelette: {
+    rows: ['...yyyy...', '.yyltyyty.', 'yylyyyyyty', 'ytyyytyyoo', '.oooooooo.', 'pppppppppp', '.qqqqqqqq.'],
+    pal: { y: '#f8d65a', l: '#fff0a8', o: '#e0a83a', t: '#3d3040', p: '#e8eef4', q: '#b9c8d6' },
+  },
+  truffleCheese: {
+    rows: ['.....aaaa..', '...aabbtba.', '.aabtbbbbba', 'abbbbbbtbba', 'ccccccccccd', 'ctcccctcccd', 'cccctcccctd', 'ddddddddddd'],
+    pal: { a: '#d8c49a', b: '#fbf1d6', t: '#3d3040', c: '#f2e2b8', d: '#c9b07c' },
+  },
+
+  // A use for the wool (docs/ferme.md 28): a pair of felt slippers, a felt toy sheep with its ribbon, a striped rug.
+  feltSlippers: {
+    rows: ['....gggg..', '...gllgggg', '.rrrrgggg.', 'rllrrrrr..', 'rrrrrrrrd.', 'dddddddd..'],
+    pal: { g: '#9aa4b0', l: '#f08a86', r: '#d9534f', d: '#a03a36' },
+  },
+  feltSheep: {
+    rows: ['..wsws.....', '.wwwwwwwkk.', 'wwswwwwwkek', 'wwwwwswwkkp', 'wswwwwwwsp.', '.wwwwwwww..', '..k...k....'],
+    pal: { w: '#fffaf0', s: '#e3d8c4', k: '#4a3a3a', e: '#ffffff', p: '#f27aa8' },
+  },
+  woolRug: {
+    rows: ['f.f.f.f.f.f', 'rrrrrrrrrrr', 'cccwwwwwccc', 'rrrrrrrrrrr', 'wwwcccccwww', 'rrrrrrrrrrr', 'f.f.f.f.f.f'],
+    pal: { r: '#c0504d', c: '#f2c94c', w: '#fff6e4', f: '#e8dcc8' },
   },
 };

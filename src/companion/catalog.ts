@@ -400,6 +400,8 @@ const COLORS: ColorItem[] = [
   { id: 'coat-jade', slot: 'color', name: 'Jade', price: 0, house: 'Bambou', color: '#4fa880', bands: ['#cfeedd', '#8fd3b0', '#4fa880', '#2f7a5c'] },
   { id: 'coat-opal', slot: 'color', name: 'Opale', price: 0, house: 'Opaline', color: '#e2d4ff', bands: ['#fde2f3', '#e2d4ff', '#cdeffd', '#fff4cf'] },
   { id: 'coat-frost', slot: 'color', name: 'Givre', price: 0, house: 'Givrette', color: '#b9e0f7', bands: ['#ffffff', '#e3f4ff', '#b9e0f7', '#8fc3e8'] },
+  { id: 'coat-watercolor', slot: 'color', name: 'Aquarelle', price: 0, house: 'Pastel', color: '#cfe4fb', bands: ['#ffd3e2', '#cfe4fb', '#d8f2c8', '#fff0bc'] },
+  { id: 'coat-bubbles', slot: 'color', name: 'Bulles de savon', price: 0, house: 'Bulle', color: '#e0f3ff', bands: ['#ffffff', '#e0f3ff', '#f0dcff', '#d3fbef'] },
 ];
 
 // -----------------------------------------------

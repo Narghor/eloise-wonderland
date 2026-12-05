@@ -1,6 +1,6 @@
 import { prefersReducedMotion } from '../casino/fx/effects';
 import { PLAYER_AWAY_MS } from '../../wakeLock';
-import { MAP_SIZE, PARCEL, PARCELS_PER_SIDE, isWater } from './data/land';
+import { MAP_H, MAP_W, OPEN_ROWS, PARCEL, PARCELS_W, isWater } from './data/land';
 import { isTree, placeable } from './data/placeables';
 import { LOT2_CROP_COLOURS } from './farmArtItems';
 import type { AnimalId, CropId, ItemId, ObjectStyleId, PlaceableId, SkinId } from './data/types';
@@ -39,7 +39,7 @@ import {
   wildTreeSprite,
   type Sprite,
 } from './farmArt';
-import { footprint, gateTile, isOwned, isRoad, type ParcelOffer } from './farmMap';
+import { footprint, gateTile, isOpenLand, isOwned, isRoad, openBottom, type ParcelOffer } from './farmMap';
 import { FarmStrollers } from './farmStrollers';
 import { FarmVillage } from './farmVillage';
 import { fieldState, hungryAnimals, penAnimal, pendingJobs, readyOn } from './farmProduction';
@@ -320,26 +320,40 @@ export class FarmScene {
   // -----------------------------------------------
 
   refreshLand(offers: ParcelOffer[]): void {
-    this.ground = paintGround((x, y) => isOwned(this.save, x, y), this.save.projectsDone.includes('bridge'), gateTile(this.save));
+    this.ground = paintGround((x, y) => isOwned(this.save, x, y), (x, y) => isOpenLand(this.save, x, y), this.save.projectsDone.includes('bridge'), gateTile(this.save));
     this.signs = offers.map((o) => {
-      const px = (o.parcel % PARCELS_PER_SIDE) * PARCEL;
-      const py = Math.floor(o.parcel / PARCELS_PER_SIDE) * PARCEL;
+      const px = (o.parcel % PARCELS_W) * PARCEL;
+      const py = Math.floor(o.parcel / PARCELS_W) * PARCEL;
       // On the parcel's side facing the farm, so it can be seen from the farm.
       const x = px + (isOwned(this.save, px + PARCEL, py + 2) ? PARCEL - 2 : isOwned(this.save, px - 1, py + 2) ? 1 : 2);
       const y = py + (isOwned(this.save, px + 2, py + PARCEL) ? PARCEL - 1 : isOwned(this.save, px + 2, py - 1) ? 1 : 3);
       return { parcel: o.parcel, x: isWater(x, y) ? x + 1 : x, y };
     });
     this.wild = [];
-    const random = mulberry32(77);
-    const inMap = (x: number, y: number) => x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE;
+    const inMap = (x: number, y: number) => isOpenLand(this.save, x, y);
     const free = (x: number, y: number) =>
-      !isWater(x, y) && (inMap(x, y) ? !isOwned(this.save, x, y) && !this.signs.some((s) => Math.abs(s.x - x) <= 1 && Math.abs(s.y - y) <= 1) : Math.abs(x - MAP_SIZE / 2) <= MAP_SIZE / 2 + GROUND_MARGIN);
+      !isWater(x, y) && (inMap(x, y) ? !isOwned(this.save, x, y) && !this.signs.some((s) => Math.abs(s.x - x) <= 1 && Math.abs(s.y - y) <= 1) : Math.abs(x - MAP_W / 2) <= MAP_W / 2 + GROUND_MARGIN);
     // The road and the gate stay clear, and no tree stands just below a waiting place (its crown would hide it).
     const onRoad = (x: number, y: number, below: number) => isRoad(this.save, x, y) || (below > 0 && isRoad(this.save, x, y - 1));
     const taken = new Set<string>();
-    const span = (visit: (x: number, y: number) => void) => {
-      for (let y = -GROUND_MARGIN; y < MAP_SIZE + GROUND_MARGIN; y++) for (let x = -GROUND_MARGIN; x < MAP_SIZE + GROUND_MARGIN; x++) visit(x, y);
-    };
+    // Lot 1's ground first, with its own seed, so it stays as it always was; then the rows of the south (docs/ferme.md 28).
+    const lot1End = OPEN_ROWS + GROUND_MARGIN;
+    for (const [random, y0, y1] of [[mulberry32(77), -GROUND_MARGIN, lot1End], [mulberry32(78), lot1End, MAP_H + GROUND_MARGIN]] as const) {
+      const span = (visit: (x: number, y: number) => void) => {
+        for (let y = y0; y < y1; y++) for (let x = -GROUND_MARGIN; x < MAP_W + GROUND_MARGIN; x++) visit(x, y);
+      };
+      this.growWild(random, span, inMap, free, onRoad, taken);
+    }
+  }
+
+  private growWild(
+    random: () => number,
+    span: (visit: (x: number, y: number) => void) => void,
+    inMap: (x: number, y: number) => boolean,
+    free: (x: number, y: number) => boolean,
+    onRoad: (x: number, y: number, below: number) => boolean,
+    taken: Set<string>,
+  ): void {
     // Trees first, so the undergrowth never sits under a trunk: a dense forest past the map, a few in the meadow.
     span((x, y) => {
       const roll = random();
@@ -383,7 +397,7 @@ export class FarmScene {
     if (!this.centred) {
       this.viewTiles = this.crispTiles(this.viewTiles);
       this.applyZoom();
-      this.centreOn(MAP_SIZE / 2, MAP_SIZE / 2);
+      this.centreOn(MAP_W / 2, OPEN_ROWS / 2);
       this.centred = true;
     }
   }
@@ -404,7 +418,12 @@ export class FarmScene {
   private farthestTiles(): number {
     const long = Math.max(this.width, this.height);
     const short = Math.min(this.width, this.height);
-    return Math.min(ZOOM_TILES.farthest, ((MAP_SIZE + 2 * GROUND_MARGIN - 2) * short) / long);
+    // The forest is painted GROUND_MARGIN tiles around the map, but past the open land it is all forest: the land seen
+    // stops there (openBottom), as the camera does.
+    const portrait = this.height >= this.width;
+    const across = (portrait ? MAP_W : openBottom(this.save)) + 2 * GROUND_MARGIN - 2;
+    const along = (portrait ? openBottom(this.save) : MAP_W) + 2 * GROUND_MARGIN - 2;
+    return Math.min(ZOOM_TILES.farthest, across, (along * short) / long);
   }
 
   /** Zooms keeping the world point under (clientX, clientY) where it is on the screen. */
@@ -505,10 +524,11 @@ export class FarmScene {
     const margin = 4 * TILE;
     const vw = this.width / this.scale;
     const vh = this.height / this.scale;
-    const size = MAP_SIZE * TILE;
+    const width = MAP_W * TILE;
+    const height = openBottom(this.save) * TILE;
     return {
-      x: vw >= size + 2 * margin ? (size - vw) / 2 : Math.min(Math.max(cam.x, -margin), size + margin - vw),
-      y: vh >= size + 2 * margin ? (size - vh) / 2 : Math.min(Math.max(cam.y, -margin - 2 * TILE), size + margin - vh),
+      x: vw >= width + 2 * margin ? (width - vw) / 2 : Math.min(Math.max(cam.x, -margin), width + margin - vw),
+      y: vh >= height + 2 * margin ? (height - vh) / 2 : Math.min(Math.max(cam.y, -margin - 2 * TILE), height + margin - vh),
     };
   }
 
@@ -929,8 +949,8 @@ export class FarmScene {
   /** The owned land's bounding box in world pixels, where butterflies stay. */
   private ownedBox(): { x0: number; y0: number; x1: number; y1: number } | null {
     if (this.save.parcels.length === 0) return null;
-    const xs = this.save.parcels.map((p) => (p % PARCELS_PER_SIDE) * PARCEL);
-    const ys = this.save.parcels.map((p) => Math.floor(p / PARCELS_PER_SIDE) * PARCEL);
+    const xs = this.save.parcels.map((p) => (p % PARCELS_W) * PARCEL);
+    const ys = this.save.parcels.map((p) => Math.floor(p / PARCELS_W) * PARCEL);
     return { x0: Math.min(...xs) * TILE, y0: Math.min(...ys) * TILE, x1: (Math.max(...xs) + PARCEL) * TILE - 8, y1: (Math.max(...ys) + PARCEL) * TILE - 8 };
   }
 
@@ -996,8 +1016,8 @@ export class FarmScene {
     const ctx = this.ctx;
     ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
     const line = 1 / this.pixel;
-    for (let y = 0; y < MAP_SIZE; y++) {
-      for (let x = 0; x < MAP_SIZE; x++) {
+    for (let y = 0; y < MAP_H; y++) {
+      for (let x = 0; x < MAP_W; x++) {
         if (!isOwned(this.save, x, y) || isWater(x, y)) continue;
         ctx.fillRect(x * TILE, y * TILE, TILE, line);
         ctx.fillRect(x * TILE, y * TILE, line, TILE);
@@ -1451,8 +1471,8 @@ export class FarmScene {
         const x = Math.floor(w.x / TILE) - g.grab[0];
         const y = Math.floor(w.y / TILE) - g.grab[1];
         const [gw, gh] = footprint(this.ghost);
-        const nx = Math.min(Math.max(x, 0), MAP_SIZE - gw);
-        const ny = Math.min(Math.max(y, 0), MAP_SIZE - gh);
+        const nx = Math.min(Math.max(x, 0), MAP_W - gw);
+        const ny = Math.min(Math.max(y, 0), MAP_H - gh);
         if (nx !== this.ghost.x || ny !== this.ghost.y) {
           this.ghost.x = nx;
           this.ghost.y = ny;

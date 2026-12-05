@@ -9,12 +9,14 @@ import type { Reward } from './types';
  * XP to go from level L to L + 1, at index L - 1. Levels 1 to 4 are the first minutes; 5 to 10 doubled on 16/11 (Flo
  * and Eloise, real players, went two to three times faster than the keen profile of the simulator); 10 to 15 are lot 1's
  * x 1.68. Then 16 300 + 550 per level up to 30: Flo wants lot 2 to last about four months for a regular player
- * (docs/ferme.md 19). Measured with tools/farm-sim (seeds 1 to 4): level 10 on day 22 / 14.5 / 7.5, level 15 on day
- * 52 / 32 / 15, level 30 on day 206 / 124 / 56 for the calm / regular / keen player.
+ * (docs/ferme.md 19). On 05/12 the uses for eggs, truffles and wool sped the levels from 11 up by 4 to 6 %: levels 11
+ * to 14 got 5 % more, levels 16 to 30 are 17 800 + 600 per level (docs/ferme.md 28). Sized for Accro++ (Eloise's real
+ * pace), measured with tools/farm-sim (seeds 1 to 4): level 20 on day 27.6, level 30 on day 48; the regular player
+ * reaches level 30 on day 115.
  */
 export const XP_TABLE: readonly number[] = [
-  15, 30, 50, 80, 400, 1100, 1620, 2280, 3200, 2690, 4870, 6230, 7570, 8930,
-  ...Array.from({ length: 15 }, (_, i) => 16300 + 550 * i),
+  15, 30, 50, 80, 400, 1100, 1620, 2280, 3200, 2690, 5110, 6540, 7950, 9380,
+  ...Array.from({ length: 15 }, (_, i) => 17800 + 600 * i),
 ];
 
 export const MAX_LEVEL = XP_TABLE.length + 1;

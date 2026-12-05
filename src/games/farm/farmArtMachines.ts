@@ -1,6 +1,6 @@
 import {
   sprite, C, DOOR, DOOR_BLUE, GLINT, IRON, IRON_LIGHT, TIMBER, TIMBER_LIGHT, WARM_STONE, ROOF_BRETON, ROOF_CHOCO, ROOF_LAVENDER,
-  ROOF_MOSS, ROOF_MUSTARD, ROOF_SKY, ROOF_TEAL, THATCH,
+  ROOF_MOSS, ROOF_MUSTARD, ROOF_SAGE, ROOF_SKY, ROOF_SLATE, ROOF_TEAL, THATCH,
   eave, framedWindow, plankDoor, planks, stones, tiledGable, tiledRoof,
   type Painter, type Sprite, type Tones, type View,
 } from './farmPaint';
@@ -36,6 +36,11 @@ export const LOT2_CHIMNEYS: Partial<Record<Lot2Machine, Partial<Record<View, { x
   iceCream: { face: { x: 6, y: 6 }, profile: { x: 22, y: 4 } },
   soapWorks: { face: { x: 7, y: 2 }, profile: { x: 9, y: 3 } },
 };
+
+/** The Omeletterie's chimney tops, as LOT2_CHIMNEYS (docs/ferme.md 28). */
+export const OMELETTERY_CHIMNEY: Partial<Record<View, { x: number; y: number }>> = { face: { x: 25, y: 0 }, profile: { x: 19, y: 0 } };
+/** The Feutrerie's chimney tops (docs/ferme.md 28, the wool). */
+export const FELT_WORKS_CHIMNEY: Partial<Record<View, { x: number; y: number }>> = { face: { x: 25, y: 0 }, profile: { x: 21, y: 1 } };
 
 // -----------------------------------------------
 // TONES
@@ -962,6 +967,164 @@ function creperie(view: View): Sprite {
       P.px(22, 24, IRON);
       P.px(28, 24, IRON);
       crepe(P, 21, 25);
+    }
+  });
+}
+
+// -----------------------------------------------
+// OMELETTERIE (docs/ferme.md 28): a cream cottage under a sage roof, a fried egg on the gable, a frying pan for a
+// sign, a basket of eggs by the door
+// -----------------------------------------------
+
+const EGG_WHITE = '#fffdf6';
+const EGG_SHADE = '#ece4d2';
+const YOLK = '#f6b52e';
+const YOLK_LIGHT = '#ffe08a';
+const PAN = '#3e3a42';
+const PAN_LIGHT = '#6a6470';
+
+/** A fried egg seen from above, `r` the white's radius. */
+function friedEgg(P: Painter, cx: number, cy: number, r: number): void {
+  P.disc(cx, cy, r, EGG_WHITE);
+  P.disc(cx + r - 1, cy - 1, Math.max(1, r - 2), EGG_WHITE);
+  P.rect(cx - r + 1, cy + r - 1, 2 * r - 2, 1, EGG_SHADE);
+  P.disc(cx, cy, Math.max(1, Math.floor(r / 2)), YOLK);
+  P.px(cx - 1, cy - 1, YOLK_LIGHT);
+}
+
+/** The shop's sign: a frying pan hanging by its handle from an iron arm, an egg frying in it. */
+function panSign(P: Painter, x: number, y: number): void {
+  P.rect(x, y, 9, 1, IRON);
+  P.px(x + 1, y + 1, IRON_LIGHT);
+  P.rect(x + 6, y + 1, 1, 2, IRON);
+  P.rect(x + 6, y + 3, 1, 3, PAN_LIGHT);
+  P.disc(x + 6, y + 9, 3, PAN);
+  P.px(x + 4, y + 7, PAN_LIGHT);
+  P.disc(x + 6, y + 9, 2, EGG_WHITE);
+  P.px(x + 6, y + 9, YOLK);
+  P.px(x + 7, y + 9, YOLK);
+}
+
+/** A wicker basket (7 wide) heaped with eggs. */
+function eggBasket(P: Painter, x: number, y: number): void {
+  for (const [dx, dy] of [[1, 0], [3, -1], [5, 0], [2, 1], [4, 1]] as const) {
+    P.rect(x + dx, y + dy - 1, 2, 2, EGG_WHITE);
+    P.px(x + dx + 1, y + dy, EGG_SHADE);
+  }
+  P.rect(x, y + 2, 7, 3, '#c38a55');
+  for (let i = 0; i < 7; i += 2) P.px(x + i, y + 3, '#9a6639');
+  P.rect(x + 1, y + 4, 5, 1, '#9a6639');
+}
+
+export function omelettery(view: View): Sprite {
+  // A warm cream, so the white stripes of the awning show.
+  const wall = '#f6e9cc';
+  const shade = '#e8d8b4';
+  const roof = ROOF_SAGE;
+  return sprite(30, 44, (P) => {
+    if (view === 'face') {
+      brickChimney(P, 22, 4, 20);
+      tiledRoof(P, 7, 12, 30, roof);
+      friedEgg(P, 15, 12, 4);
+      P.rect(1, 20, 28, 19, wall);
+      P.rect(22, 22, 6, 17, shade);
+      P.rect(1, 20, 1, 19, roof[2]);
+      P.rect(28, 20, 1, 19, roof[3]);
+      eave(P, 0, 19, 30, roof, '#dccaa0');
+      awning(P, 2, 22, 10, STRAWBERRY, C.white);
+      framedWindow(P, 4, 27, 6, 5, { flowers: true, frame: C.woodDark });
+      plankDoor(P, 14, 26, 6, 13, DOOR);
+      P.rect(13, 24, 8, 1, roof[2]);
+      panSign(P, 20, 22);
+      stones(P, 1, 39, 28, 5, WARM_STONE);
+      eggBasket(P, 3, 35);
+    } else {
+      brickChimney(P, 17, 3, 16);
+      tiledGable(P, 12, 6, 17, 0.6, roof, wall);
+      friedEgg(P, 12, 14, 3);
+      P.rect(2, 23, 20, 16, wall);
+      P.rect(17, 24, 5, 15, shade);
+      eave(P, 1, 22, 22, roof, '#dccaa0');
+      plankDoor(P, 4, 27, 7, 12, DOOR);
+      framedWindow(P, 14, 28, 4, 4, { flowers: true, frame: C.woodDark });
+      panSign(P, 21, 24);
+      stones(P, 2, 39, 27, 5, WARM_STONE);
+      eggBasket(P, 12, 35);
+    }
+  });
+}
+
+// -----------------------------------------------
+// FEUTRERIE (docs/ferme.md 28, the wool's use): a half-timbered workshop under a slate roof, a felt sheep on its sign,
+// bales of fleece by the door
+// -----------------------------------------------
+
+const FLEECE = '#fffaf0';
+const FLEECE_SHADE = '#e3d8c4';
+const FELT_FACE = '#4a3a3a';
+
+/** A little felt sheep (10 x 6), as on the sign. */
+function feltSheepSign(P: Painter, x: number, y: number): void {
+  P.map(x, y, [
+    '..wsws....',
+    '.wwwwwwkk.',
+    'wwswwwwkek',
+    'wwwwwswkk.',
+    '.wwwwww...',
+    '..k..k....',
+  ], { w: FLEECE, s: FLEECE_SHADE, k: FELT_FACE, e: C.white });
+}
+
+/** A bale of fleece tied with string (7 x 5). */
+function fleeceBale(P: Painter, x: number, y: number): void {
+  P.rect(x, y + 1, 7, 4, FLEECE);
+  P.rect(x + 1, y, 5, 1, FLEECE);
+  for (const dx of [1, 3, 5]) P.px(x + dx, y + 2, FLEECE_SHADE);
+  P.rect(x, y + 4, 7, 1, FLEECE_SHADE);
+  P.rect(x + 3, y, 1, 5, '#c38a55');
+}
+
+export function feltWorks(view: View): Sprite {
+  const wall = '#f3e2d6';
+  const shade = '#e5d0c2';
+  const roof = ROOF_SLATE;
+  return sprite(30, 44, (P) => {
+    if (view === 'face') {
+      stoneChimney(P, 22, 0, 4, 14);
+      tiledRoof(P, 5, 13, 30, roof);
+      signBoard(P, 9, 6, 13, 9);
+      feltSheepSign(P, 10, 8);
+      P.rect(1, 18, 28, 21, wall);
+      P.rect(22, 20, 6, 19, shade);
+      // The timber frame: posts, a rail, two braces.
+      for (const x of [1, 14, 28]) P.rect(x, 18, 1, 21, TIMBER);
+      P.rect(1, 24, 28, 1, TIMBER);
+      P.line(15, 25, 19, 29, TIMBER);
+      P.line(27, 25, 23, 29, TIMBER);
+      eave(P, 0, 17, 30, roof, '#d8c4b6');
+      framedWindow(P, 20, 30, 5, 5, { flowers: true });
+      plankDoor(P, 5, 26, 7, 13, DOOR);
+      stones(P, 1, 39, 28, 5, WARM_STONE);
+      fleeceBale(P, 12, 34);
+    } else {
+      stoneChimney(P, 19, 1, 3, 12);
+      tiledGable(P, 15, 4, 16, 0.75, roof, wall);
+      P.rect(4, 20, 22, 19, wall);
+      P.rect(20, 21, 5, 18, shade);
+      for (const x of [4, 25]) P.rect(x, 20, 1, 19, TIMBER);
+      P.rect(4, 26, 22, 1, TIMBER);
+      P.line(13, 12, 17, 12, TIMBER);
+      eave(P, 3, 19, 24, roof, '#d8c4b6');
+      plankDoor(P, 7, 27, 7, 12, DOOR);
+      framedWindow(P, 17, 29, 4, 4, { flowers: true });
+      stones(P, 4, 39, 22, 5, WARM_STONE);
+      fleeceBale(P, 16, 34);
+      // The sign on an iron arm at the corner.
+      P.rect(21, 22, 9, 1, IRON);
+      P.px(22, 23, IRON);
+      P.px(28, 23, IRON);
+      signBoard(P, 19, 24, 11, 8);
+      feltSheepSign(P, 20, 25);
     }
   });
 }

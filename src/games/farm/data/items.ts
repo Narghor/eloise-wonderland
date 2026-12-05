@@ -88,6 +88,15 @@ export const ITEMS: readonly Item[] = [
   { id: 'applePie', name: 'Tarte aux pommes', plural: 'Tartes aux pommes', value: 55 },
   { id: 'cherryJam', name: 'Confiture de cerises', plural: 'Confitures de cerises', value: 100 },
   { id: 'cherryIce', name: 'Glace à la cerise', plural: 'Glaces à la cerise', value: 95 },
+  // Uses for the eggs and the truffles (docs/ferme.md 28).
+  { id: 'omelette', name: 'Omelette', plural: 'Omelettes', value: 24 },
+  { id: 'meringue', name: 'Meringue', plural: 'Meringues', value: 45 },
+  { id: 'truffleOmelette', name: 'Omelette aux truffes', plural: 'Omelettes aux truffes', value: 75 },
+  { id: 'truffleCheese', name: 'Fromage truffé', plural: 'Fromages truffés', value: 155 },
+  // A use for the wool (docs/ferme.md 28).
+  { id: 'feltSlippers', name: 'Chaussons en feutre', plural: 'Chaussons en feutre', value: 108 },
+  { id: 'feltSheep', name: 'Mouton en feutre', plural: 'Moutons en feutre', value: 144 },
+  { id: 'woolRug', name: 'Tapis de laine', plural: 'Tapis de laine', value: 216 },
 ];
 
 export const ITEM_IDS = ITEMS.map((i) => i.id);

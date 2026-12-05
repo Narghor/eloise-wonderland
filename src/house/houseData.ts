@@ -5,14 +5,14 @@ import { planks } from './houseStyle';
 // -----------------------------------------------
 // ROOMS
 // -----------------------------------------------
-// The house is a doll's house seen from the front: two floors, the garden beside them.
+// The house is a doll's house seen from the front: two floors, the attic under the roof, the garden beside them.
 
-export type RoomId = 'living' | 'kitchen' | 'cafe' | 'garden' | 'bedroom' | 'library' | 'greenhouse';
+export type RoomId = 'living' | 'kitchen' | 'cafe' | 'garden' | 'bedroom' | 'library' | 'greenhouse' | 'atelier' | 'bathroom';
 
 export interface Room {
   id: RoomId;
   name: string;
-  /** 0 for the ground floor. */
+  /** 0 for the ground floor, 2 for the attic. */
   floor: number;
   /** Coins to open it; 0 for the rooms given at the start. */
   price: number;
@@ -28,6 +28,8 @@ export const ROOMS: Room[] = [
   { id: 'bedroom', name: 'Chambre', floor: 1, price: 250, wall: 'repeating-linear-gradient(90deg, #e6e0ff 0 30px, #ddd5fb 30px 32px)', ground: planks('#c9a68a', '#b08e72', '#d8b89e') },
   { id: 'library', name: 'Bibliothèque', floor: 1, price: 500, wall: 'linear-gradient(#e7f3e4, #d6ead1)', ground: planks('#b88f6e', '#9c7656', '#c8a080') },
   { id: 'greenhouse', name: 'Serre', floor: 1, price: 350, wall: 'repeating-linear-gradient(90deg, #e9fbf0 0 26px, #cdeedd 26px 28px)', ground: '#a7cf8f' },
+  { id: 'atelier', name: 'Atelier', floor: 2, price: 600, wall: 'repeating-linear-gradient(90deg, #fbf6ee 0 34px, #efe6d8 34px 36px)', ground: planks('#d2b48e', '#b4946e', '#e0c6a4') },
+  { id: 'bathroom', name: 'Salle de bain', floor: 2, price: 450, wall: 'repeating-conic-gradient(#e4f6f6 0 25%, #f4fbfb 0 50%) 0 0 / 28.8px 28.8px', ground: 'repeating-conic-gradient(#ffffff 0 25%, #f7c9d8 0 50%) 0 0 / 21.6px 21.6px' },
 ];
 
 /** Furniture spots per room: each holds one piece. */
@@ -43,7 +45,36 @@ export const SPOT_X = [0.27, 0.73];
 /** How a pose moves the body; the icon floats above it. */
 export type PoseMotion = 'hop' | 'squash' | 'lean' | 'wiggle' | 'sway';
 
-export type PoseId = 'nap' | 'read' | 'dance' | 'music' | 'eat' | 'taste' | 'sniff' | 'swing' | 'splash' | 'sleep' | 'mirror' | 'study' | 'stars' | 'tend' | 'sunbathe' | 'sip' | 'treat';
+export type PoseId =
+  | 'nap'
+  | 'read'
+  | 'dance'
+  | 'music'
+  | 'eat'
+  | 'taste'
+  | 'sniff'
+  | 'swing'
+  | 'splash'
+  | 'sleep'
+  | 'mirror'
+  | 'study'
+  | 'stars'
+  | 'tend'
+  | 'sunbathe'
+  | 'sip'
+  | 'treat'
+  | 'warm'
+  | 'knead'
+  | 'birds'
+  | 'play'
+  | 'travel'
+  | 'daydream'
+  | 'listen'
+  | 'paint'
+  | 'sew'
+  | 'pottery'
+  | 'bubbles'
+  | 'pamper';
 
 export interface Pose {
   name: string;
@@ -69,6 +100,18 @@ export const POSES: Record<PoseId, Pose> = {
   sunbathe: { name: 'Bain de soleil', motion: 'sway', icon: '☀' },
   sip: { name: 'Une tasse de thé', motion: 'lean', icon: '♨' },
   treat: { name: 'Petite douceur', motion: 'hop', icon: '♥' },
+  warm: { name: 'Au coin du feu', motion: 'sway', icon: '✺' },
+  knead: { name: 'Main à la pâte', motion: 'squash', icon: '❖' },
+  birds: { name: 'Cui-cui', motion: 'lean', icon: '♪' },
+  play: { name: 'On joue !', motion: 'hop', icon: '✪' },
+  travel: { name: 'Rêve de voyage', motion: 'sway', icon: '◎' },
+  daydream: { name: 'Rêverie', motion: 'sway', icon: '♡' },
+  listen: { name: 'Vieille chanson', motion: 'wiggle', icon: '♬' },
+  paint: { name: 'Coup de pinceau', motion: 'lean', icon: '✐' },
+  sew: { name: 'Petits points', motion: 'lean', icon: '✂' },
+  pottery: { name: 'Mains dans l’argile', motion: 'squash', icon: '◉' },
+  bubbles: { name: 'Bain moussant', motion: 'hop', icon: '☁' },
+  pamper: { name: 'Petit soin', motion: 'wiggle', icon: '✧' },
 };
 
 // -----------------------------------------------
@@ -92,7 +135,19 @@ export type FurnitureId =
   | 'wateringCan'
   | 'hammock'
   | 'teaTable'
-  | 'cakeStand';
+  | 'cakeStand'
+  | 'fireplace'
+  | 'worktop'
+  | 'birdhouse'
+  | 'toyChest'
+  | 'globe'
+  | 'bench'
+  | 'gramophone'
+  | 'easel'
+  | 'sewing'
+  | 'potteryWheel'
+  | 'bathtub'
+  | 'vanity';
 
 export interface Furniture {
   id: FurnitureId;
@@ -120,6 +175,18 @@ export const FURNITURE: Furniture[] = [
   { id: 'hammock', name: 'Hamac', room: 'greenhouse', price: 180, pose: 'sunbathe' },
   { id: 'teaTable', name: 'Table à thé', room: 'cafe', price: 0, pose: 'sip' },
   { id: 'cakeStand', name: 'Présentoir à gâteaux', room: 'cafe', price: 140, pose: 'treat' },
+  { id: 'fireplace', name: 'Cheminée', room: 'living', price: 240, pose: 'warm' },
+  { id: 'worktop', name: 'Plan de travail', room: 'kitchen', price: 130, pose: 'knead' },
+  { id: 'birdhouse', name: 'Nichoir', room: 'garden', price: 110, pose: 'birds' },
+  { id: 'toyChest', name: 'Coffre à jouets', room: 'bedroom', price: 130, pose: 'play' },
+  { id: 'globe', name: 'Globe terrestre', room: 'library', price: 170, pose: 'travel' },
+  { id: 'bench', name: 'Banc fleuri', room: 'greenhouse', price: 150, pose: 'daydream' },
+  { id: 'gramophone', name: 'Gramophone', room: 'cafe', price: 190, pose: 'listen' },
+  { id: 'easel', name: 'Chevalet', room: 'atelier', price: 0, pose: 'paint' },
+  { id: 'sewing', name: 'Machine à coudre', room: 'atelier', price: 210, pose: 'sew' },
+  { id: 'potteryWheel', name: 'Tour de potier', room: 'atelier', price: 180, pose: 'pottery' },
+  { id: 'bathtub', name: 'Baignoire à pattes', room: 'bathroom', price: 0, pose: 'bubbles' },
+  { id: 'vanity', name: 'Coiffeuse', room: 'bathroom', price: 160, pose: 'pamper' },
 ];
 
 export function furniture(id: FurnitureId): Furniture {
@@ -164,7 +231,11 @@ export type PlantId =
   | 'pumpkin'
   | 'mandarin'
   | 'moonflower'
-  | 'goldenApple';
+  | 'goldenApple'
+  | 'apple'
+  | 'raspberry'
+  | 'chestnut'
+  | 'pea';
 
 export interface Plant {
   id: PlantId;
@@ -194,6 +265,10 @@ export const PLANTS: Plant[] = [
   { id: 'mandarin', name: 'Mandarine', price: 6, growMinutes: 240, harvest: 3, color: '#ff9f2e', seasons: ['winter'] },
   { id: 'moonflower', name: 'Fleur de lune', price: 0, growMinutes: 360, harvest: 2, color: '#c9c3ff', rare: true },
   { id: 'goldenApple', name: 'Pomme dorée', price: 0, growMinutes: 360, harvest: 2, color: '#f2c94c', rare: true },
+  { id: 'apple', name: 'Pomme', price: 4, growMinutes: 100, harvest: 3, color: '#e04848', seasons: ['autumn', 'winter'] },
+  { id: 'raspberry', name: 'Framboise', price: 5, growMinutes: 150, harvest: 3, color: '#e8436e', seasons: ['summer', 'autumn'] },
+  { id: 'chestnut', name: 'Châtaigne', price: 6, growMinutes: 300, harvest: 3, color: '#8a5232', seasons: ['autumn', 'winter'] },
+  { id: 'pea', name: 'Petits pois', price: 3, growMinutes: 45, harvest: 4, color: '#7cc75a', seasons: ['spring', 'summer'] },
 ];
 
 export function plant(id: PlantId): Plant {
@@ -339,7 +414,24 @@ export type DishId =
   | 'moonflowerFondant'
   | 'goldenTatin'
   | 'gardenCurry'
-  | 'frostIceCream';
+  | 'frostIceCream'
+  | 'appleCompote'
+  | 'appleMintJuice'
+  | 'raspberrySmoothie'
+  | 'peasCarrots'
+  | 'peaSoup'
+  | 'roastChestnuts'
+  | 'applePie'
+  | 'raspberryFinancier'
+  | 'chestnutCream'
+  | 'peaRisotto'
+  | 'bakedApples'
+  | 'forestPan'
+  | 'moonCloud'
+  | 'raspberryCake'
+  | 'appleSpiceCake'
+  | 'montBlanc'
+  | 'yuleLog';
 
 export interface Dish {
   id: DishId;
@@ -412,6 +504,23 @@ export const DISHES: Dish[] = [
   { id: 'goldenTatin', name: 'Tarte Tatin dorée', ingredients: ['goldenApple', 'wheat', 'butter', 'sugar'], level: 3, cookMinutes: 30, color: '#e8b33c' },
   { id: 'gardenCurry', name: 'Curry du potager', ingredients: ['carrot', 'rice', 'spice'], level: 3, cookMinutes: 25, color: '#e09a2f' },
   { id: 'frostIceCream', name: 'Glace à la fleur de givre', ingredients: ['frostflower', 'milk', 'vanilla'], level: 3, cookMinutes: 25, color: '#cdeefa' },
+  { id: 'appleCompote', name: 'Compote de pommes', ingredients: ['apple', 'apple'], level: 1, cookMinutes: 3, color: '#f2d27a' },
+  { id: 'appleMintJuice', name: 'Jus pomme-menthe', ingredients: ['apple', 'mint'], level: 1, cookMinutes: 2, color: '#c8e88a' },
+  { id: 'raspberrySmoothie', name: 'Smoothie à la framboise', ingredients: ['raspberry', 'milk'], level: 1, cookMinutes: 2, color: '#ff9ab8' },
+  { id: 'peasCarrots', name: 'Petits pois carottes', ingredients: ['pea', 'carrot'], level: 1, cookMinutes: 3, color: '#a8c860' },
+  { id: 'peaSoup', name: 'Velouté petits pois-menthe', ingredients: ['pea', 'mint'], level: 1, cookMinutes: 3, color: '#8fd46a' },
+  { id: 'roastChestnuts', name: 'Châtaignes grillées', ingredients: ['chestnut', 'chestnut'], level: 1, cookMinutes: 4, color: '#8a5232' },
+  { id: 'applePie', name: 'Tarte aux pommes', ingredients: ['apple', 'wheat', 'sugar'], level: 2, cookMinutes: 12, color: '#e8b45a' },
+  { id: 'raspberryFinancier', name: 'Financiers à la framboise', ingredients: ['raspberry', 'butter', 'eggs'], level: 2, cookMinutes: 12, color: '#e8a070' },
+  { id: 'chestnutCream', name: 'Crème de marrons', ingredients: ['chestnut', 'sugar', 'milk'], level: 2, cookMinutes: 10, color: '#9a6a48' },
+  { id: 'peaRisotto', name: 'Risotto aux petits pois', ingredients: ['rice', 'pea', 'cheese'], level: 2, cookMinutes: 14, color: '#c8dc8a' },
+  { id: 'bakedApples', name: 'Pommes au four et au miel', ingredients: ['apple', 'honey', 'butter'], level: 2, cookMinutes: 12, color: '#e0703a' },
+  { id: 'forestPan', name: 'Poêlée forestière', ingredients: ['mushroom', 'chestnut', 'butter'], level: 2, cookMinutes: 12, color: '#8a6440' },
+  { id: 'moonCloud', name: 'Nuage de lune aux framboises', ingredients: ['moonflower', 'raspberry', 'milk'], level: 2, cookMinutes: 12, color: '#e0c8f0' },
+  { id: 'raspberryCake', name: 'Framboisier', ingredients: ['raspberry', 'raspberry', 'wheat'], level: 3, cookMinutes: 25, color: '#f27aa0' },
+  { id: 'appleSpiceCake', name: 'Gâteau pomme-cannelle', ingredients: ['apple', 'wheat', 'eggs', 'spice'], level: 3, cookMinutes: 30, color: '#c8803a' },
+  { id: 'montBlanc', name: 'Mont-Blanc', ingredients: ['chestnut', 'eggs', 'sugar', 'vanilla'], level: 3, cookMinutes: 30, color: '#b88a68' },
+  { id: 'yuleLog', name: 'Bûche de Noël aux marrons', ingredients: ['chocolate', 'chestnut', 'eggs', 'sugar'], level: 3, cookMinutes: 30, color: '#6e4430' },
 ];
 
 export function dish(id: DishId): Dish {
@@ -497,7 +606,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Noisette',
     look: look('fox', { color: 'coat-caramel', hat: 'hat-cap', neck: 'neck-scarf' }),
     tagline: 'Une voyageuse qui ne reste jamais longtemps',
-    poses: ['sniff', 'swing', 'stars', 'read', 'sunbathe'],
+    poses: ['sniff', 'swing', 'stars', 'read', 'sunbathe', 'travel', 'birds'],
     favourite: 'pumpkinSoup',
     rhythm: 700,
     needs: [],
@@ -509,7 +618,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Biscotte',
     look: look('bear', { color: 'coat-chocolate', hat: 'hat-chef', neck: 'neck-heart' }),
     tagline: 'Un pâtissier qui a perdu sa boutique',
-    poses: ['nap', 'eat', 'taste', 'treat'],
+    poses: ['nap', 'eat', 'taste', 'treat', 'knead', 'pottery'],
     favourite: 'blackberryTart',
     rhythm: 1000,
     needs: [],
@@ -520,7 +629,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Plume',
     look: look('chick', { color: 'coat-lemon', hat: 'hat-bow', neck: 'neck-tie' }),
     tagline: 'Une poétesse trop timide pour lire ses poèmes',
-    poses: ['read', 'study', 'sniff', 'nap', 'sip'],
+    poses: ['read', 'study', 'sniff', 'nap', 'sip', 'daydream', 'birds', 'paint'],
     favourite: 'bread',
     rhythm: 850,
     needs: [],
@@ -531,7 +640,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Mirabelle',
     look: look('rabbit', { color: 'coat-peach', hat: 'hat-flowers', neck: 'neck-lei' }),
     tagline: 'Une jardinière qui parle à ses plantes',
-    poses: ['sniff', 'splash', 'dance', 'eat', 'tend'],
+    poses: ['sniff', 'splash', 'dance', 'eat', 'tend', 'knead', 'birds', 'sew'],
     favourite: 'carrotSalad',
     rhythm: 800,
     needs: [],
@@ -542,7 +651,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Brindille',
     look: look('frog', { color: 'coat-pistachio', hat: 'hat-straw', neck: 'neck-bell' }),
     tagline: 'Une musicienne qui cherche la mélodie parfaite',
-    poses: ['music', 'dance', 'splash', 'swing'],
+    poses: ['music', 'dance', 'splash', 'swing', 'listen', 'bubbles'],
     favourite: 'mintLemonade',
     rhythm: 650,
     needs: [],
@@ -554,7 +663,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Flocon',
     look: look('penguin', { hat: 'hat-top', glasses: 'glasses-monocle', neck: 'neck-bowtie' }),
     tagline: 'Un majordome très poli, ancien de grand hôtel',
-    poses: ['eat', 'mirror', 'read', 'taste'],
+    poses: ['eat', 'mirror', 'read', 'taste', 'warm', 'listen', 'travel'],
     favourite: 'lemonTart',
     rhythm: 750,
     needs: ['bedroom'],
@@ -566,7 +675,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Comète',
     look: look('dragon', { color: 'coat-dusk', hat: 'hat-star', neck: 'neck-bell' }),
     tagline: 'Un petit dragon qui a peur du noir',
-    poses: ['stars', 'sleep', 'swing', 'dance'],
+    poses: ['stars', 'sleep', 'swing', 'dance', 'play', 'warm'],
     favourite: 'pumpkinCake',
     rhythm: 550,
     needs: ['library'],
@@ -577,7 +686,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Brume',
     look: look('ghost', { color: 'coat-ice', hat: 'hat-halo', neck: 'neck-pearls' }),
     tagline: 'Un fantôme qui a oublié qui il était',
-    poses: ['sleep', 'mirror', 'stars', 'music'],
+    poses: ['sleep', 'mirror', 'stars', 'music', 'daydream', 'listen'],
     favourite: 'fruitCharlotte',
     rhythm: 600,
     needs: ['bedroom', 'library'],
@@ -588,7 +697,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Butine',
     look: look('cat', { color: 'coat-sorbet', hat: 'hat-flower', glasses: 'glasses-hearts' }),
     tagline: 'Une apicultrice qui parle à ses abeilles',
-    poses: ['sniff', 'tend', 'swing', 'taste', 'sip'],
+    poses: ['sniff', 'tend', 'swing', 'taste', 'sip', 'pamper', 'daydream'],
     favourite: 'honeyTart',
     rhythm: 800,
     needs: [],
@@ -600,7 +709,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Bambou',
     look: look('panda', { hat: 'hat-leaf', neck: 'neck-bandana' }),
     tagline: 'Un maître de thé qui ne se presse jamais',
-    poses: ['nap', 'sunbathe', 'tend', 'read', 'sip'],
+    poses: ['nap', 'sunbathe', 'tend', 'read', 'sip', 'warm', 'pottery'],
     favourite: 'thymeRisotto',
     rhythm: 950,
     needs: ['greenhouse'],
@@ -611,7 +720,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Opaline',
     look: look('unicorn', { color: 'coat-lilac', hat: 'hat-tiara', glasses: 'glasses-stars' }),
     tagline: 'Une magicienne qui n’a jamais osé monter sur scène',
-    poses: ['mirror', 'dance', 'music', 'stars'],
+    poses: ['mirror', 'dance', 'music', 'stars', 'play', 'pamper', 'paint'],
     favourite: 'cremeBrulee',
     rhythm: 650,
     needs: ['bedroom'],
@@ -622,12 +731,34 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Givrette',
     look: look('fox', { color: 'coat-snow', hat: 'hat-beanie', neck: 'neck-medal' }),
     tagline: 'Une renarde des neiges qui ne vient qu’en hiver',
-    poses: ['nap', 'read', 'stars', 'sniff'],
+    poses: ['nap', 'read', 'stars', 'sniff', 'warm', 'sew', 'bubbles'],
     favourite: 'mandarinChocolate',
     rhythm: 750,
     needs: [],
     season: 'winter',
     gift: 'coat-frost',
+  },
+  {
+    id: 'pastel',
+    name: 'Pastel',
+    look: look('cat', { color: 'coat-snow', hat: 'hat-flower', glasses: 'glasses-round', neck: 'neck-scarf' }),
+    tagline: 'Une peintre qui n’a jamais fini un tableau',
+    poses: ['paint', 'sew', 'pottery', 'daydream', 'sniff', 'read'],
+    favourite: 'applePie',
+    rhythm: 800,
+    needs: ['atelier'],
+    gift: 'coat-watercolor',
+  },
+  {
+    id: 'bulle',
+    name: 'Bulle',
+    look: look('penguin', { color: 'coat-sky', hat: 'hat-bow', neck: 'neck-bell' }),
+    tagline: 'Un petit pingouin qui n’a jamais su nager',
+    poses: ['bubbles', 'splash', 'pamper', 'play', 'eat', 'nap'],
+    favourite: 'raspberrySmoothie',
+    rhythm: 700,
+    needs: ['bathroom'],
+    gift: 'coat-bubbles',
   },
 ];
 

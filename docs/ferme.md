@@ -5,6 +5,8 @@
 > qui lit désormais les vraies données du jeu.
 > Ce document est la source de vérité du chantier : une décision prise en conversation s'écrit ici.
 > Les chiffres sont des **points de départ**, à remesurer avec l'outil de simulation (section 9) avant d'être crus.
+> **Règle (Flo, 05/12) : on dimensionne pour Accro++**, le profil calé sur la vraie partie d'Eloise (section 28),
+> pas pour la régulière : chaque mise à jour se chiffre d'abord sur Accro++ (rythme, Éloisettes, saturation).
 
 ---
 
@@ -1503,3 +1505,212 @@ scintille, deux grands lotus roses et un blanc, carpes dorées, les petites fleu
 - Vu en capture (390 × 844, ferme de démonstration niv. 30) : jour, nuit, carte Style du bassin, album. La planche
   `docs/ferme-lot3-board/` est **figée** (elle a servi au choix) : les dessins vivent dans le jeu.
 - **Reste** : l'entrée des Nouveautés (à valider par Flo avant publication) ; le test sur téléphone.
+
+## 28. Retours d'Eloise du 05/12 (CODÉ le 05/12, non commité, pas joué sur téléphone)
+
+Trois demandes d'Eloise, passées par Flo : « trié par sorte pour les stockés / que ça mette l'élément que je suis
+censé avoir à zéro même si j'en ai plus », « trouver une utilité aux œufs et aux truffes », « plus de niveaux de
+décoration mais du coup plus d'espace qu'actuellement ».
+
+### 1. La grange triée par sorte, avec les zéros
+
+- **Ordre** (`farmBarn.ts`, `barnGroups`) : Cultures (ordre d'ouverture), Fruits, Produits des animaux, puis un groupe
+  par machine, les machines dans l'ordre où elles s'ouvrent (Cookiterie, Moulin, Fournil, Omeletterie, Laiterie…),
+  chaque recette par niveau. Un petit titre par groupe (`farm-subtitle`). Un objet qu'aucun groupe ne liste (jamais
+  attendu) irait dans « Autres » plutôt que disparaître.
+- **Ce qui reste à 0** : tout ce qui est ouvert au niveau de la joueuse (culture, animal, arbre, recette), plus tout
+  ce qu'elle a en grange même avant son niveau. Calculé depuis les données : **aucun champ de sauvegarde**, pas de
+  migration. Vignette à 0 grisée (`.farm-item.is-empty`, icône en gris) ; la toucher dit d'où ça vient (« Omelette :
+  plus rien en grange. Se fait à l'Omeletterie. », `whereFrom`). Au niv. 30 : 76 vignettes en 17 groupes.
+
+### 2. Une utilité aux œufs et aux truffes
+
+**MESURE avant** (simulateur, graine 1, nouveau compteur `FARM_DETAIL` « egg : / truffle : » = produits, utilisés en
+recette, demandés par les commandes et la charrette, vendus faute d'usage ; ce que le modèle vend, une vraie joueuse
+le garde en grange) : la régulière, œufs niv. 10-19 : 3 555 produits, 13 % en recettes, 14 % en commandes, **72 %
+sans usage** (71 % au niv. 20-30) ; truffes niv. 10-19 : 1 330, 0 en recette, 6 % en commandes, **92 % sans usage**
+(97 % au niv. 20-30). Le seul débouché des truffes était la galette (niv. 28).
+
+**Ajouts** (ids neufs en fin de liste partout) :
+- **Omeletterie** (niv. 6, 150 🌰, machine 2 × 2, `omelettery`) : chaumière crème, toit vert sauge (gamme
+  `ROOF_SAGE`, donc les styles de bâtiments marchent), un œuf au plat sur le pignon, une poêle pour enseigne, un panier
+  d'œufs ; cheminée qui fume (`OMELETTERY_CHIMNEY`). Dessins face et profil dans `farmArtMachines.ts`.
+- **Recettes** : Omelette (Omeletterie, niv. 6, 3 œufs, 15 min, valeur 24) ; Meringue (Sucrerie, niv. 9, 3 œufs + 1
+  sucre, 30 min, 45) ; Omelette aux truffes (Omeletterie, niv. 10, 2 œufs + 1 truffe, 30 min, 75) ; Fromage truffé
+  (Laiterie, niv. 13, 2 laits + 2 truffes, 2 h, 155). Icônes dans `farmArtItems.ts`.
+- **Commandes** : les villageois demandent plus souvent les œufs (poids 3) et les truffes (poids 4) que le reste
+  (`ORDER_WEIGHTS`, `drawItem`, farmOrders ; commandes du tableau et charrette ; le simulateur fait le même tirage).
+- **Quêtes** (à la fin de la liste, elles s'ouvrent à côté de l'histoire) : Gaston « L'omelette de Gaston » (niv. 6,
+  construire l'Omeletterie, 3 omelettes) et « L'omelette aux truffes » (niv. 10) ; Mme Pivoine « Les meringues »
+  (niv. 9) ; Léon « Le fromage truffé » (niv. 13).
+
+**MESURE après** (même graine) : œufs niv. 1-9 plus rien sans usage (32 % avant) ; niv. 10-19 **26 %** sans usage
+(36 % en recettes, 37 % en commandes) ; niv. 20-30 33 %. Truffes niv. 10-19 **55 %** sans usage (14 % en recettes,
+29 % en commandes), niv. 20-30 **80 %**. **Reste à trancher par Flo** : avec trois porcheries (15 cochons, une truffe de
+45 chacun toutes les 3 h), les truffes pèsent près de la moitié de tout ce que les commandes peuvent prendre ; aucun
+débouché ne les absorbe sans changer le cochon (moins de truffes, cycle plus long) — pas touché.
+
+### 3. Plus de place, plus de paliers de charme
+
+Lecture retenue : « niveaux de décoration » = les **paliers de Charme** (la Boutique Déco disait « Le plus haut
+palier ! » à 300) ; « plus d'espace » = agrandir la ferme. Les décos, elles, s'ouvraient déjà à chaque niveau de 1 à 30.
+
+- **La ferme s'agrandit au sud** : la carte passe de 24 × 24 à **24 × 36** (`MAP_W`, `MAP_H`, `PARCELS_W`,
+  `PARCEL_COUNT`, data/land.ts) ; deux rangées de 4 parcelles sous celles du lot 1. Les numéros des 16 premières
+  parcelles ne changent pas (indice = py × 4 + px) : **les sauvegardes se lisent telles quelles**, pas de migration.
+  Au sud, ce n'est pas de la prairie d'office : la forêt reste tant qu'aucune parcelle ne touche la ferme
+  (`isOpenLand`, `openBottom`) ; une petite ferme est dessinée exactement comme avant (sol, arbres, broussailles :
+  les rangées neuves ont leurs propres graines de hasard), la route sort toujours de la forêt six cases sous la
+  prairie (`roadEndRow`, villageois, Gaston et promeneurs), la caméra et le dézoom s'arrêtent au bord de la prairie.
+- **8 parcelles de plus**, une tous les deux niveaux (`PARCEL_STEPS`) : niv. 16 · 15 000, 18 · 25 000, 20 · 40 000,
+  22 · 60 000, 24 · 80 000, 26 · 100 000, 28 · 125 000, 30 · 150 000 (595 000 🌰 en tout). L'annonce de niveau dit
+  « Terrain : un de plus à vendre, 15 000 Éloisettes, sur son panneau » (pour les parcelles du lot 1 aussi).
+- **4 paliers de Charme** après 300 (data/charm.ts) : 450 Ferme enchantée (+17 %, Gaston toutes les 2 h 35),
+  650 Ferme féerique (+19 %, 2 h 25, 5 promeneurs), 900 Ferme magique (+21 %, 2 h 15), 1 200 Ferme des merveilles
+  (+23 %, 2 h 05). Les profils du simulateur qui décorent atteignent 650 (j31 à j102) ; 900 et 1 200 restent des buts
+  pour une joueuse qui décore beaucoup.
+
+### Le rythme et les Éloisettes (simulateur, moyenne des graines 1 à 4, `BEFORE_28=1` rejoue l'avant)
+
+Sans compensation, les recettes neuves accéléraient les niveaux 16 à 30 de 4 à 5 % (régulière niv. 30 : j117 au lieu
+de j122,4 ; posée j192 au lieu de j203). **Table d'XP des niveaux 16 à 30 : 17 000 + 575 par niveau** (avant
+16 300 + 550, + 4,3 % ; une joueuse au-dessus du niv. 15 voit sa barre reculer d'environ 4 %). **Remplacée le même jour
+après la laine** : niv. 11 à 14 + 5 %, niv. 16 à 30 = 17 800 + 600 par niveau (voir « La laine » plus bas).
+
+| profil | niv. 15 avant → après | niv. 20 | niv. 30 |
+|---|---|---|---|
+| Posée | j50,8 → j49,2 | j108,3 → j104,9 | j202,7 → j198,9 |
+| Régulière | j30,9 → j30,5 | j66,0 → j63,0 | j122,4 → j119,8 |
+| Accro | j13,8 → j13,9 | j29,7 → j29,2 | j55,1 → j54,6 |
+
+Restent 1 à 3 % plus rapides, dans le bruit (± 2,5 jours). Le niv. 10 arrive un jour plus tard (l'Omeletterie coûte au
+niv. 6). **Éloisettes** (régulière, graine 1) : 391 500 en poche au niv. 30 avant, **119 500 après** ; elle achète les
+parcelles du sud de j46 (15 000) à j114 (125 000), 77 styles au lieu de 91, et le manège passe après le niv. 30.
+
+### Vérifications et captures
+
+- farm-check : **149** après la laine (2 de plus : la Feutrerie, le poids de la laine) ; **147** avant (13 neuves : l'Omeletterie fait ses omelettes, premiers usages des œufs et des truffes, poids
+  des commandes, forêt au sud d'une petite ferme, lot 1 fini au niv. 15 puis parcelle à 15 000 au niv. 16, les 24
+  parcelles achetables, porte au bord sud, chemin jusqu'aux coins du sud, sauvegarde d'une ferme agrandie, grange
+  complète à 0 au niv. 30, grange du niv. 1 avec un objet tenu avant son niveau, « d'où ça vient », paliers de charme).
+- Simulateur : `FARM_DETAIL` affiche le devenir des œufs et des truffes (`FLOW=egg,truffle` par défaut) et les dates
+  d'achat des terrains du sud ; `BEFORE_28=1` rejoue sans rien de cette section ; `ORDER_WEIGHTS="egg:2,truffle:3"`
+  essaie d'autres poids.
+- Vu en capture (390 × 844) : ferme niv. 30 aux 24 parcelles en vue d'ensemble (bords, route, porte au sud), ferme
+  niv. 16 (prairie du sud ouverte, quatre panneaux, forêt au-delà), ferme niv. 10 (inchangée), bulle de
+  l'Omeletterie, grange (groupes, zéros grisés, message « d'où ça vient »), annonce du niv. 16, Boutique. Scénarios
+  dans le scratchpad (perdus) : ferme bâtie par `import('/src/games/farm/farmMap.ts')` depuis `#/`.
+- **Reste** : l'entrée des Nouveautés (à valider par Flo) ; le test sur téléphone ; la lecture « paliers de charme » à
+  confirmer avec Eloise. (Table d'XP relevée et truffes réduites : validées par Flo le 05/12.)
+
+### 4. La laine (demande de Flo du 05/12, validée)
+
+**Constat** : la vraie sauvegarde d'Eloise (05/12) a **535 laines** en grange ; seule la Filature s'en servait (pelote =
+2 laines, niv. 13). **MESURE avant** (graine 1) : la régulière laisse 82 % de sa laine sans usage au niv. 10-19, 72 %
+au niv. 20-30 ; Accro++ (qui garde tout) en entasse 71 % puis 61 %.
+
+- **Feutrerie** (niv. 8, comme le mouton, 300 🌰, `feltWorks`) : atelier à colombages sous un toit d'ardoise
+  (`ROOF_SLATE`, les styles marchent), un mouton en feutre sur l'enseigne, des balles de toison devant la porte,
+  cheminée de pierre qui fume (`FELT_WORKS_CHIMNEY`). Le feutre se presse avec la toison brute : pas besoin de
+  la Filature.
+- **Recettes** (que de la laine, marge de 20 % seulement pour ne pas trop accélérer) : Chaussons en feutre (niv. 8,
+  3 laines, 45 min, valeur 108), Mouton en feutre (niv. 11, 4 laines, 1 h, 144), Tapis de laine (niv. 16, 6 laines,
+  2 h, 216). Icônes dans `farmArtItems.ts`.
+- **Commandes** : la laine est demandée 3 fois plus souvent qu'un produit ordinaire (`ORDER_WEIGHTS`).
+- **Quêtes** : Jules « Des chaussons tout doux » (niv. 8, après les moutons), Rosalie « Un tapis pour la boutique »
+  (niv. 16).
+- **MESURE après** (graine 1) : la régulière laisse 26 % de sa laine sans usage au niv. 10-19 (82 % avant), 45 % au
+  niv. 20-30 (72 %) ; Accro++ n'en entasse plus que 2 % au niv. 10-19 (71 %) et 12 % au niv. 20-30 (61 %).
+- **Rythme** : la Feutrerie accélérait les niveaux à partir du 12 de 4 à 6 % (Accro++ niv. 30 j45,5 au lieu de j47,4).
+  Table d'XP : **niv. 11 à 14 + 5 % (5 110, 6 540, 7 950, 9 380), niv. 16 à 30 = 17 800 + 600 par niveau**. Accro++
+  retombe sur son rythme d'avant la laine (niv. 20 j26,7 au lieu de j26,9, niv. 30 j47,3 au lieu de j47,4) ; la
+  régulière est 2 % plus rapide (j117,3 au lieu de j119,8), la posée 0,5 %.
+- Simulateur : `BEFORE_WOOL=1` rejoue sans la Feutrerie ; `FLOW` suit maintenant `egg,truffle,wool`.
+
+### 5. Le profil Accro++ : la base de chiffrage des prochains lots
+
+**Règle de Flo (05/12) : on dimensionne pour Accro++, pas pour la régulière** (il le demandait dès le 15/11).
+
+**Le profil** (`tools/farmSim.ts`, « Accro++ (Eloise) ») : le rythme de l'accro (11 visites de 15 min, de 8 h à 23 h,
+toutes les 1 h 30), mais elle **ne vend jamais au marchand** (Eloise : 50 objets vendus en 20 jours), elle **utilise
+les boosters qu'elle gagne** (n'en achète aucun), et elle **garde 100 000 🌰 de côté** avant d'acheter des styles de
+bâtiments (Eloise avait 111 121 en poche). `ACCROPP="pas,durée,début,fin"` et `PP_CUSHION` essaient d'autres réglages ;
+le profil imprime toujours son jour 20 « comme la sauvegarde » (`ELOISE=1` le fait pour tous, `ELOISE_DAY` change le jour).
+
+**Calage** sur la sauvegarde d'Eloise du 05/12 (ferme ouverte le 15/11, donc jour 20), avec le contenu qu'elle avait
+(`BEFORE_28=1` et l'ancienne table d'XP), graines 1 à 4 :
+
+| au jour 20 | Eloise | Accro++ (graines 1 à 4) |
+|---|---|---|
+| niveau | 17 (10 390 XP dans le niveau) | 17 à 18 (6 600 à 13 900 XP ; une graine à 18) |
+| Éloisettes gagnées (earn) | 319 657 | 287 000 à 341 000 |
+| en poche | 111 121 | 42 000 à 83 000 |
+| commandes servies (order) | 937 | 886 à 992 |
+| objets livrés (deliver) | 6 826 | 8 200 à 8 800 (+ 24 %) |
+| récoltés (harvest) | 16 988 | 21 900 à 25 500 (+ 36 %) |
+| fabriqués (produce) | 9 039 | 10 400 à 11 600 (+ 22 %) |
+| œufs / truffes / laines ramassés | 1 740 / 310 / 798 | 3 100 / 500 à 600 / 750 à 830 |
+| colis ouverts | 331 | 267 à 305 |
+| parcelles | 10 sur 10 | 10 sur 10 |
+| en grange : œufs / laines / truffes / pommes / maïs | 839 / 535 / 232 / 187 / 105 | 2 000 à 2 400 / 550 à 640 / 410 à 510 / 550 à 750 / 2 200 à 4 800 |
+
+Écarts connus : le modèle prend 18 poules et 10 cochons (Eloise : 10 et 5), d'où deux fois plus d'œufs et de
+truffes ; il cueille ses pommiers à chaque visite et sème trop de maïs qu'il ne vend pas ; il achète 3 Cookiteries et
+3 Moulins (Eloise : 2 et 1). Le reste (niveau, gains, commandes, laine, parcelles) tombe juste.
+
+**Le calendrier Accro++ avec tout le contenu d'aujourd'hui** (lots 1 à 3, section 28 comprise, cochons de 4 h 30 ;
+graines 1 à 4, `PLAY_ON=1` joue après le niv. 30 ; les dates d'achat et la saturation ont été mesurées juste avant le
+changement des cochons, à un jour près) :
+
+| | Accro++ | (régulière, pour mémoire) |
+|---|---|---|
+| niv. 10 / 15 | j7 / j14,7 | j14 / j29 |
+| niv. 20 | **j27,6** | j60,6 |
+| niv. 25 | **j38,4** | j88,7 |
+| niv. 30 | **j48** | j115 |
+| Éloisettes en poche au niv. 30 | **75 000 à 103 000** | ~120 000 |
+| les 8 parcelles du sud | j16,5 (15 000) à **j48** (150 000, juste après le niv. 30) | |
+| les 7 grandes pièces | pergola j7,5 … manège j54 à j58, labyrinthe **j75 à j78** | |
+| les 115 styles de boutique | **j86 à j89** (579 000 🌰) | |
+| ensuite | **~50 000 🌰 par jour** qui s'entassent (3,3 millions au j150) | |
+
+**Ce qui sature (Accro++, jusqu'au niv. 30)** : la Filature (72 à 76 % du temps, 3 exemplaires ; pelotes parmi les
+rares commandes refusées), le Fournil (55 à 68 %, ×3), l'Atelier de couture (42 à 59 %, ×2), la Laiterie (~50 %, ×3),
+la Cookiterie (~42 %, ×3). Peu servies : Omeletterie (6 à 7 %), Moulin (11 à 13 %), Confiserie (13 à 16 %),
+Feutrerie (15 à 17 %). Commandes : ~2 550 servies, attente moyenne 2,3 h, presque aucune refusée (œufs, pelotes,
+pain). **Surplus qui restent en grange** (graine 1) : truffes 32 % au niv. 10-19 et **69 % au niv. 20-30** ; œufs ~20 % ;
+laine 2 % puis 12 % ; le panier gourmand n'est jamais fabriqué (le modèle ne le prépare pas).
+
+**À retenir pour les prochains lots** : Accro++ finit le contenu en **7 semaines** (niv. 30 à j47) et a tout acheté vers
+**j87** ; après, plus rien ne retient ses Éloisettes (~50 000 par jour). Un lot de fin de partie se chiffre là-dessus :
+de quoi occuper les jours 47 à 90 et dépenser des millions.
+
+### 6. Moins de truffes (validé par Flo le 05/12, avec la table d'XP relevée telle quelle)
+
+**Choix** : le cochon cherche **4 h 30 au lieu de 3 h** (`data/animals.ts`), toujours **une truffe par cochon** à chaque
+ramassage, et un peu plus d'XP par cochon (7 au lieu de 5) : le geste et la récompense restent les mêmes, ils
+reviennent moins souvent. Poids des truffes dans les commandes inchangé (4). Une partie en cours n'a rien à migrer :
+un enclos nourri avant garde son `readyAt` déjà écrit et se ramasse à l'heure prévue (vérifié par farm-check).
+
+Essais écartés (simulateur, graines 1 à 4) : 5 h ou 6 h divisaient par deux les truffes d'Accro++ mais en faisaient un
+goulot (toutes utilisées dès le niv. 10, niv. 30 + 2,5 à 4,6 %), tout en accélérant la régulière et la posée de 2,5 à
+3,5 % (moins de cookies pour cochons à cuire) ; 4 h ne changeait rien pour la régulière, dont les visites sont déjà
+espacées de 4 h ou plus. Baisser le poids des truffes dans les commandes faisait remonter la part sans usage.
+
+**MESURE** (moyenne des graines 1 à 4 ; « sans usage » = ni recette ni commande, ce qu'une joueuse garde en grange) :
+
+| truffes sans usage | niv. 10-19 avant → après | niv. 20-30 avant → après |
+|---|---|---|
+| Accro++ | 346 (40 %) → **97 (16 %)** | 1 181 (66 %) → **637 (50 %)** |
+| Accro | 438 (46 %) → 200 (29 %) | 1 596 (73 %) → 937 (61 %) |
+| Régulière | 706 (58 %) → 520 (52 %) | 2 428 (82 %) → 1 846 (78 %) |
+
+Aucun goulot : pour Accro++, 2 commandes refusées pour un fromage truffé sur toute la partie (sur ~2 600 servies),
+attente moyenne inchangée (2,3 à 2,4 h). La régulière garde beaucoup de truffes : avec 4 visites par jour, ses cochons
+attendent déjà plus de 4 h 30 entre deux visites ; seul moins de cochons (ou moins d'une truffe par cochon) y changerait
+quelque chose, ce qu'on n'a pas voulu (le ressenti du ramassage).
+
+**Rythme jusqu'au niv. 30** (avant → après) : Accro++ j47,3 → **j48,2 (+ 1,9 %)**, régulière j117,3 → j115,3 (- 1,7 %),
+accro j54,3 → j55,0 (+ 1,3 %), posée j197,8 → j193,2 (- 2,3 %, à la limite, le bruit est de ± 1,5 %). Pas de nouvel
+ajustement de la table d'XP. farm-check : **150** (le cochon de 4 h 30, et le repas commencé avant qui garde son heure).
+Simulateur : `ANIMAL_TRY="pig:270:7"` essaie un autre temps et une autre XP pour un animal sans toucher au jeu.

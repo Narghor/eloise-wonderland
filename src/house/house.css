@@ -409,15 +409,15 @@
 
 .house-front {
   position: relative;
-  padding-top: 28px;
 }
 
+/* The roof covers the attic, two rooms wide where the floors below are three */
 .house-front-roof {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 76%;
-  height: 32px;
+  position: relative;
+  justify-self: center;
+  width: calc((100% - 20px) * 2 / 3 + 43px);
+  height: 30px;
+  margin-bottom: -1px;
   background: #c25b7a;
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
@@ -426,11 +426,31 @@
   content: '';
   position: absolute;
   left: 45%;
-  top: 16px;
-  width: 8%;
+  top: 14px;
+  width: 10%;
   height: 12px;
   border-radius: 50% 50% 0 0;
   background: #ffd6e4;
+}
+
+.house-front-attic {
+  justify-self: center;
+  width: calc((100% - 20px) * 2 / 3 + 15px);
+  padding: 5px 5px 0;
+  border-radius: 3px 3px 0 0;
+  background: #b07a4f;
+}
+
+.house-front-attic .house-front-floor {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.house-front-storeys {
+  display: grid;
+  gap: 5px;
+  padding: 5px;
+  border-radius: 4px 4px 0 0;
+  background: #b07a4f;
 }
 
 .house-front-body {
@@ -441,10 +461,6 @@
 
 .house-front-building {
   display: grid;
-  gap: 5px;
-  padding: 5px;
-  border-radius: 4px 4px 0 0;
-  background: #b07a4f;
 }
 
 .house-front-floor {
@@ -1998,4 +2014,20 @@
   .house-wall-deco canvas {
     animation: none;
   }
+}
+/* -----------------------------------------------
+   THE ATTIC ROOMS
+   ----------------------------------------------- */
+
+/* The sloping beams sit in the corners rather than centred on their spot */
+.house-room-decor.is-edge {
+  transform: none;
+}
+
+.house-photo-frame.is-atelier {
+  background: linear-gradient(#fbf6ee 0 70%, #d2b48e 70%);
+}
+
+.house-photo-frame.is-bathroom {
+  background: linear-gradient(#e4f6f6 0 70%, #f7c9d8 70%);
 }

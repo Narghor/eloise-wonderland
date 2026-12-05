@@ -170,7 +170,8 @@ export class HouseScene {
     if (id === 'garden') element.append(el('div', { class: 'house-fence', style: `background-image:${spriteImage(GARDEN_FENCE)}` }));
     for (const piece of ROOM_DECOR[id]) {
       const place = piece.top !== undefined ? `top:${piece.top}%` : `bottom:${piece.bottom}%`;
-      element.append(el('div', { class: 'house-room-decor', style: `left:${piece.x}%;${place}` }, spriteCanvas(piece.sprite)));
+      const across = piece.edge ? `${piece.edge}:0` : `left:${piece.x}%`;
+      element.append(el('div', { class: `house-room-decor${piece.edge ? ' is-edge' : ''}`, style: `${across};${place}` }, spriteCanvas(piece.sprite)));
     }
     style.decos.forEach((decoId, spot) => {
       const deco = wallDeco(decoId);
@@ -308,11 +309,22 @@ export class HouseScene {
     };
     this.mapKeys.clear();
     this.map.replaceChildren(
-      el('div', { class: 'house-front-roof' }),
       el(
         'div',
         { class: 'house-front-body' },
-        el('div', { class: 'house-front-building' }, el('div', { class: 'house-front-floor' }, room('bedroom'), room('library'), room('greenhouse')), el('div', { class: 'house-front-floor' }, room('living'), room('kitchen'), room('cafe'))),
+        el(
+          'div',
+          { class: 'house-front-building' },
+          // The attic sits under the roof, narrower than the two floors below.
+          el('div', { class: 'house-front-roof' }),
+          el('div', { class: 'house-front-attic' }, el('div', { class: 'house-front-floor' }, room('atelier'), room('bathroom'))),
+          el(
+            'div',
+            { class: 'house-front-storeys' },
+            el('div', { class: 'house-front-floor' }, room('bedroom'), room('library'), room('greenhouse')),
+            el('div', { class: 'house-front-floor' }, room('living'), room('kitchen'), room('cafe')),
+          ),
+        ),
         el('div', { class: 'house-front-outside' }, room('garden')),
       ),
       el('div', { class: 'house-front-soil' }),

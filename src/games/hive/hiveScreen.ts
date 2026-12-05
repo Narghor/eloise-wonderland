@@ -4,7 +4,7 @@ import { difficultyName, difficultyPicker } from '../../difficulty';
 import { navigate } from '../../navigation';
 import { newSeed } from '../../random';
 import { HiveGame } from './hiveGame';
-import { HIVE_TIERS, generateHive } from './hiveLogic';
+import { HIVE_RULES, HIVE_TIERS, generateHive } from './hiveLogic';
 import { hiveIcon } from './hiveArt';
 import { loadHive, saveHive, type HiveSave } from './hiveSave';
 
@@ -19,6 +19,7 @@ export function renderHive(root: HTMLElement, params: string[]): () => void {
       nextHive: () => startHive(save),
       retry: () => {
         current.moves = [];
+        current.rules = HIVE_RULES;
         saveHive(save);
         navigate(PLAY_ROUTE);
       },
@@ -36,6 +37,7 @@ function startHive(save: HiveSave): void {
     difficulty,
     level: generateHive(HIVE_TIERS[difficulty], newSeed()),
     moves: [],
+    rules: HIVE_RULES,
   };
   saveHive(save);
   navigate(PLAY_ROUTE);

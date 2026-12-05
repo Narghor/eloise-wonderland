@@ -58,6 +58,11 @@ export const CHARM_STEPS: readonly CharmStep[] = [
   { min: 100, name: 'Ferme charmante', orderBonusPercent: 9, parcelMinutes: 195, strollers: 3 },
   { min: 180, name: 'Ferme ravissante', orderBonusPercent: 12, parcelMinutes: 180, strollers: 3 },
   { min: 300, name: 'Ferme de rêve', orderBonusPercent: 15, parcelMinutes: 165, strollers: 4 },
+  // Eloise reached the top step and asked for more (docs/ferme.md 28): four more, for the farms that decorate a lot.
+  { min: 450, name: 'Ferme enchantée', orderBonusPercent: 17, parcelMinutes: 155, strollers: 4 },
+  { min: 650, name: 'Ferme féerique', orderBonusPercent: 19, parcelMinutes: 145, strollers: 5 },
+  { min: 900, name: 'Ferme magique', orderBonusPercent: 21, parcelMinutes: 135, strollers: 5 },
+  { min: 1200, name: 'Ferme des merveilles', orderBonusPercent: 23, parcelMinutes: 125, strollers: 5 },
 ];
 
 export function charmStep(charm: number): { step: CharmStep; next: CharmStep | null } {

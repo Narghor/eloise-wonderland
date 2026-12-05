@@ -1,10 +1,10 @@
 import { charmOf, charmStep } from './data/charm';
-import { MAP_SIZE } from './data/land';
+import { MAP_H, MAP_W } from './data/land';
 import { PERSON_IDS } from './data/people';
 import { placeable } from './data/placeables';
 import type { PersonId } from './data/types';
 import { TILE, heartSprite } from './farmArt';
-import { footprint, gateTile } from './farmMap';
+import { footprint, gateTile, roadEndRow } from './farmMap';
 import { averageOrderNuts, canDeliver } from './farmOrders';
 import { WalkMap, isWalkable, type Tile } from './farmPaths';
 import { isChild, placedKey, villagerSprite, type PersonView, type Placed } from './farmPeopleArt';
@@ -36,8 +36,6 @@ const STOPS_PER_VISIT = 3;
 const HEART_MS = 1_400;
 /** Wandering a farm without decorations: how far from the gate, in step costs (farmPaths). */
 const WANDER_REACH = 12;
-/** Where everyone comes from and goes back to: down the road, as in farmVillage. */
-const ROAD_END_Y = (MAP_SIZE + 6) * TILE;
 /** Decorations along a line are not looked at: one stops before a well, not a fence. */
 const NOT_LOOKED_AT = new Set(['fence', 'hedge', 'wall']);
 const STORAGE_KEY = 'farm-strollers';
@@ -321,7 +319,7 @@ export class FarmStrollers {
     const stops = this.planStops(gate, who);
     if (stops.length === 0) return false;
     const start = tilePoint(gate);
-    const s: Stroller = { who, x: start.x, y: ROAD_END_Y, route: [start], heading: stops[0], stops, at: null, pause: 0, stay: 0, doing: null, since: 0, from: null, view: 'back', face: 1, clock: 0, tipped: false, heart: 0 };
+    const s: Stroller = { who, x: start.x, y: roadEndRow(this.save) * TILE, route: [start], heading: stops[0], stops, at: null, pause: 0, stay: 0, doing: null, since: 0, from: null, view: 'back', face: 1, clock: 0, tipped: false, heart: 0 };
     if (already || this.reduced) {
       s.route = [];
       s.x = stops[0].point.x;
@@ -388,8 +386,8 @@ export class FarmStrollers {
   /** No decoration on the farm: two reachable spots near the gate, on a path when there is one. */
   private wander(walk: WalkMap, from: Tile): Stop[] {
     const near: Tile[] = [];
-    for (let y = 0; y <= MAP_SIZE; y++) {
-      for (let x = 0; x < MAP_SIZE; x++) {
+    for (let y = 0; y <= MAP_H; y++) {
+      for (let x = 0; x < MAP_W; x++) {
         if ((x !== from[0] || y !== from[1]) && walk.costTo([x, y]) <= WANDER_REACH) near.push([x, y]);
       }
     }
@@ -455,7 +453,7 @@ export class FarmStrollers {
     s.heading = 'home';
     const gate = gateTile(this.save);
     const route = new WalkMap(this.save, start).routeTo(gate).slice(1).map(tilePoint);
-    s.route = [...first, ...route, tilePoint(gate), { x: tilePoint(gate).x, y: ROAD_END_Y }];
+    s.route = [...first, ...route, tilePoint(gate), { x: tilePoint(gate).x, y: roadEndRow(this.save) * TILE }];
   }
 
   /** The decoration of a stop is still where it was when the stop was planned. */

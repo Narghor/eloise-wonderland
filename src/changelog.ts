@@ -18,6 +18,18 @@ interface Update {
 
 const UPDATES: Update[] = [
   {
+    id: '2026-12-05-maison-feuilles-ferme',
+    date: '5 décembre',
+    news: [
+      '🏡 Maison : un grenier s’ouvre sous le toit, avec un Atelier et une Salle de bain ! Douze nouveaux meubles (et autant de poses pour l’album), huit décos murales, des papiers peints et des sols, quatre graines et 17 recettes, dont une bûche de Noël aux marrons. Et deux nouveaux visiteurs : Pastel, une chatte peintre, et Bulle, un petit pingouin qui ne sait pas nager.',
+      '🍂 Six nouveaux lieux de feuilles à balayer : le potager, le chemin des champignons, la cour de l’école, le kiosque à musique, le jardin japonais et le manège, chacun avec sa déco à gagner.',
+      '🚜 Ferme : la grange est triée par sorte et montre aussi ce qui est à zéro. Une Omeletterie et une Feutrerie donnent enfin une utilité aux œufs, aux truffes et à la laine. La ferme s’agrandit vers le sud, avec 8 parcelles de plus à partir du niveau 16, et de nouveaux paliers de charme.',
+      '🚌 Bus Bazar : l’Expert se renouvelle, avec 13 nouveaux dessins, 5 motifs et 8 formes de route.',
+      '🔩 Vis à vis : les plaques tenues par une seule vis basculent vers le bas. Les étoiles ne comptent plus les vis que le niveau oblige à mettre en réserve.',
+      '🐝 La Ruche : toutes les piles de même couleur qui se touchent se rassemblent, sur la pile où c’est le plus avantageux. Le Moyen, le Difficile et l’Expert ont plus de couleurs.',
+    ],
+  },
+  {
     id: '2026-11-27-vis-archipel-ruche',
     date: '27 novembre',
     news: [

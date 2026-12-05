@@ -115,6 +115,22 @@ const FOOD_ART: Record<IngredientId, Sprite> = {
     pixels: ['....w....', '.w..b..w.', '..wbbbw..', '..bbwbb..', 'wbbwwwbbw', '..bbwbb..', '..wbbbw..', '.w..b..w.', '....w....'],
     colors: { w: '#ffffff', b: '#a8dcf0' },
   },
+  apple: {
+    pixels: ['....b.g..', '....bgg..', '..rr.rr..', '.rwrrrrr.', 'rrwrrrrrr', 'rrrrrrrdr', '.rrrrrdr.', '..rrrrr..', '.........'],
+    colors: { b: '#8b5e4a', g: '#5f9e57', r: '#e04848', w: '#ffa8a0', d: '#b83030' },
+  },
+  raspberry: {
+    pixels: ['...ggg...', '..g.g.g..', '..rRrRr..', '.rRrRrRr.', '.RrRrRrR.', '.rRrRrRr.', '..RrRrR..', '...rRr...', '....r....'],
+    colors: { g: '#5f9e57', r: '#d6335e', R: '#ff6f93' },
+  },
+  chestnut: {
+    pixels: ['....k....', '...bbb...', '..bLbbb..', '.bLbbbbb.', '.bbbbbbd.', 'bbbbbbbdd', 'cccccccc.', '.cccccc..', '.........'],
+    colors: { k: '#5a3420', b: '#8a5232', L: '#c48a5a', d: '#5e3420', c: '#e8cfa0' },
+  },
+  pea: {
+    pixels: ['.......gg', '......g..', '.ggggggg.', 'gLpLpLpgg', 'gpppppppg', '.ggggggg.', '..ddddd..', '.........', '.........'],
+    colors: { g: '#4f9e44', p: '#8fd46a', L: '#c8f0a0', d: '#3f7a38' },
+  },
 };
 
 /** A pixel icon for an ingredient, `size` CSS pixels wide. */

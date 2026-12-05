@@ -2,7 +2,7 @@
 // THE PLACES, WHAT HIDES UNDER THE LEAVES, WHO WALKS BY, THE UPGRADES
 // -----------------------------------------------
 
-export type SceneKind = 'path' | 'deck' | 'orchard' | 'fountain' | 'bench' | 'bridge';
+export type SceneKind = 'path' | 'deck' | 'orchard' | 'fountain' | 'bench' | 'bridge' | 'garden' | 'forest' | 'school' | 'bandstand' | 'zen' | 'carousel';
 
 export interface Zone {
   id: string;
@@ -27,6 +27,13 @@ export const ZONES: Zone[] = [
   { id: 'fountain', name: 'La fontaine', scene: 'fountain', leaves: 1100, palette: ['#d94f3a', '#e8763a', '#b8402e', '#f0a03c', '#ffd23f'], snails: true, levelReward: 200, spotlessDeco: 'deco-fountain-print' },
   { id: 'bench', name: 'Le banc des amoureux', scene: 'bench', leaves: 1250, palette: ['#e8b23a', '#d98a2c', '#b86a2a', '#f4d36a', '#c9402e'], snails: true, levelReward: 260, spotlessDeco: 'deco-bench-heart' },
   { id: 'bridge', name: 'Le petit pont', scene: 'bridge', leaves: 1400, palette: ['#c9402e', '#e06a3a', '#f09a3c', '#a83a2a', '#8e5ad8'], snails: true, levelReward: 340, spotlessDeco: 'deco-autumn-garland' },
+  // Added later, at the end: the order is the chain that opens them.
+  { id: 'garden', name: 'Le potager', scene: 'garden', leaves: 1550, palette: ['#c4782e', '#a85a26', '#d9a04a', '#8a5a2a', '#b98a52'], snails: true, levelReward: 430, spotlessDeco: 'deco-garden-crate' },
+  { id: 'forest', name: 'Le chemin des champignons', scene: 'forest', leaves: 1700, palette: ['#e8c03a', '#c76a24', '#9a3a1e', '#7a8a2a', '#f2d878'], snails: true, levelReward: 530, spotlessDeco: 'deco-mushroom-lamp' },
+  { id: 'school', name: 'La cour de l’école', scene: 'school', leaves: 1850, palette: ['#e8a83a', '#d07a2a', '#b05a26', '#f0c860', '#9aa040'], snails: false, levelReward: 650, spotlessDeco: 'deco-school-slate' },
+  { id: 'bandstand', name: 'Le kiosque à musique', scene: 'bandstand', leaves: 2000, palette: ['#d9a85a', '#c8903a', '#a8703a', '#e8c890', '#8a5a32'], snails: false, levelReward: 790, spotlessDeco: 'deco-kiosk-poster' },
+  { id: 'zen', name: 'Le jardin japonais', scene: 'zen', leaves: 2150, palette: ['#d8202a', '#ff4a3a', '#b0182e', '#f07a2a', '#e8406a'], snails: true, levelReward: 950, spotlessDeco: 'deco-paper-lantern' },
+  { id: 'carousel', name: 'Le manège', scene: 'carousel', leaves: 2300, palette: ['#b0306a', '#7a2a5a', '#e0602a', '#f2b53a', '#8e5ad8'], snails: false, levelReward: 1130, spotlessDeco: 'deco-carousel-horse' },
 ];
 
 /** Clearing this level makes a place spotless (its house decoration); the levels go on after it, with no end. */
@@ -119,7 +126,7 @@ export const RARE_LEAVES: RareLeaf[] = [
   { id: 'night', name: 'Feuille de nuit', color: '#3a4a8a', note: 'On ne la trouve qu’une fois le soleil couché.', when: (c) => c.time === 'night' },
   { id: 'moon', page: 2, name: 'Feuille de lune', color: '#c9d4ff', note: 'Pâle et argentée, elle brille dans le noir.', hint: 'Seulement la nuit', when: (c) => c.time === 'night' },
   { id: 'dawn', page: 2, name: 'Feuille d’aube', color: '#ffb38a', note: 'Encore rose de la lumière du matin.', hint: 'Seulement au lever du soleil', when: (c) => c.time === 'dawn' },
-  { id: 'lily', page: 2, name: 'Feuille de nénuphar', color: '#5fc7a8', note: 'Elle a flotté jusqu’ici, toute ronde.', hint: 'Près de l’eau : la fontaine ou le petit pont', when: (c) => c.zone === 'fountain' || c.zone === 'bridge' },
+  { id: 'lily', page: 2, name: 'Feuille de nénuphar', color: '#5fc7a8', note: 'Elle a flotté jusqu’ici, toute ronde.', hint: 'Près de l’eau : la fontaine, le petit pont ou le jardin japonais', when: (c) => c.zone === 'fountain' || c.zone === 'bridge' || c.zone === 'zen' },
   { id: 'blossom', page: 2, name: 'Feuille de pommier en fleur', color: '#ffd1e6', note: 'Une feuille avec une fleur encore accrochée.', hint: 'Au verger', when: (c) => c.zone === 'orchard' },
   { id: 'ancient', page: 2, name: 'Feuille ancienne', color: '#a08060', note: 'Elle a vu passer cent automnes.', hint: 'À partir du niveau 8', when: (c) => c.level >= 8 },
   { id: 'goldbar', page: 2, name: 'Feuille d’or massif', color: '#ffb000', note: 'Lourde comme un lingot, elle ne s’envole jamais.', hint: 'Cachée dans un tapis doré', when: () => false },
