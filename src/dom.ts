@@ -27,13 +27,24 @@ export const BACK_GARDEN: BackLink = { href: '#/jardin', label: 'Jardin' };
 
 /** Shared top bar: a back link, a title, and an optional element on the right. */
 export function topBar(title: string, right?: HTMLElement, back: BackLink = BACK_HOME): HTMLElement {
-  return el(
-    'header',
-    { class: 'top-bar' },
-    el('a', { class: 'back-link', href: back.href }, `‹ ${back.label}`),
-    el('h1', { class: 'top-bar-title', text: title }),
-    right ?? el('span'),
-  );
+  const left = el('a', { class: 'back-link', href: back.href }, `‹ ${back.label}`);
+  const end = right ?? el('span');
+  const heading = el('h1', { class: 'top-bar-title', text: title });
+  const header = el('header', { class: 'top-bar' }, left, heading, end);
+  // Both sides take the width of the wider one, so the title sits right in the middle (style.css). When that
+  // squeezes the title onto two lines (a wide right side, a narrow phone), the sides shrink back to their own
+  // width and the title gets all the room left.
+  const sides = new ResizeObserver(() => {
+    if (!header.isConnected) return sides.disconnect();
+    const width = Math.max(left.getBoundingClientRect().width, end.getBoundingClientRect().width);
+    header.style.setProperty('--top-bar-side', `${Math.ceil(width)}px`);
+    const line = parseFloat(getComputedStyle(heading).lineHeight) || 22;
+    if (heading.scrollHeight > line * 1.5) header.style.removeProperty('--top-bar-side');
+  });
+  sides.observe(header);
+  sides.observe(left);
+  sides.observe(end);
+  return header;
 }
 
 /**

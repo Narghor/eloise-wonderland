@@ -310,12 +310,18 @@ a {
 /* TOP BAR                                         */
 /* ----------------------------------------------- */
 
+/* The two sides share the width of the wider one (--top-bar-side, set by topBar in dom.ts): the title is
+   centred whatever sits on the right, and wraps on two lines rather than pushing the sides. */
 .top-bar {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: var(--top-bar-side, auto) minmax(0, 1fr) var(--top-bar-side, auto);
   align-items: center;
   gap: 8px;
   padding: 12px 16px;
+}
+
+.top-bar > :first-child {
+  justify-self: start;
 }
 
 .top-bar > :last-child {
@@ -323,10 +329,14 @@ a {
 }
 
 .top-bar-title {
-  font-size: 1.1rem;
+  min-width: 0;
+  font-size: clamp(0.95rem, 4.4vw, 1.1rem);
+  line-height: 1.2;
+  text-align: center;
 }
 
 .back-link {
+  white-space: nowrap;
   text-decoration: none;
   font-weight: 600;
   color: var(--accent-strong);
@@ -873,9 +883,9 @@ a {
   color: var(--muted);
 }
 
+/* Each button as wide as its name (never cut in the middle of a word), the room left shared out. */
 .difficulty-picker {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  display: flex;
   gap: 4px;
   padding: 4px;
   border-radius: 14px;
@@ -890,10 +900,11 @@ a {
   background: none;
   color: var(--accent-strong);
   font: inherit;
-  font-size: 0.78rem;
+  font-size: clamp(0.64rem, 3.2vw, 0.78rem);
   font-weight: 700;
   cursor: pointer;
-  overflow-wrap: anywhere;
+  flex: 1 1 auto;
+  white-space: nowrap;
 }
 
 .difficulty-button.is-active {

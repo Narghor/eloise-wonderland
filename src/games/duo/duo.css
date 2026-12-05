@@ -251,7 +251,7 @@
 
 /* A faint dot where the mouse would put a token. */
 @media (hover: hover) and (pointer: fine) {
-  .duo-board:not(.is-solved):not(.is-lost) .duo-cell:not(.is-filled):hover::after {
+  .duo-board:not(.is-solved):not(.is-lost) .duo-cell:not(.is-filled):not(.is-pending):hover::after {
     content: '';
     width: 30%;
     height: 30%;
@@ -260,13 +260,39 @@
   }
 }
 
-/* Toucher mode: the cell being changed, not checked yet, wears a soft dashed ring. */
+/* Toucher mode: the cell being changed, not checked yet. A ring fills around it in 2 s: when it
+   closes, the cell is checked. */
+@property --duo-fill {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
 .duo-cell.is-pending {
   background: #ffffff;
-  box-shadow: inset 0 0 0 2px #b98ad6;
-  outline: 2px dashed #c9a6e0;
-  outline-offset: 1px;
+  box-shadow: inset 0 0 0 2px #e3d0ef;
   z-index: 1;
+}
+
+.duo-cell.is-pending::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  padding: 3px;
+  border-radius: calc(var(--cell) * 0.24 + 3px);
+  background: conic-gradient(#a874cf var(--duo-fill), rgb(168 116 207 / 0.18) 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+.duo-cell.is-pending.is-counting::before {
+  animation: duo-fill 2s linear forwards;
+}
+
+@keyframes duo-fill {
+  to { --duo-fill: 100%; }
 }
 
 .duo-cell.just-placed .duo-token {

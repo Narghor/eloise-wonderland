@@ -160,7 +160,7 @@ function modePicker(save: DuoSave): HTMLElement {
     });
     hint.textContent =
       save.mode === 'tap'
-        ? `1 toucher : Eloise, 2 touchers : ${petName()}, 3 touchers : vide. La case est vérifiée quand tu passes à une autre.`
+        ? `1 toucher : Eloise, 2 touchers : ${petName()}, 3 touchers : vide. La case se valide toute seule après 2 s, ou quand tu touches ailleurs.`
         : 'Choisis Eloise ou ' + petName() + ' en bas, puis touche une case : elle est vérifiée aussitôt.';
   };
   refresh();

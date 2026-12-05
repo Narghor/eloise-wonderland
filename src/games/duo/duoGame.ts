@@ -27,6 +27,9 @@ export function starsForMistakes(mistakes: number): number {
   return Math.max(1, 3 - mistakes);
 }
 
+/** Toucher mode: a cell in progress checks itself after this long without a touch on it. */
+export const PENDING_MS = 2000;
+
 const CONFETTI_COLORS = ['#ff8fb8', '#ffd36b', '#8fd0ff', '#b99af0', '#7fdcae', '#ffae6b'];
 
 export class DuoGame {
@@ -43,6 +46,8 @@ export class DuoGame {
   private readonly mode: DuoMode;
   /** Toucher mode: the cell being changed, checked only once another cell is touched. Never saved. */
   private pending: { cell: number; kind: Token } | null = null;
+  /** Checks the cell in progress PENDING_MS after its last touch. */
+  private pendingTimer = 0;
   /** Won, or lost on the last heart: the board takes no more input. */
   private over = false;
   private timers: number[] = [];
@@ -73,6 +78,10 @@ export class DuoGame {
     this.board.addEventListener('contextmenu', (event) => event.preventDefault());
     window.addEventListener('resize', this.fitBoard);
     window.addEventListener('keydown', this.onKey);
+    // Captured before anything else: a touch anywhere but on the cell in progress checks it first,
+    // then the touch does what it does (another cell, a button, the back link...).
+    document.addEventListener('pointerdown', this.onAnyPointer, true);
+    document.addEventListener('visibilitychange', this.onVisibility);
     armSoundUnlock();
     openHelpOnFirstVisit(help);
   }
@@ -80,6 +89,9 @@ export class DuoGame {
   dispose(): void {
     window.removeEventListener('resize', this.fitBoard);
     window.removeEventListener('keydown', this.onKey);
+    document.removeEventListener('pointerdown', this.onAnyPointer, true);
+    document.removeEventListener('visibilitychange', this.onVisibility);
+    window.clearTimeout(this.pendingTimer);
     for (const timer of this.timers) window.clearTimeout(timer);
   }
 
@@ -127,7 +139,7 @@ export class DuoGame {
     const item = (kind: Token, text: string) => el('span', { class: 'duo-legend-item' }, token(kind), el('span', { text }));
     this.controls.replaceChildren(
       el('div', { class: 'duo-legend' }, item(0, '1 toucher : Eloise'), item(1, `2 touchers : ${this.pet}`)),
-      el('p', { class: 'duo-pencil-hint', text: 'Un 3e toucher vide la case. Elle est vérifiée quand tu touches une autre case.' }),
+      el('p', { class: 'duo-pencil-hint', text: 'Un 3e toucher vide la case. Elle se valide toute seule après 2 s, ou quand tu touches ailleurs.' }),
       el('p', { class: 'duo-hint-mouse', text: 'Clic droit : le même tour, dans l’autre sens.' }),
     );
   }
@@ -178,31 +190,66 @@ export class DuoGame {
    * (the other way round with a right click). The last empty cell ends the grid once it is right.
    */
   private tapCell(cell: number, direction: 1 | -1): void {
-    if (this.pending && this.pending.cell !== cell) {
-      const { cell: was, kind } = this.pending;
-      this.pending = null;
-      this.paintCell(was);
-      this.tryToken(was, kind);
-      if (this.over) return;
-    }
-    if (this.filled(cell)) return;
+    if (this.pending && this.pending.cell !== cell) this.checkPending();
+    if (this.over || this.filled(cell)) return;
     const cycle: (Token | null)[] = [null, 0, 1];
     const now = this.pending?.cell === cell ? this.pending.kind : null;
     const next = cycle[(cycle.indexOf(now) + (direction === 1 ? 1 : 2)) % 3];
     this.pending = next === null ? null : { cell, kind: next };
     this.paintCell(cell);
     playSeed(next === null ? 0 : next + 2);
+    window.clearTimeout(this.pendingTimer);
     if (next === null) return;
     this.cells[cell].classList.add('just-placed');
-    // The last empty cell ends the grid as soon as it is right. While it is wrong it simply stays
-    // in progress (one more touch turns it): it is only refused if another cell is touched.
+    // The last empty cell ends the grid as soon as it is right; otherwise it waits like any other.
     const emptyLeft = this.cells.filter((_, c) => !this.filled(c)).length;
     if (emptyLeft === 1 && this.duo.solution[cell] === next) {
-      this.pending = null;
-      this.paintCell(cell);
-      this.tryToken(cell, next);
+      this.checkPending();
+      return;
     }
+    this.startPendingTimer();
   }
+
+  /** The cell in progress is checked now: locked if right, refused (and emptied) if wrong. */
+  private checkPending(): void {
+    window.clearTimeout(this.pendingTimer);
+    const pending = this.pending;
+    if (!pending || this.over) return;
+    this.pending = null;
+    this.paintCell(pending.cell);
+    this.tryToken(pending.cell, pending.kind);
+  }
+
+  /** (Re)starts the 2 s count, and the ring that fills around the cell meanwhile. */
+  private startPendingTimer(): void {
+    window.clearTimeout(this.pendingTimer);
+    if (!this.pending) return;
+    const element = this.cells[this.pending.cell];
+    element.classList.remove('is-counting');
+    void element.offsetWidth;
+    element.classList.add('is-counting');
+    this.pendingTimer = window.setTimeout(() => this.checkPending(), PENDING_MS);
+  }
+
+  private readonly onAnyPointer = (event: PointerEvent): void => {
+    if (!this.pending || this.over) return;
+    if (this.cells[this.pending.cell].contains(event.target as Node)) return;
+    this.checkPending();
+  };
+
+  /**
+   * Hidden page (another tab, phone locked): the count stops, as she is not looking. Back on the
+   * page, it starts again from a full 2 s, so a cell is never checked behind her back.
+   */
+  private readonly onVisibility = (): void => {
+    if (!this.pending || this.over) return;
+    if (document.hidden) {
+      window.clearTimeout(this.pendingTimer);
+      this.cells[this.pending.cell].classList.remove('is-counting');
+    } else {
+      this.startPendingTimer();
+    }
+  };
 
   private readonly onKey = (event: KeyboardEvent): void => {
     if (this.over || this.mode !== 'pencil') return;
@@ -281,6 +328,7 @@ export class DuoGame {
     const pending = this.pending?.cell === cell ? this.pending : null;
     element.classList.toggle('is-filled', shown);
     element.classList.toggle('is-pending', !!pending);
+    if (!pending) element.classList.remove('is-counting');
     if (shown) element.append(token(this.duo.solution[cell]));
     else if (pending) element.append(token(pending.kind));
   }
@@ -302,6 +350,7 @@ export class DuoGame {
   private lose(): void {
     this.over = true;
     this.pending = null;
+    window.clearTimeout(this.pendingTimer);
     this.board.classList.add('is-lost');
     this.duo.placed.fill(false);
     this.duo.mistakes = 0;
