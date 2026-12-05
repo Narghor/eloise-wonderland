@@ -260,7 +260,7 @@
   }
 }
 
-/* Toucher mode: the cell being changed, not checked yet. A ring fills around it in 2 s: when it
+/* Toucher mode: the cell being changed, not checked yet. A ring fills around it in 1.5 s: when it
    closes, the cell is checked. */
 @property --duo-fill {
   syntax: '<percentage>';
@@ -288,7 +288,7 @@
 }
 
 .duo-cell.is-pending.is-counting::before {
-  animation: duo-fill 2s linear forwards;
+  animation: duo-fill 1.5s linear forwards;
 }
 
 @keyframes duo-fill {

@@ -28,7 +28,7 @@ export function starsForMistakes(mistakes: number): number {
 }
 
 /** Toucher mode: a cell in progress checks itself after this long without a touch on it. */
-export const PENDING_MS = 2000;
+export const PENDING_MS = 1500;
 
 const CONFETTI_COLORS = ['#ff8fb8', '#ffd36b', '#8fd0ff', '#b99af0', '#7fdcae', '#ffae6b'];
 
@@ -139,7 +139,7 @@ export class DuoGame {
     const item = (kind: Token, text: string) => el('span', { class: 'duo-legend-item' }, token(kind), el('span', { text }));
     this.controls.replaceChildren(
       el('div', { class: 'duo-legend' }, item(0, '1 toucher : Eloise'), item(1, `2 touchers : ${this.pet}`)),
-      el('p', { class: 'duo-pencil-hint', text: 'Un 3e toucher vide la case. Elle se valide toute seule après 2 s, ou quand tu touches ailleurs.' }),
+      el('p', { class: 'duo-pencil-hint', text: 'Un 3e toucher vide la case. Elle se valide toute seule après 1,5 s, ou quand tu touches ailleurs.' }),
       el('p', { class: 'duo-hint-mouse', text: 'Clic droit : le même tour, dans l’autre sens.' }),
     );
   }
@@ -220,7 +220,7 @@ export class DuoGame {
     this.tryToken(pending.cell, pending.kind);
   }
 
-  /** (Re)starts the 2 s count, and the ring that fills around the cell meanwhile. */
+  /** (Re)starts the 1.5 s count, and the ring that fills around the cell meanwhile. */
   private startPendingTimer(): void {
     window.clearTimeout(this.pendingTimer);
     if (!this.pending) return;
@@ -239,7 +239,7 @@ export class DuoGame {
 
   /**
    * Hidden page (another tab, phone locked): the count stops, as she is not looking. Back on the
-   * page, it starts again from a full 2 s, so a cell is never checked behind her back.
+   * page, it starts again from a full 1.5 s, so a cell is never checked behind her back.
    */
   private readonly onVisibility = (): void => {
     if (!this.pending || this.over) return;
