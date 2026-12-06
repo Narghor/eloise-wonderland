@@ -1,6 +1,6 @@
 import { readGame, writeGame } from '../../save';
 import { isDifficulty, type Difficulty } from '../../difficulty';
-import type { DuoPuzzle, Token } from './duoLogic';
+import { DUO_GEN, type DuoPuzzle, type Token } from './duoLogic';
 
 const GAME_ID = 'duo';
 
@@ -28,8 +28,8 @@ export interface DuoSave {
   /** Best grade per difficulty, 0 when never finished. */
   bestStars: number[];
   current: CurrentDuo | null;
-  /** The next grid, made in advance (in the background) for this difficulty. */
-  next: { difficulty: Difficulty; puzzle: DuoPuzzle } | null;
+  /** The next grid, made in advance (in the background) for this difficulty, with the tiers of `gen`. */
+  next: { difficulty: Difficulty; puzzle: DuoPuzzle; gen: number } | null;
 }
 
 export function loadDuo(): DuoSave {
@@ -63,7 +63,7 @@ function isCurrent(value: unknown): value is CurrentDuo {
 function isNext(value: unknown): value is DuoSave['next'] {
   if (typeof value !== 'object' || value === null) return false;
   const next = value as Record<string, unknown>;
-  return isDifficulty(next.difficulty) && isGrid(next.puzzle) && typeof (next.puzzle as Record<string, unknown>).hardness === 'number';
+  return next.gen === DUO_GEN && isDifficulty(next.difficulty) && isGrid(next.puzzle) && typeof (next.puzzle as Record<string, unknown>).hardness === 'number';
 }
 
 /** A size, a solution and its given cells, all of the right length. */

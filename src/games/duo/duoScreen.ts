@@ -4,7 +4,7 @@ import { DIFFICULTY_NAMES, difficultyName, difficultyPicker, type Difficulty } f
 import { navigate } from '../../navigation';
 import { newSeed } from '../../random';
 import { DuoGame } from './duoGame';
-import { DUO_TIERS, generateDuo } from './duoLogic';
+import { DUO_GEN, DUO_TIERS, generateDuo } from './duoLogic';
 import { duoIcon, petName } from './duoArt';
 import { loadDuo, saveDuo, type DuoMode, type DuoSave } from './duoSave';
 import type { NextGrid, NextRequest } from './duoWorker';
@@ -48,7 +48,7 @@ function prepareNext(save: DuoSave): void {
   worker.onmessage = (event: MessageEvent<NextGrid>) => {
     preparingFor = null;
     if (!live) return;
-    live.next = { difficulty: event.data.difficulty, puzzle: event.data.puzzle };
+    live.next = { difficulty: event.data.difficulty, puzzle: event.data.puzzle, gen: DUO_GEN };
     saveDuo(live);
     const go = whenReady;
     whenReady = null;

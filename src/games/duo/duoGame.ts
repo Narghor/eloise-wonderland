@@ -3,7 +3,8 @@ import { difficultyName } from '../../difficulty';
 import { helpSlot, openHelpOnFirstVisit } from '../../help';
 import { levelReward } from '../../companion/reward';
 import { armSoundUnlock, playChime, playFanfare, playLose, playPlip, playPop, playSeed } from '../casino/fx/sound';
-import { lineCells, type Token } from './duoLogic';
+import { EMPTY, lineCells, type Token } from './duoLogic';
+import { findHint, type DuoHint } from './duoHint';
 import { petName, shareTokenImages, token } from './duoArt';
 import { duoHelp } from './duoHelp';
 import { saveDuo, type CurrentDuo, type DuoMode, type DuoSave } from './duoSave';
@@ -40,6 +41,12 @@ export class DuoGame {
   private readonly livesEl = el('span', { class: 'duo-lives', 'aria-label': 'Cœurs' });
   private readonly controls = el('div', { class: 'duo-controls' });
   private readonly pencils: HTMLButtonElement[] = [];
+  /** Places one right token and says why, for a heart. */
+  private readonly hintButton = el('button', { class: 'button button-secondary duo-hint-button', type: 'button' });
+  /** What sits under the board while playing (legend or pencils, hint button); a hint's reason shows in its place. */
+  private normalControls: HTMLElement[] = [];
+  /** Cells lit by the hint on show, cleared at the next touch. */
+  private hintCells: number[] = [];
   private readonly pet = petName();
   private pencil: Token = 0;
   /** Toucher mode: tap a cell to cycle it (empty, Eloise, companion), or crayons: pick a token, then tap. */
@@ -74,6 +81,7 @@ export class DuoGame {
     this.fitBoard();
     root.append(this.screen);
     this.refreshLives();
+    this.hintButton.addEventListener('click', () => this.useHint());
     this.board.addEventListener('pointerdown', this.onPointerDown);
     this.board.addEventListener('contextmenu', (event) => event.preventDefault());
     window.addEventListener('resize', this.fitBoard);
@@ -130,18 +138,21 @@ export class DuoGame {
       this.pencils.push(button);
       row.append(button);
     }
-    this.controls.replaceChildren(row, el('p', { class: 'duo-pencil-hint' }), el('p', { class: 'duo-hint-mouse', text: 'Clic droit : poser l’autre jeton · touches 1 et 2 : changer de crayon.' }));
+    this.normalControls = [row, el('p', { class: 'duo-pencil-hint' }), this.hintButton, el('p', { class: 'duo-hint-mouse', text: 'Clic droit : poser l’autre jeton · touches 1 et 2 : changer de crayon.' })];
+    this.controls.replaceChildren(...this.normalControls);
     this.selectPencil(0);
   }
 
 /** Toucher mode: no pencils, a small key of the two tokens instead. */
   private buildLegend(): void {
     const item = (kind: Token, text: string) => el('span', { class: 'duo-legend-item' }, token(kind), el('span', { text }));
-    this.controls.replaceChildren(
+    this.normalControls = [
       el('div', { class: 'duo-legend' }, item(0, '1 toucher : Eloise'), item(1, `2 touchers : ${this.pet}`)),
       el('p', { class: 'duo-pencil-hint', text: 'Un 3e toucher vide la case. Elle se valide toute seule après 1,5 s, ou quand tu touches ailleurs.' }),
+      this.hintButton,
       el('p', { class: 'duo-hint-mouse', text: 'Clic droit : le même tour, dans l’autre sens.' }),
-    );
+    ];
+    this.controls.replaceChildren(...this.normalControls);
   }
 
   private selectPencil(kind: Token): void {
@@ -176,6 +187,7 @@ export class DuoGame {
     const cell = this.cells.indexOf((event.target as HTMLElement).closest('.duo-cell') as HTMLElement);
     if (cell < 0) return;
     event.preventDefault();
+    this.closeHint();
     if (this.mode === 'tap') {
       this.tapCell(cell, event.button === 2 ? -1 : 1);
       return;
@@ -340,6 +352,77 @@ export class DuoGame {
       ...Array.from({ length: LIVES }, (_, i) => el('span', { class: `duo-heart${i < left ? '' : ' is-gone'}${justLost && i === left ? ' is-lost' : ''}`, text: '♥' })),
     );
     this.livesEl.setAttribute('aria-label', `${left} cœur${left > 1 ? 's' : ''}`);
+    // A hint costs a heart, never the last one: that would start the grid over.
+    this.hintButton.disabled = left <= 1;
+    this.hintButton.replaceChildren(left <= 1 ? 'Indice : il faut 2 ♥' : 'Indice', el('span', { class: 'duo-hint-cost', text: left <= 1 ? '' : '−1 ♥' }));
+  }
+
+  // -----------------------------------------------
+  // HINT
+  // -----------------------------------------------
+
+  /**
+   * Costs a heart (and so a star, like a mistake): one right token is placed, the simplest one to
+   * find, and its reason shows under the board with the cells it rests on lit up.
+   */
+  private useHint(): void {
+    this.checkPending();
+    if (this.over || LIVES - this.duo.mistakes <= 1) return;
+    this.closeHint();
+    const n = this.size;
+    const grid = this.duo.solution.map((value, cell) => (this.filled(cell) ? value : EMPTY));
+    let hint = findHint(n, grid, ['Eloise', this.pet]);
+    // Deductions are sound, so this never fires; if it did, the token is still the right one.
+    if (!hint || this.duo.solution[hint.cell] !== hint.value) hint = this.plainHint(grid);
+    if (!hint) return;
+    this.duo.mistakes++;
+    this.duo.placed[hint.cell] = true;
+    saveDuo(this.save);
+    this.refreshLives(true);
+    this.paintCell(hint.cell);
+    this.cells[hint.cell].classList.add('just-placed');
+    playChime();
+    if (this.duo.placed.every((placed, c) => placed || this.duo.givens[c])) {
+      this.win();
+      return;
+    }
+    this.showHint(hint);
+    this.linesDoneBy(hint.cell).forEach((line, index) => this.later(600 + index * 120, () => this.glow(line, index)));
+  }
+
+  /** Last resort: an empty cell, with no reason to give. */
+  private plainHint(grid: number[]): DuoHint | null {
+    const cell = grid.findIndex((value) => value === EMPTY);
+    if (cell < 0) return null;
+    const value = this.duo.solution[cell];
+    return { cell, value, technique: 0, line: Math.floor(cell / this.size), marks: [], text: `Celle-là, je te la donne : c’est ${value === 0 ? 'Eloise' : this.pet}.` };
+  }
+
+  private showHint(hint: DuoHint): void {
+    const lineCellsOf = lineCells(this.size)[hint.line];
+    for (const cell of lineCellsOf) this.cells[cell].classList.add('is-hint-line');
+    for (const cell of hint.marks) this.cells[cell].classList.add('is-hint-mark');
+    this.cells[hint.cell].classList.add('is-hint-cell');
+    this.hintCells = [...new Set([...lineCellsOf, ...hint.marks, hint.cell])];
+    const done = el('button', { class: 'button', type: 'button' }, 'Compris !');
+    done.addEventListener('click', () => this.closeHint());
+    this.controls.replaceChildren(
+      el(
+        'div',
+        { class: 'duo-hint-panel', role: 'status' },
+        el('p', { class: 'duo-hint-title' }, token(hint.value), el('span', { text: 'Pourquoi ici ?' })),
+        el('p', { class: 'duo-hint-text', text: hint.text }),
+        done,
+      ),
+    );
+  }
+
+  /** The reason goes away (at the next touch on the board, or "Compris !"). */
+  private closeHint(): void {
+    if (this.hintCells.length === 0) return;
+    for (const cell of this.hintCells) this.cells[cell].classList.remove('is-hint-line', 'is-hint-mark', 'is-hint-cell');
+    this.hintCells = [];
+    if (!this.over) this.controls.replaceChildren(...this.normalControls);
   }
 
   // -----------------------------------------------
@@ -348,6 +431,7 @@ export class DuoGame {
 
   /** The grid is saved back to its start at once: leaving the page does not dodge the restart. */
   private lose(): void {
+    this.closeHint();
     this.over = true;
     this.pending = null;
     window.clearTimeout(this.pendingTimer);
@@ -369,6 +453,7 @@ export class DuoGame {
   }
 
   private win(): void {
+    this.closeHint();
     this.over = true;
     const stars = starsForMistakes(this.duo.mistakes);
     const difficulty = this.duo.difficulty;

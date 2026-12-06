@@ -4,7 +4,7 @@ import type { Help } from '../../help';
 export function duoHelp(pet: string): Help {
   return {
     // A new id when the rules change: the help opens once more.
-    id: 'duo-v3',
+    id: 'duo-v4',
     title: 'Duo',
     steps: [
       [`Remplis la grille avec deux jetons : Eloise et ${pet}. Quelques jetons sont déjà posés au départ, ils ne bougent pas.`],
@@ -15,6 +15,7 @@ export function duoHelp(pet: string): Help {
       ['Ta case se valide toute seule après 1,5 seconde sans la toucher (un petit contour se remplit autour d’elle pendant ce temps), ou dès que tu touches ailleurs. Un jeton juste reste en place. Un jeton qui n’a rien à faire là est refusé : la case clignote en rouge, se vide, et tu perds un cœur ♥. Si la toute dernière case est juste, la grille se termine tout de suite.'],
       ['Tu préfères choisir ton jeton d’abord ? Dans le menu du jeu, prends l’option « Choisir un crayon » : tu choisis Eloise ou ' + pet + ' en bas, puis chaque case touchée est vérifiée aussitôt.'],
       ['Tu as 3 cœurs. À la 3e erreur, la grille recommence à zéro.'],
+      ['Bloquée ? Le bouton 💡 Indice pose un jeton juste et t’explique pourquoi il va là : la ligne est éclairée, et les cases qui le prouvent sont entourées. Il coûte un cœur, comme une erreur (jamais le dernier).'],
       ['Pas besoin de deviner : chaque grille se résout par la logique. Zéro erreur = 3 étoiles, une erreur = 2 étoiles, deux erreurs = 1 étoile.'],
     ],
   };

@@ -43,14 +43,23 @@ export const Technique = {
 } as const;
 export type Technique = (typeof Technique)[keyof typeof Technique];
 
-/** One tier per difficulty, easiest first. Measured with a script in the scratchpad (see report). */
+/**
+ * One tier per difficulty, easiest first. Eloise found the grids too narrow (one token to find
+ * at a time, and only by seeing everything ahead), so from Moyen on a few more clues are kept,
+ * Difficile no longer needs the hard techniques and Expert keeps 2 to 4 hard steps instead of the
+ * most it can find. Measured with a script in the scratchpad: moments with no Pairs or Count token
+ * at hand, per grid, went from 2.3 / 6.3 / 14 to about 1.3 / 2.5 / 9.
+ */
 export const DUO_TIERS: readonly DuoTier[] = [
   { size: 6, maxTechnique: Technique.Count, keepShare: 0.5, tries: 1 },
   { size: 6, maxTechnique: Technique.Count, keepShare: 0, tries: 1 },
-  { size: 8, maxTechnique: Technique.LastOne, keepShare: 0, tries: 1 },
-  { size: 10, maxTechnique: Technique.Twins, keepShare: 0, tries: 6, hardSteps: [1, 2] },
-  { size: 12, maxTechnique: Technique.Twins, keepShare: 0, tries: 30 },
+  { size: 8, maxTechnique: Technique.LastOne, keepShare: 0.3, tries: 1 },
+  { size: 10, maxTechnique: Technique.LastOne, keepShare: 0.27, tries: 1 },
+  { size: 12, maxTechnique: Technique.Twins, keepShare: 0, tries: 8, hardSteps: [2, 4] },
 ];
+
+/** Changes when the tiers do: a grid made in advance with older tiers is thrown away. */
+export const DUO_GEN = 2;
 
 export interface DuoPuzzle {
   size: number;
