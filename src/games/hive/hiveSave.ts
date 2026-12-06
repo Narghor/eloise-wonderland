@@ -48,7 +48,7 @@ export function replayHive(current: CurrentHive): HiveState {
 
 /** The rules a hive is played with. */
 export function rulesOf(current: CurrentHive): HiveRules {
-  return current.rules === 2 ? 2 : 1;
+  return current.rules === 2 || current.rules === 3 ? current.rules : 1;
 }
 
 function isCount(value: unknown): value is number {
@@ -64,6 +64,6 @@ function isCurrent(value: unknown): value is CurrentHive {
     isDifficulty(current.difficulty) &&
     Array.isArray(current.moves) &&
     current.moves.every((move) => Array.isArray(move) && move.length === 2 && move.every(isCount)) &&
-    (current.rules === undefined || current.rules === 1 || current.rules === 2)
+    (current.rules === undefined || current.rules === 1 || current.rules === 2 || current.rules === 3)
   );
 }

@@ -18,6 +18,13 @@ interface Update {
 
 const UPDATES: Update[] = [
   {
+    id: '2026-12-06-ruche-pile-posee',
+    date: '6 décembre',
+    news: [
+      '🐝 La Ruche, à la demande d’Eloise : les tuiles de même couleur viennent maintenant sur la pile que tu poses, au lieu de partir ailleurs. Pose une pile d’une seule couleur à côté d’une pile à deux couleurs pour les séparer et préparer de belles réactions en chaîne ! Les niveaux ont été réglés pour cette nouvelle règle, et l’Expert passe à 9 couleurs.',
+    ],
+  },
+  {
     id: '2026-12-05-duo',
     date: '5 décembre (suite)',
     news: [
