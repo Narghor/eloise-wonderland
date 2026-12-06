@@ -1,0 +1,14 @@
+/* A machine's balance, top right: the count over a small "jetons" (balance.ts). */
+.casino-top-balance {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.casino-top-balance-unit {
+  font-size: 0.68em;
+  font-weight: 600;
+  opacity: 0.8;
+}

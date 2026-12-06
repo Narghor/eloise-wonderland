@@ -1,6 +1,7 @@
 import './slots.css';
 import { el, topBar } from '../../../dom';
 import { bet, chips, feedJackpot, jackpot, noteWin, pay, winJackpot, formatChips, lastBetIndex, rememberBet } from '../chips';
+import { showBalance } from '../balance';
 
 /** This machine's key in the casino lobby, which shows its best win. */
 const LOBBY_ID = 'sous';
@@ -100,7 +101,7 @@ export function renderSlots(root: HTMLElement): () => void {
 
   function refresh(): void {
     const stake = BET_LEVELS[betIndex];
-    balance.textContent = `${chips().toLocaleString('fr-FR')} jetons`;
+    showBalance(balance);
     showPool(jackpotFor(jackpot(MACHINE_ID), stake));
     betLabel.textContent = `Mise : ${stake}`;
     minus.disabled = spinning || betIndex === 0;

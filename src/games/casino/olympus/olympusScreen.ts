@@ -1,6 +1,7 @@
 import './olympus.css';
 import { el, topBar, type BackLink } from '../../../dom';
 import { bet, chips, noteWin, pay, trackDrought, formatChips, lastBetIndex, rememberBet } from '../chips';
+import { showBalance } from '../balance';
 import type { Rescue } from '../rescue';
 import {
   armSoundUnlock, burst, countUp, drawWinLines, marquee, muteButton, payoutTable, paylineDiagrams, playBigWin,
@@ -141,7 +142,7 @@ export function renderOlympus(root: HTMLElement): () => void {
   const cellAt = (col: number, row: number) => cells[col][row];
 
   function refresh(): void {
-    balance.textContent = `${chips().toLocaleString('fr-FR')} jetons`;
+    showBalance(balance);
     betLabel.textContent = `${formatChips(currentBet())} jetons`;
     minus.disabled = busy || betIndex === 0;
     plus.disabled = busy || betIndex === BETS.length - 1;

@@ -1,6 +1,7 @@
 import './bonus.css';
 import { el, topBar, type BackLink } from '../../../dom';
 import { bet, chips, feedJackpot, jackpot, noteWin, pay, resetJackpot, trackDrought, winJackpot, formatChips, lastBetIndex, rememberBet } from '../chips';
+import { showBalance } from '../balance';
 import type { Rescue } from '../rescue';
 import {
   armSoundUnlock, burst, drawWinLines, marquee, muteButton, payoutTable, paylineDiagrams, playBonusTrigger,
@@ -155,7 +156,7 @@ export function renderBonusSlot(root: HTMLElement): () => void {
 
   function refresh(): void {
     const lv = level();
-    balance.textContent = `${chips().toLocaleString('fr-FR')} jetons`;
+    showBalance(balance);
     betLabel.textContent = `${formatChips(lv.bet)} jetons`;
     JACKPOT_NAMES.forEach((_, tier) => {
       const locked = tier > lv.jackpotTier;

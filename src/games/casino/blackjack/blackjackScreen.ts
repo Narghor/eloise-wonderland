@@ -1,6 +1,7 @@
 import './blackjack.css';
 import { el, topBar } from '../../../dom';
 import { bet, chips, pay, formatChips } from '../chips';
+import { showBalance } from '../balance';
 import { Round, Shoe, isBlackjack, totalLabel, type Card, type HandResult } from './blackjackLogic';
 import { openTips } from './blackjackTips';
 
@@ -169,7 +170,7 @@ export function renderBlackjack(root: HTMLElement): () => void {
   }
 
   function render(): void {
-    balance.textContent = `${chips().toLocaleString('fr-FR')} jetons`;
+    showBalance(balance);
     table.replaceChildren();
     if (shuffled) {
       table.append(el('p', { class: 'bj-shuffle', text: 'Mélange du sabot…' }));

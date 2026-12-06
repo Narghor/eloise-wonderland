@@ -9,6 +9,7 @@
 
 .slots-balance {
   font-weight: 700;
+  color: var(--accent-strong);
   white-space: nowrap;
 }
 

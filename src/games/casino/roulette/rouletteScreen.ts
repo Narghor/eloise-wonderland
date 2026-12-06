@@ -1,6 +1,7 @@
 import './roulette.css';
 import { el, topBar } from '../../../dom';
 import { bet, chips, pay, formatChips } from '../chips';
+import { showBalance } from '../balance';
 import { WHEEL_ORDER, colorOf, drawNumber, payout, totalStake, type BetId, type Bets } from './rouletteLogic';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -188,7 +189,7 @@ export function renderRoulette(root: HTMLElement): () => void {
   }
 
   function refresh(): void {
-    balance.textContent = `${chips().toLocaleString('fr-FR')} jetons`;
+    showBalance(balance);
     for (const [id, button] of cells) {
       const amount = bets.get(id);
       button.querySelector('.rl-stack')?.remove();

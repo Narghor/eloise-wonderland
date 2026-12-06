@@ -1,6 +1,7 @@
 import './luna.css';
 import { el, topBar, type BackLink } from '../../../dom';
 import { bet, chips, noteWin, pay, trackDrought, formatChips, lastBetIndex, rememberBet } from '../chips';
+import { showBalance } from '../balance';
 import type { Rescue } from '../rescue';
 import {
   armSoundUnlock, burst, countUp, drawWinLines, marquee, muteButton, payoutTable, paylineDiagrams, playBigWin,
@@ -133,7 +134,7 @@ export function renderLuna(root: HTMLElement): () => void {
   const currentBet = () => BETS[betIndex];
 
   function refresh(): void {
-    balance.textContent = `${chips().toLocaleString('fr-FR')} jetons`;
+    showBalance(balance);
     betLabel.textContent = `${formatChips(currentBet())} jetons`;
     const locked = busy || gamble !== null && !gamblePanel.hidden;
     minus.disabled = locked || betIndex === 0;
