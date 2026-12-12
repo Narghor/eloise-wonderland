@@ -1800,3 +1800,136 @@ j24-30, école j37-43, halle j51,5-53,3, lac j67,9-70,3.
 
 farm-check : **172** (saison du marché, ouverture des projets, chaque étape des quatre projets, terrains offerts,
 charrette de la halle, étang, poisson d'or, 4e tâche, sauvegarde et vieille sauvegarde).
+
+## 30. Les niveaux 31 à 50 (validé par Flo le 12/12, codé et publié le 12/12)
+
+Proposition faite le 12/12 et validée (« ça me paraît top, on peut attaquer »), avec deux ajouts de Flo : **+10 à 15 %
+d'XP vers les derniers niveaux** (viser le long terme) et **beaucoup de décos, surtout des trésors rares à trouver
+dans les colis** (races d'animaux, styles de bâtiments, looks rares de décos : « elles aiment bien avoir des jolis
+skins »). Points sans réponse pris selon la recommandation : tout le 31 → 50 en une livraison (en ligne avant le 08/01),
+carte 24 × 72, une nouvelle villageoise (Hortense, la châtelaine), un colis de Gaston à mi-niveau dès le niv. 31.
+Changement en codant : le Paon s'ouvre au niv. 46 (pas avec le château, plus simple et rien ne bloque) ; le château
+donne le Paon blanc.
+
+**Mesure de départ** (Accro++, graine 1, contenu du 12/12) : niv. 30 au jour 57 (10/01) ; après le niv. 30, ~14 800 XP
+par jour avec le contenu actuel ; ~60 000 Éloisettes gagnées par jour aux jours 60-90 ; tout acheté vers le jour 110 ;
+ferme utile au niv. 30 ~430 cases (40 machines, 22 enclos, 43 champs, 11 arbres, étang, charrettes) ; sans usage au
+niv. 20-30 : plumes 83 %, lait de chèvre 72 %, miel 64 %, angora 51 %, truffes 49 % ; machines peu servies : Omeletterie
+8 %, Moulin 12 %, Feutrerie 13 %, Savonnerie 17 %, Confiserie 19 %, Crêperie 20 %.
+
+### Le plan (ids entre parenthèses)
+
+- **Table d'XP** : 40 200 du niv. 30 au 31, puis × 1,105 par niveau (268 000 du 49 au 50). MAX_LEVEL 50. Calée au
+  simulateur pour un niv. 50 à la mi-mai (le premier jet, × 1,085, donnait le 18/04 : la table finale demande 25 % d'XP
+  de plus sur les niv. 31-50). Colis à mi-barre dès le niv. 31 (`save.halfParcel`). Au-delà de 100 000 XP, la barre
+  compte en milliers (« 30 k / 180 k XP »), sinon le texte débordait.
+- **Carte 24 × 72** : 16 parcelles au sud ; 10 vendues (niv. 31 à 49, un niveau sur deux, 175 000 à 400 000), 6 offertes
+  par les projets.
+- **Enclos agrandis** (`save.penSteps`, Boutique › Animaux › « Agrandir les enclos ») : par sorte d'animal, +1 place au
+  niv. 33 puis +1 au niv. 41 (jamais avant le niveau de l'animal), prix 50 × puis 130 × le prix de l'enclos ; tous les
+  enclos de la sorte en profitent. **La Cookiterie a un 4e exemplaire au niv. 33 et un 5e au niv. 41**
+  (`EXTRA_COPIES`) : sans eux, les animaux en plus mouraient de faim faute de cookies et la ferme ralentissait au lieu
+  d'accélérer (niv. 45 au 30/04 au lieu du 01/04 sans agrandissement).
+- **Cultures** : pomme de terre (potato, 31), cacao (cacao, 32), menthe (mint, 36), rose (rose, 41), pastèque
+  (watermelon, 45). **Arbres** : citronnier (lemon, 34), pêcher (peach, 43).
+- **Animaux** : alpaga (alpaca, enclos alpacaPen, 33, laine d'alpaga), ânesse (donkey, écurie donkeyStable, 39, lait
+  d'ânesse), paon (peacock, volière peacockAviary, 46, plume de paon) ; leurs cookies à la Cookiterie.
+- **Machines** : Friterie (friery, 31), Chocolaterie (chocolatier, 32), Limonaderie (lemonade, 34), Pâtisserie
+  (patisserie, 40), Parfumerie (perfumery, 42), Fabrique de jouets (toyWorkshop, 46).
+- **Recettes** (38, plus 3 cookies) : voir data/machines.ts ; 14 dans des machines existantes (Moulin, Confiserie,
+  Savonnerie, Crêperie, Feutrerie, Glacier, Couture, Omeletterie). Peu d'œufs (le produit le plus disputé) : 1 à 3 par
+  recette, aucun dans le croissant.
+- **Projets** : La fête foraine (fair, Jules, 32), La Chandeleur (chandeleur, Mme Pivoine, 20/01 → 15/02, niv. 25),
+  La gare du village (station, Gaston, 37 : le petit train), La chasse aux œufs (easter, Capucine, 15/03 → 19/04,
+  niv. 20 : Lapin de Pâques), Le vieux château (castle, Hortense, 42 : Paon blanc, style Royal), Le concours de la plus
+  belle ferme (contest, Marthe, 48 : Coupe d'or). Peu d'Éloisettes, de la terre, des décos et des colis.
+- **Le petit train** (cart `train`, la gare 4 × 2) : 3 wagons, chacun 2,2 commandes moyennes d'un produit brut, entre 5
+  et 100 ; seulement ce qui s'entasse : produits des animaux sauf œufs et lait, fruits, poissons (`isTrainGood`) ;
+  jamais une culture (un wagon de 900 blés vidait tous les champs). Chaque wagon chargé paie sa part ; le dernier
+  apporte un colis et renvoie le train 8 h. Le train n'est en gare (dessiné) que quand il attend.
+- **Trésors des colis** : 9 races (Poule soie, Vache des Highlands, Mouton arc-en-ciel, Cochon laineux, Chèvre
+  chamoisée, Canard bleu, Alpaga rose, Âne de Provence, Paon vert) ; 5 styles de bâtiments (Pêche, Menthe, Bonbon, Nuit
+  étoilée, Arc-en-ciel) ; 12 looks de décos ; 7 décos-trésors (maison champignon, hérissons, chouette sur sa souche,
+  cheval à bascule, pique-nique des nounours, rond de fées, fontaine arc-en-ciel).
+- **Boutique** : ~36 décos (une ou deux par niveau), 4 grandes pièces (Montgolfière 33 · 400 000, Grande roue 38 ·
+  800 000, Château de conte 44 · 1,5 M, Arbre des fées 49 · 2,5 M), 3 styles (Scandinave 35, Colombages 41,
+  Cottage 47).
+- Tâches du jour (alpaga, ânesse, paon), médailles (Pêcheuse, Cheffe de gare, Grande collectionneuse 20/35/50), 15
+  quêtes (Friterie → pièce montée du niv. 50 : « la Fermière légendaire »), une phrase sur le train dans l'aide.
+- **Projets, en codant** : moins d'œufs (gare : plumes, lait de chèvre, truffes, miel au lieu de 800 œufs ; Pâques
+  700 œufs en tout au lieu de 1 800 ; fête foraine 250 au lieu de 500) : avec 800 œufs, le château et Pâques ne
+  finissaient jamais.
+- **Balançoire** : seul un enfant assis se fait pousser ; avant, un grand venu s'asseoir à la place de Jules se faisait
+  pousser (vu par farm-check quand Hortense est arrivée dans les promeneurs).
+
+### Mesures (12/12, Accro++, graines 1 à 4, simulateur avec train, enclos agrandis et colis de mi-niveau)
+
+| | graine 1 | graine 2 | graine 3 | graine 4 |
+|---|---|---|---|---|
+| niv. 30 | 12/01 | 12/01 | 11/01 | 11/01 |
+| niv. 35 | 27/01 | 27/01 | 26/01 | 26/01 |
+| niv. 40 | 18/02 | 18/02 | 17/02 | 17/02 |
+| niv. 45 | 22/03 | 24/03 | 22/03 | 22/03 |
+| **niv. 50** | **11/05** | **13/05** | **13/05** | **11/05** |
+| projets 31-50 finis | 05/05 (concours) | 04/05 | 05/05 | 03/05 |
+| dernier terrain | 01/05 | 05/05 | 01/05 | 03/05 |
+| Château de conte · Arbre des fées | 21/05 · 18/06 | 23/05 · 21/06 | 26/05 · 25/06 | 20/05 · 19/06 |
+| tous les styles achetés | j240 | j244 | j248 | j242 |
+| trains remplis (sur 260 jours) | 137 | 98 | 54 | 108 |
+
+- Un niveau tous les 3 jours environ du 31 au 39, tous les 6-7 jours du 40 au 45, tous les 10 jours du 45 au 50.
+- Les grandes pièces : Montgolfière vers le 15/04, Grande roue entre le 25/04 et le 08/05, Château de conte et Arbre des fées après
+  le niv. 50 (objectifs pour la suite, comme prévu). Enclos agrandis : 18 achetés, 838 800 Éloisettes.
+- Album : 64 trésors, complet au jour 142 (04/04) pour la graine 1.
+- Place au niv. 50 : machines 244 cases, enclos 270, champs 69, arbres 19, charrettes/gare/étang 21, décos (sans les
+  doublons de trésors) 168 = **791 cases sur 1 656 (48 %)** : plus de la moitié de la terre reste pour les décos.
+- farm-check : 184 vérifications, toutes bonnes (12 nouvelles : table d'XP, colis de mi-niveau, enclos agrandis,
+  Cookiterie, train, sauvegardes, quêtes).
+- Captures (scratchpad de la session, non gardées dans le dépôt) : planche de tous les nouveaux dessins passés par
+  objectSprite ; ferme niv. 45 avec la gare ; bulle du train ; Boutique › Animaux › Agrandir les enclos ; aide.
+
+### Passe de polish (demande de Flo du 12/12 : « des beaux rendus et détaillés, et pour des décors légendaires des petites animations »)
+
+- Tous les nouveaux dessins repris (décos 31-49, pièces maîtresses, trésors, décos des projets, styles de bâtiments,
+  alpaga, ânesse, paon et les 11 races rares) : ombrage, détails, mêmes tailles de dessin, donc rien ne bouge sur la
+  carte. Le paon fait la roue en entier (image 1) ; les races légendaires ont perdu leurs étincelles dessinées, la
+  scène les fait briller.
+- Animations (`DecorAnimation {frames, ms}`, exportées par chaque module de dessin, `animationOf` dans farmArt.ts) :
+  21 décos bougent (grande roue, montgolfière, château, arbre des fées, fontaine arc-en-ciel, cheval à bascule, rond de
+  fées, hibou, statue de licorne, moulinets, saule, mangeoire, fontaine aux grenouilles, lac aux cygnes, guirlande
+  d'étoiles, ballons, arbre à lanternes, barbe à papa, pêche aux canards, tourelle, bannières). L'image vient de
+  l'horloge, décalée par objet ; rien ne bouge si l'appareil demande moins d'animations.
+- Les trésors légendaires (décos, styles portés, races dans les enclos) scintillent : trois étoiles sur un cycle de
+  1,5 s (`drawTwinkles`, farmScene.ts).
+- Vérifié : tsc, farm-check (184, tout bon), build ; planches avant/après et ferme animée niv. 50 en captures.
+
+### Les trésors des colis étalés par niveau (demande de Flo du 12/12 : « étale par niveau, garde les légendaires pour la fin »)
+
+Mesure d'abord (simulateur, `LOT4_FROM_DAY=55` : les nouveaux trésors n'arrivent qu'avec la mise à jour du 08/01) :
+sans étalement, ~22 des 33 nouveaux trésors tombaient en janvier, la plupart dans les deux semaines suivant la mise à
+jour, puis presque plus rien à chasser de février à mai. Eloise adore débloquer : la chasse doit durer jusqu'au niv. 50.
+
+`TREASURE_LEVEL` (data/parcels.ts) : le niveau dès lequel un trésor peut sortir d'un colis (`isPrizeOpen`) ; une race
+attend aussi son animal, une variante de déco sa déco (`treasureLevel`, farmParcels.ts). L'album montre « Dès le
+niveau X » sous un trésor pas encore ouvert.
+
+| niv | trésors | niv | trésors |
+|---|---|---|---|
+| 31 | maison champignon, style pêche | 39 | pique-nique des oursons |
+| 32 | vache des Highlands, hamac arc-en-ciel | 40 | style bonbon |
+| 33 | hérissons | 41 | canard bleu, carrosse citrouille |
+| 34 | poule soie, style menthe | 43 | **cabane des fées** (légendaire) |
+| 35 | cheval à bascule | 44 | **fontaine arc-en-ciel** (légendaire) |
+| 36 | souche au hibou, cochon laineux | 45 | rond de fées |
+| 37 | roulotte de cirque | 46 | **mouton arc-en-ciel** (légendaire) |
+| 38 | chèvre chamoisée | 47 | **style arc-en-ciel** (légendaire) |
+|  |  | 48 | style étoilé |
+
+Déjà étalés par leur animal ou leur déco : alpaga rose 33, saule d'automne 35, trampoline étoilé 36, licorne
+arc-en-ciel 37, cerisier blanc 38, ânesse de Provence et glycine blanche 39, grenouilles d'or 40, château gonflable
+arc-en-ciel 42, cygnes noirs 45, paon vert 46.
+
+Mesure (Accro++, graines 1 à 4, nouveaux trésors dès le 08/01) : trouvés en moyenne **11 en janvier, 11 en février,
+5,5 en mars, 2,5 en avril, 3 en mai** ; album complet **10/05, 18/05, 19/05, 21/05** (niv. 50 les 11-13/05) ; les
+derniers sont le style étoilé, le style arc-en-ciel et le mouton arc-en-ciel. `NO_TREASURE_LEVEL=1` rejoue l'avant.
+farm-check : 186 vérifications (2 nouvelles : chaque trésor attend son niveau, les légendaires en dernier).

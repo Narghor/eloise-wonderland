@@ -142,7 +142,9 @@ export class FarmHud {
   refresh(save: FarmSave): void {
     const next = xpToNext(save.level);
     this.levelBadge.textContent = String(save.level);
-    this.levelText.textContent = next === null ? 'Niveau maximum' : `${save.xp} / ${next} XP`;
+    // Past level 40 a level takes six figures: counted in thousands, so the line still fits.
+    const big = next !== null && next >= 100_000;
+    this.levelText.textContent = next === null ? 'Niveau maximum' : big ? `${Math.floor(save.xp / 1000)} k / ${Math.round(next / 1000)} k XP` : `${save.xp} / ${next} XP`;
     this.xpFill.style.transform = `scaleX(${next === null ? 1 : Math.min(1, save.xp / next)})`;
     this.nuts.textContent = save.nuts.toLocaleString('fr-FR');
     const boosters = Object.values(save.boosters).reduce((a, b) => a + b, 0);

@@ -12,22 +12,22 @@
 // count for every profile; the decorating profiles also set aside a share of what they earn for decorations.
 
 import { mulberry32 } from '../src/random';
-import { ANIMALS as DATA_ANIMALS, PEN_CAPACITY, animalPrice as dataAnimalPrice } from '../src/games/farm/data/animals';
+import { ANIMALS as DATA_ANIMALS, PEN_CAPACITY, PEN_STEPS, animalPrice as dataAnimalPrice } from '../src/games/farm/data/animals';
 import { CROPS as DATA_CROPS, STARTING_FIELDS, fieldPrice, maxFields } from '../src/games/farm/data/crops';
 import { DAILY_TASKS, dailyChestReward, dailyTaskReward } from '../src/games/farm/data/daily';
 import { item } from '../src/games/farm/data/items';
 import { OBSTACLES as DATA_OBSTACLES, OBSTACLES_PER_PARCEL, PARCEL_STEPS, STARTING_OBSTACLES } from '../src/games/farm/data/land';
-import { XP_TABLE as DATA_XP_TABLE, levelReward as dataLevelReward, orderSlots } from '../src/games/farm/data/levels';
+import { HALF_PARCEL_FROM, XP_TABLE as DATA_XP_TABLE, levelReward as dataLevelReward, orderSlots } from '../src/games/farm/data/levels';
 import { FEEDS, RECIPES as DATA_RECIPES, queueSlotPrice } from '../src/games/farm/data/machines';
-import { DECOR, COPY_LEVELS, PLACEABLES, TREE_YIELDS, copyLevel, placeable, type Placeable } from '../src/games/farm/data/placeables';
+import { DECOR, PLACEABLES, TREE_YIELDS, copyCount, copyLevel, placeable, type Placeable } from '../src/games/farm/data/placeables';
 import { CHARM_STEPS, charmOf, charmStep, totalCharm } from '../src/games/farm/data/charm';
 import { PROJECTS, inSeason } from '../src/games/farm/data/projects';
 import { FISH, FISH_MINUTES, POND_SIZE } from '../src/games/farm/data/fish';
 import type { BreedId, BuildingId, CartId, ItemId, PlaceableId, ProjectId, Rarity, Reward, TreeId, Unlock } from '../src/games/farm/data/types';
 import {
-  CARTS, CART_SENT_AWAY_MINUTES, ORDER_NUTS, averageOrderNuts, ORDER_WEIGHTS, ORDER_XP, SPECIAL_CHANCE, SPECIAL_LEVEL, orderBasket,
+  CARTS, CART_SENT_AWAY_MINUTES, TRAIN_WAGON_MAX, TRAIN_WAGON_ORDERS, isTrainGood, ORDER_NUTS, averageOrderNuts, ORDER_WEIGHTS, ORDER_XP, SPECIAL_CHANCE, SPECIAL_LEVEL, orderBasket,
 } from '../src/games/farm/farmOrders';
-import { BREEDS, MAILBOX_SIZE, PITY, PRIZES, RARITIES, TREASURES, breed, treasureOf, type Prize } from '../src/games/farm/data/parcels';
+import { BREEDS, MAILBOX_SIZE, PITY, PRIZES, RARITIES, TREASURES, TREASURE_LEVEL, breed, treasureOf, type Prize } from '../src/games/farm/data/parcels';
 import { DECOR_STYLES, STYLES, decorStyle, isTreasureStyle, stylePrice } from '../src/games/farm/data/styles';
 import { MERCHANT_SHARE as DATA_MERCHANT_SHARE, TREE_NUTS_SPREAD, treeNuts } from '../src/games/farm/farmProduction';
 import { strollerTip } from '../src/games/farm/farmStrollers';
@@ -80,7 +80,7 @@ interface Animal { id: string; level: number; pen: string; penPrice: number; cap
 const ANIMAL_TRY: Record<string, [number, number]> = Object.fromEntries((process.env.ANIMAL_TRY ?? '').split(',').filter(Boolean).map((x) => { const [id, m, xp] = x.split(':'); return [id, [Number(m), Number(xp)]]; }));
 const ANIMALS: Animal[] = DATA_ANIMALS.map((a) => ({
   id: a.id, level: levelOf(a.unlock), pen: a.pen, penPrice: placeable(a.pen).price, capacity: PEN_CAPACITY[a.pen],
-  penLevels: COPY_LEVELS.map((_, i) => copyLevel(placeable(a.pen), i + 1)!),
+  penLevels: Array.from({ length: copyCount(placeable(a.pen)) }, (_, i) => copyLevel(placeable(a.pen), i + 1)!),
   price: a.price, feed: a.feed, minutes: ANIMAL_TRY[a.id]?.[0] ?? a.minutes, product: a.product, value: valueOf(a.product), xp: ANIMAL_TRY[a.id]?.[1] ?? a.xp,
 }));
 
@@ -99,7 +99,7 @@ const NEW_FOR_WOOL: string[] = ['feltWorks', 'feltSlippers', 'feltSheep', 'woolR
 const keep28 = (id: string) => (!BEFORE_28 || !NEW_IN_28.includes(id)) && (!BEFORE_WOOL || !NEW_FOR_WOOL.includes(id));
 
 const MACHINES: Machine[] = PLACEABLES.filter((p) => p.kind === 'machine' && keep28(p.id)).map((p) => ({
-  id: p.id, level: levelOf(p.unlock), price: p.price, copyLevels: COPY_LEVELS.map((_, i) => copyLevel(p, i + 1)!),
+  id: p.id, level: levelOf(p.unlock), price: p.price, copyLevels: Array.from({ length: copyCount(p) }, (_, i) => copyLevel(p, i + 1)!),
 }));
 
 interface Recipe { id: string; machine: string; level: number; project?: ProjectId; minutes: number; inputs: Record<string, number>; count: number; value: number; xp: number; feed?: boolean }
@@ -140,6 +140,10 @@ const CART_LEVEL = levelOf(placeable('marketCart').unlock);
 const LOT1_ANIMALS = ['chicken', 'cow'];
 const keepPrize = (p: Prize) => !process.env.ALBUM_LOT1 || p.kind !== 'breed' || LOT1_ANIMALS.includes(breed(p.breed).animal);
 const SIM_PRIZES = Object.fromEntries(Object.entries(PRIZES).map(([r, list]) => [r, list.filter(keepPrize)])) as Record<Rarity, Prize[]>;
+// NO_TREASURE_LEVEL=1: the treasures of levels 31-50 come as before Flo's 12/12 spread (data/parcels.ts TREASURE_LEVEL).
+// LOT4_FROM_DAY=55: the treasures of levels 31-50 only come in parcels from that day (the update's release, 08/01 = j55).
+const LOT4_TREASURES = new Set(['silkieHen', 'highlandCow', 'rainbowSheep', 'woollyPig', 'chamoisGoat', 'blueDuck', 'pinkAlpaca', 'provenceDonkey', 'greenPeacock', 'fairyRing', 'hedgehogs', 'mushroomHouse', 'owlStump', 'rainbowFountain', 'rockingHorse', 'teddyPicnic', 'candy', 'mint', 'peach', 'rainbow', 'starry', 'autumnWillow', 'blackSwans', 'circusRoulotte', 'fairyTreehouse', 'goldenFrogs', 'pumpkinCarriage', 'rainbowBouncy', 'rainbowHammock', 'rainbowUnicorn', 'starTrampoline', 'whiteSakura', 'whiteWisteria']);
+const LOT4_FROM = Number(process.env.LOT4_FROM_DAY ?? 0);
 const SIM_TREASURES = TREASURES.filter((t) => SIM_PRIZES[t.rarity].some((p) => treasureOf(p) === t.id));
 const RARITY_WEIGHTS = process.env.RARITY_WEIGHTS?.split(',').map(Number);
 const SIM_RARITIES = RARITIES.map((r, i) => ({ id: r.id, weight: RARITY_WEIGHTS?.[i] ?? r.weight }));
@@ -156,11 +160,13 @@ const PARCELS = BEFORE_28 ? PARCEL_STEPS.slice(0, 10) : PARCEL_STEPS;
 const START_MS = Date.UTC(2026, 10, 15, 12);
 const dateOf = (t: number) => START_MS + t * 60_000;
 /** The great projects (docs/ferme.md 29), given greedily from the barn like the bridge always was. */
-const SIM_PROJECTS = PROJECTS.map((p) => ({
+const SIM_PROJECTS = PROJECTS.filter((p) => !(process.env.SKIP_PROJECTS ?? '').split(',').includes(p.id)).map((p) => ({
   id: p.id, data: p, level: levelOf(p.unlock),
   stages: p.stages.map((s) => ({ items: s.items as Record<string, number>, coins: s.nuts, xp: s.xp, reward: s.reward })),
 }));
-const CART_IDS: CartId[] = ['marketCart', 'hallCart'];
+const CART_IDS: CartId[] = ['marketCart', 'hallCart', 'train'];
+/** NO_LOT4_EXTRAS=1: without the train, the pen steps and the half-way parcel (to compare). */
+const NO_LOT4_EXTRAS = !!process.env.NO_LOT4_EXTRAS;
 const FISH_WEIGHT = FISH.reduce((s, f) => s + f.weight, 0);
 
 /**
@@ -258,17 +264,26 @@ class Farm {
   /** Pens of each kind on the farm (1 to 3). */
   penCount = new Map<string, number>();
 
+  /** Pen steps bought per animal kind (docs/ferme.md 30): one place more in every pen of the kind. */
+  penSteps = new Map<string, number>();
+  penStepSpent = 0;
   /** Animals all the pens of this kind hold. */
   room(a: Animal): number {
-    return a.capacity * (this.penCount.get(a.id) ?? 1);
+    return (a.capacity + (this.penSteps.get(a.id) ?? 0)) * (this.penCount.get(a.id) ?? 1);
   }
+  /** The level a half-way parcel was last given at. */
+  halfParcel = 0;
+  trainsFilled = 0;
   hazels: number[] = [];
   fruitTrees: { tree: FruitTree; readyAt: number }[] = [];
   /** Each cart's order, and when it comes back once served or sent away. */
   carts: Record<CartId, { order: { items: Record<string, number>; value: number; since: number; parcel: boolean } | null; nextAt: number }> = {
     marketCart: { order: null, nextAt: 0 },
     hallCart: { order: null, nextAt: 0 },
+    train: { order: null, nextAt: 0 },
   };
+  /** The wagons of the train already loaded. */
+  loaded = new Set<string>();
   orders: Order[] = [];
   nextOrderAt: number[] = [];
   obstacles: Obstacle[] = [];
@@ -318,6 +333,20 @@ class Farm {
     CHARM_STEPS.forEach((step, i) => {
       if (this.charmAt[i] === undefined && this.charm >= step.min) this.charmAt[i] = now;
     });
+  }
+
+  /** Tiles the farm takes on its land: buildings, pens, fields, trees, decorations, the carts and the pond. */
+  footprint(): string {
+    const area = (id: string) => { const p = placeable(id as PlaceableId); return p.size[0] * p.size[1]; };
+    const machines = [...this.machines.values()].reduce((sum, m) => sum + area(m.type), 0);
+    const pens = ANIMALS.reduce((sum, a) => sum + (this.pens.has(a.id) ? (this.penCount.get(a.id) ?? 1) * area(a.pen) : 0), 0);
+    const fields = this.fields.length * area('field');
+    const trees = this.hazels.length * area('hazel') + this.fruitTrees.reduce((sum, t) => sum + area(t.tree.id), 0);
+    const carts = area('marketCart') + (this.done('hall') ? area('hallCart') : 0) + (this.done('station') ? area('train') : 0) + (this.done('lake') ? area('fishingPond') : 0);
+    // A treasure found twice goes to the store: one of each on the map.
+    const decos = this.placed.filter((id, i) => !placeable(id).treasure || this.placed.indexOf(id) === i).reduce((sum, id) => sum + area(id), 0);
+    const used = machines + pens + fields + trees + carts + decos;
+    return `machines ${machines}, enclos ${pens}, champs ${fields}, arbres ${trees}, charrettes/train/etang ${carts}, decos ${decos} = ${used} cases sur ${this.ownedTiles()} (${Math.round((100 * used) / this.ownedTiles())} %)`;
   }
 
   /** Land owned, in tiles (the river bank left out). */
@@ -414,7 +443,9 @@ class Farm {
       this.mail.sinceRare = rarity === 'common' ? this.mail.sinceRare + 1 : 0;
       // As the game's farmParcels.isPrizeOpen: a rare animal only comes once its kind is unlocked, a style once, a
       // decoration style once and only once its decoration is sold.
-      const prizes = SIM_PRIZES[rarity].filter((p) => (p.kind !== 'breed' || this.level >= BREED_LEVEL[p.breed])
+      const prizes = SIM_PRIZES[rarity].filter((p) => (now / MIN_PER_DAY + 1 >= LOT4_FROM || !LOT4_TREASURES.has(treasureOf(p) ?? ''))
+        && (process.env.NO_TREASURE_LEVEL || this.level >= (TREASURE_LEVEL[treasureOf(p) ?? 'gnome'] ?? 0))
+        && (p.kind !== 'breed' || this.level >= BREED_LEVEL[p.breed])
         && (p.kind !== 'style' || this.album[p.style] === undefined)
         && (p.kind !== 'decorStyle' || (this.album[p.style] === undefined && this.level >= levelOf(placeable(decorStyle(p.style).decor).unlock))));
       let pick = this.random() * prizes.reduce((sum, p) => sum + prizeWeight(p), 0);
@@ -575,6 +606,11 @@ class Farm {
       this.boosters.hourglass += reward.hourglass;
       this.mail.waiting += dataLevelReward(this.level).parcels ?? 0;
     }
+    // Past HALF_PARCEL_FROM, half-way through a level, Gaston brings a parcel (the game's halfParcelDue).
+    if (!NO_LOT4_EXTRAS && this.level >= HALF_PARCEL_FROM && this.level < MAX_LEVEL && this.halfParcel < this.level && this.xp >= XP_TO_NEXT(this.level) / 2) {
+      this.halfParcel = this.level;
+      this.mail.waiting++;
+    }
   }
 
   // -----------------------------------------------
@@ -596,7 +632,7 @@ class Farm {
     const want = new Map<string, number>();
     const need = (id: string, n: number) => want.set(id, (want.get(id) ?? 0) + n);
     for (const order of this.orders) for (const [id, n] of Object.entries(order.items)) need(id, n);
-    for (const id of CART_IDS) for (const [item, n] of Object.entries(this.carts[id].order?.items ?? {})) need(item, n);
+    for (const id of CART_IDS) for (const [item, n] of Object.entries(this.carts[id].order?.items ?? {})) if (id !== 'train' || !this.loaded.has(item)) need(item, n);
     for (const p of SIM_PROJECTS) {
       const stage = p.stages[this.projectStage[p.id] ?? 0];
       if (!stage || !this.projectOpen.has(p.id) || this.done(p.id)) continue;
@@ -697,6 +733,47 @@ class Farm {
   serveCarts(now: number): void {
     if (this.level >= CART_LEVEL) this.serveCart(now, 'marketCart');
     if (this.done('hall')) this.serveCart(now, 'hallCart');
+    if (this.done('station') && !NO_LOT4_EXTRAS && !process.env.NO_TRAIN) this.serveTrain(now);
+  }
+
+  /** The little train: three raw goods, each wagon loaded and paid as soon as the barn holds it (the game's loadWagon). */
+  serveTrain(now: number): void {
+    const rule = CARTS.train;
+    const cart = this.carts.train;
+    if (!cart.order && now >= cart.nextAt) {
+      const pool = this.orderable().filter((p) => isTrainGood(p.id as ItemId));
+      const picked = new Set<number>();
+      while (picked.size < Math.min(rule.kinds, pool.length)) picked.add(drawIndex(pool, this.random));
+      const wagon = orderBasket(this.level) * TRAIN_WAGON_ORDERS;
+      const items: Record<string, number> = {};
+      let value = 0;
+      for (const i of picked) {
+        items[pool[i].id] = Math.min(TRAIN_WAGON_MAX, Math.max(5, Math.round(wagon / pool[i].value)));
+        this.stats.note(`asked ${pool[i].id}`, 0);
+        value += items[pool[i].id] * pool[i].value;
+      }
+      cart.order = { items, value, since: now, parcel: true };
+      this.loaded.clear();
+    }
+    const order = cart.order;
+    if (!order) return;
+    const bonus = 1 + charmStep(this.charm).step.orderBonusPercent / 100;
+    for (const [id, n] of Object.entries(order.items)) {
+      if (this.loaded.has(id) || this.has(id) < n) continue;
+      this.pay({ [id]: n }, 'commandes');
+      const share = (valueOf(id as ItemId) * n) / order.value;
+      this.earn(Math.round(order.value * rule.nuts * bonus * share), 'train');
+      this.gainXp(Math.max(1, Math.round(order.value * rule.xp * share)), now, 'train');
+      this.loaded.add(id);
+    }
+    if (this.loaded.size >= Object.keys(order.items).length) {
+      this.mail.waiting++;
+      this.count('order', 1);
+      this.trainsFilled++;
+      this.stats.note('train filled', now - order.since);
+      cart.order = null;
+      cart.nextAt = now + rule.backMinutes;
+    }
   }
 
   serveCart(now: number, id: CartId): void {
@@ -875,6 +952,11 @@ class Farm {
     this.boosters.wateringCan += reward.boosters?.wateringCan ?? 0;
     this.boosters.hourglass += reward.boosters?.hourglass ?? 0;
     for (const [id, k] of Object.entries(reward.decor ?? {})) for (let i = 0; i < (k ?? 0); i++) this.placeDecor(placeable(id as PlaceableId), now);
+    for (const id of reward.styles ?? []) this.album[id] ??= now;
+    for (const id of reward.breeds ?? []) {
+      this.waitingBreeds.push(id);
+      this.album[id] ??= now;
+    }
   }
 
   /** At each visit, once the lake is done: every fish in the pond is caught (a missed one stays and is caught next). */
@@ -924,6 +1006,14 @@ class Farm {
       if (pen.length >= this.room(a) && nextAt !== undefined && nextAt <= this.level && this.coins >= a.penPrice * (copies + 1) + reserve) {
         this.coins -= a.penPrice * (copies + 1);
         this.penCount.set(a.id, copies + 1);
+      }
+      // A pen step (one place more in every pen of the kind) once all are full and no more pen can be built.
+      const step = PEN_STEPS[this.penSteps.get(a.id) ?? 0];
+      const stepPrice = step ? step.priceFactor * a.penPrice : Infinity;
+      if (!NO_LOT4_EXTRAS && !process.env.NO_PEN_STEPS && step && pen.length >= this.room(a) && a.penLevels[copies] === undefined && Math.max(step.level, a.level) <= this.level && this.coins >= stepPrice + reserve * 2 + this.cushion) {
+        this.coins -= stepPrice;
+        this.penStepSpent += stepPrice;
+        this.penSteps.set(a.id, (this.penSteps.get(a.id) ?? 0) + 1);
       }
       // A rare animal waiting for room takes the next place before a bought one.
       if (this.waitingBreeds.length) this.placeBreeds();
@@ -982,6 +1072,8 @@ class Farm {
           pen[i] = now + a.minutes;
         }
       });
+      const hungry = pen.filter((t) => t === -1).length;
+      if (hungry) this.stats.note(`hungry ${a.id}`, hungry);
     }
   }
 
@@ -1137,7 +1229,7 @@ const when = (t: number | undefined) => (t === undefined ? '   -  ' : `j${(t / M
 
 console.log(`La ferme - ${DAYS} jours max, graine ${SEED}`);
 console.log(`XP par niveau : ${Array.from({ length: MAX_LEVEL - 1 }, (_, i) => XP_TO_NEXT(i + 1)).join(' ')}`);
-const shown = process.env.ALL_LEVELS ? Array.from({ length: MAX_LEVEL - 1 }, (_, i) => i + 2) : [2, 3, 5, 7, 10, 12, 15, 20, 25, 30].filter((l) => l <= MAX_LEVEL);
+const shown = process.env.ALL_LEVELS ? Array.from({ length: MAX_LEVEL - 1 }, (_, i) => i + 2) : [2, 3, 5, 7, 10, 12, 15, 20, 25, 30, 35, 40, 45, 50].filter((l) => l <= MAX_LEVEL);
 console.log(`\n${'profil'.padEnd(32)}${shown.map((l) => `niv${l}`.padStart(8)).join('')}    pont   jeu/jour  boosters (engrais/arrosoir/sablier)`);
 // PROFILE="Reguliere (,Posee (" plays only the profiles whose name holds one of these.
 const PICKED = process.env.PROFILE ? PROFILES.filter((p) => process.env.PROFILE!.split(',').some((k) => p.name.includes(k))) : PROFILES;
@@ -1155,6 +1247,11 @@ for (const profile of PICKED) {
   console.log(`    grandes pieces : ${DECOR.filter((p) => p.showpiece).map((p) => `${p.id} ${when(farm.showpieceAt[p.id]).trim()}`).join(' · ')}`);
   const stylesBy = (l: number) => Math.max(0, ...farm.stylesAt.slice(0, l + 1).filter((n) => n !== undefined));
   console.log(`    styles : ${farm.styles.size} achetes (${Math.round(farm.styleSpent)} Eloisettes) ; au niv10 ${stylesBy(10)}, niv15 ${stylesBy(15)}, niv20 ${stylesBy(20)}, niv30 ${stylesBy(30)} ; colis : ${['cherry', 'icing', 'winter', 'golden'].map((id) => `${id} ${when(farm.album[id]).trim()}`).join(' · ')}`);
+  if (MAX_LEVEL > 31) {
+    const date = (t: number | undefined) => (t === undefined ? '-' : new Date(dateOf(t)).toISOString().slice(5, 10).split('-').reverse().join('/'));
+    console.log(`    niv 31-50 : ${[31, 35, 40, 45, 50].map((l) => `niv${l} ${date(farm.levelAt[l])}`).join(' · ')} ; enclos agrandis ${[...farm.penSteps.values()].reduce((a, b) => a + b, 0)} (${Math.round(farm.penStepSpent)} Eloisettes) ; trains remplis ${farm.trainsFilled} ; colis de mi-niveau jusqu'au niv ${farm.halfParcel || '-'}`);
+    console.log(`    place : ${farm.footprint()}`);
+  }
   if (farm.snapshot && (process.env.ELOISE || profile.keeps)) console.log('    ' + farm.snapshot);
   if (process.env.PLAY_ON || profile.keeps) {
     const lastShowpiece = DECOR.filter((p) => p.showpiece).map((p) => farm.showpieceAt[p.id]);
@@ -1183,12 +1280,13 @@ function detail(farm: Farm): string {
   ];
   // Share of the time each machine type worked, from the day its first copy was built (copies count as more time).
   const use = MACHINES.map((m) => {
-    const built = [1, 2, 3].filter((k) => count[`built ${m.id}#${k}`]).map((k) => minutes[`built ${m.id}#${k}`]);
+    const built = [1, 2, 3, 4, 5].filter((k) => count[`built ${m.id}#${k}`]).map((k) => minutes[`built ${m.id}#${k}`]);
     if (!built.length) return `${m.id} jamais`;
     const open = built.reduce((s, t) => s + (farm.endAt - t), 0);
     return `${m.id} ${Math.round((100 * (minutes[`machine ${m.id}`] ?? 0)) / open)}% x${built.length}`;
   });
   lines.push(`machines : ${use.join(', ')}`);
+  lines.push(`animaux affames (animal x tour) : ${ANIMALS.map((a) => `${a.id} ${minutes[`hungry ${a.id}`] ?? 0}`).join(', ')}`);
   const asked = Object.keys(count).filter((k) => k.startsWith('asked ')).map((k) => [k.slice(6), count[k]] as const).sort((a, b) => a[1] - b[1]);
   const refused = Object.keys(count).filter((k) => k.startsWith('refused for ')).map((k) => [k.slice(12), count[k]] as const).sort((a, b) => b[1] - a[1]);
   const neverAsked = [...new Set([...CROPS.map((c) => c.id), ...RECIPES.filter((r) => !r.feed).map((r) => r.id), ...ANIMALS.map((a) => a.product), ...FRUIT_TREES.map((t) => t.item)])].filter((id) => !count[`asked ${id}`]);

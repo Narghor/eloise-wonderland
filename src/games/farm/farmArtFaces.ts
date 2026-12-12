@@ -23,7 +23,7 @@ interface Look {
   cut: 'bun' | 'short' | 'long' | 'curly' | 'bob';
   shirt: Tones;
   apron?: boolean;
-  chest?: 'buttons' | 'check' | 'collar' | 'scarf';
+  chest?: 'buttons' | 'check' | 'collar' | 'scarf' | 'pearls';
   hat?: 'toque' | 'cap' | 'postman' | 'baker';
   hatTones?: Tones;
   beard?: Tones;
@@ -32,6 +32,8 @@ interface Look {
   flower?: boolean;
   cheek?: string;
   freckles?: boolean;
+  /** A small gold tiara over the fringe, a pink stone in its middle. */
+  tiara?: boolean;
 }
 
 /** Colours follow each villager's outfit on the map (farmPeopleArt LOOKS). */
@@ -44,6 +46,8 @@ const LOOKS: Record<PersonId, Look> = {
   capucine: { hair: ['#6a5262', '#43323f', '#2b1f28'], cut: 'bob', shirt: ['#b89ad8', '#9b7bc4', '#7f62a8'], chest: 'collar', glasses: true },
   gaston: { hair: [C.bark, C.barkDark, '#563424'], cut: 'short', shirt: ['#5a76ad', '#3f5a8f', '#2f3f6b'], chest: 'buttons', hat: 'postman', hatTones: ['#4f659b', '#2f3f6b', '#1f2a4a'] },
   pivoine: { hair: ['#c98a5a', '#a8693e', '#85502c'], cut: 'short', shirt: ['#f7a0ac', '#f27a8a', '#d95f70'], apron: true, hat: 'baker', hatTones: WHITE, cheek: '#f27a8a' },
+  // The castle's lady (docs/ferme.md 30): silver bun, a tiara, a royal blue dress and pearls.
+  hortense: { hair: ['#f6f3fa', '#d8d4e4', '#aea7c2'], cut: 'bun', shirt: ['#8fa8ec', '#5b78d0', '#4560b0'], chest: 'pearls', tiara: true },
 };
 
 // -----------------------------------------------
@@ -133,6 +137,10 @@ export function faceSprite(id: PersonId): Sprite {
     }
     if (L.chest === 'collar') for (const x of [mid - 2, mid - 1, mid + 2, mid + 3]) K.dot(x, SHOULDER_TOP, C.white);
     if (L.chest === 'scarf') K.layer(and(shoulders, box(mid - 2, SHOULDER_TOP, 6, 2)), ['#ee8b90', C.red, '#b83a4a']);
+    if (L.chest === 'pearls') {
+      [[mid - 3, SHOULDER_TOP], [mid - 2, SHOULDER_TOP + 1], [mid - 1, SHOULDER_TOP + 2], [mid, SHOULDER_TOP + 2], [mid + 1, SHOULDER_TOP + 2], [mid + 2, SHOULDER_TOP + 2], [mid + 3, SHOULDER_TOP + 1], [mid + 4, SHOULDER_TOP]]
+        .forEach(([x, y], i) => K.dot(x, y, i % 2 ? '#efe9f5' : '#ffffff'));
+    }
 
     // Ears, then the face.
     if (L.cut !== 'long' && L.cut !== 'bob') K.layer(or(blob(CX - RX, CY + 1, 1, 1.4), blob(CX + RX, CY + 1, 1, 1.4)), SKIN_TONES);
@@ -157,6 +165,14 @@ export function faceSprite(id: PersonId): Sprite {
     for (let y = H - 1; y > 0; y--) for (let x = 0; x < W; x++) if (head(x, y) && K.isOneOf(x, y, SKIN_TONES) && K.isOneOf(x, y - 1, L.hair)) K.dot(x, y, SKIN_TONES[2]);
 
     paintHat(K, L);
+    if (L.tiara) {
+      for (let x = mid - 2; x <= mid + 3; x++) K.dot(x, FRINGE - 2, x === mid - 2 ? C.goldLight : C.gold);
+      for (const x of [mid - 2, mid + 3]) K.dot(x, FRINGE - 3, C.gold);
+      K.dot(mid, FRINGE - 3, '#f06a96');
+      K.dot(mid + 1, FRINGE - 3, '#f06a96');
+      K.dot(mid, FRINGE - 4, C.goldLight);
+      K.dot(mid + 1, FRINGE - 4, C.gold);
+    }
     if (L.beard) K.layer(and(head, (x, y) => y >= MOUTH_Y - 2 || (y >= EYE_Y + 2 && (x < EYE_X[0] || x > EYE_X[1]))), L.beard);
     if (L.flower) {
       const fx = Math.floor(CX + RX);

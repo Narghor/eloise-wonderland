@@ -20,7 +20,13 @@ export const XP_TABLE: readonly number[] = [
   // Levels 20 to 29 half as long again (docs/ferme.md 29): Eloise reached level 20 on day 28; a level every 3 days
   // instead of 2, level 30 around day 57 instead of 47.
   ...Array.from({ length: 10 }, (_, i) => 31200 + 900 * i),
+  // Levels 30 to 49 (docs/ferme.md 30): from 40 200 on, each one longer than the one before, so Accro++ reaches
+  // level 50 in early May (Flo: "a game that lasts months", and 10 to 15 % more on the last levels).
+  ...Array.from({ length: 20 }, (_, i) => Math.round((40200 * 1.105 ** i) / 100) * 100),
 ];
+
+/** From this level on, Gaston brings a parcel half-way through each level (docs/ferme.md 30): the levels last days. */
+export const HALF_PARCEL_FROM = 31;
 
 export const MAX_LEVEL = XP_TABLE.length + 1;
 

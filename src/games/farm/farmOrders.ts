@@ -158,7 +158,23 @@ export const CARTS: Record<CartId, CartRule> = {
   marketCart: { kinds: 3, goods: [6, 9], nuts: 2.2, xp: 0.45, parcelChance: 0.35, backMinutes: 180 },
   // The hall's: a bigger load, longer away, always with a parcel; little XP, so the levels keep their pace.
   hallCart: { kinds: 4, goods: [12, 16], nuts: 2.4, xp: 0.25, parcelChance: 1, backMinutes: 360 },
+  // The little train (docs/ferme.md 30): three wagons of raw goods, each loaded and paid on its own, a parcel once
+  // all three are; `goods` is unused, a wagon holds TRAIN_WAGON_ORDERS average board orders of its good.
+  train: { kinds: 3, goods: [0, 0], nuts: 1.9, xp: 0.3, parcelChance: 1, backMinutes: 480 },
 };
+
+/** A wagon holds goods worth this many average board orders. */
+export const TRAIN_WAGON_ORDERS = 2.2;
+/** A wagon never asks more than this of one good. */
+export const TRAIN_WAGON_MAX = 100;
+/** The two staples every kitchen needs: never by the wagonload. */
+const NOT_BY_TRAIN: readonly ItemId[] = ['egg', 'milk'];
+
+/** What goes by train: the animals' products but the staples, fruit, fish; never a crop nor what a machine makes. */
+export function isTrainGood(id: ItemId): boolean {
+  if (NOT_BY_TRAIN.includes(id)) return false;
+  return ANIMALS.some((a) => a.product === id) || Object.values(TREE_YIELDS).some((y) => 'item' in y.gives && y.gives.item === id) || FISH.some((f) => f.id === id);
+}
 
 export const CART_NUTS = CARTS.marketCart.nuts;
 export const CART_XP = CARTS.marketCart.xp;
@@ -177,6 +193,7 @@ export function refillCart(save: FarmSave, now: number, random: () => number = M
 
 /** Several kinds (fewer early on), the market's worth about three board orders, the hall's about six. */
 export function rollCart(save: FarmSave, random: () => number, id: CartId = 'marketCart'): CartOrder {
+  if (id === 'train') return rollTrain(save, random);
   const rule = CARTS[id];
   const pool = orderable(save);
   const kinds = Math.min(rule.kinds, pool.length);
@@ -198,6 +215,11 @@ export function deliverCart(save: FarmSave, now: number, id: CartId = 'marketCar
   const cart = cartOf(save, id);
   const order = cart.order;
   if (!order || !hasItems(save, order.items)) return null;
+  if (id === 'train') {
+    // Every wagon still empty, each paid as it is loaded.
+    for (const itemId of Object.keys(order.items) as ItemId[]) if (!order.loaded?.includes(itemId)) loadWagon(save, now, itemId);
+    return order;
+  }
   takeItems(save, order.items);
   cart.order = null;
   cart.nextAt = now + CARTS[id].backMinutes * MINUTE_MS;
@@ -216,4 +238,62 @@ export function sendCartAway(save: FarmSave, now: number, id: CartId = 'marketCa
   cart.order = null;
   cart.nextAt = now + CART_SENT_AWAY_MINUTES * MINUTE_MS;
   return true;
+}
+// -----------------------------------------------
+// THE LITTLE TRAIN (docs/ferme.md 30): three wagons, one raw good each, loaded one at a time
+// -----------------------------------------------
+// What piles up in the barn (feathers, goat's milk, truffles, honey, fruit, fish) goes by the wagonload: each wagon is
+// paid when it is loaded, the third one brings a parcel and sends the train away until it comes back.
+
+/** The goods the farm has that go by train (isTrainGood). */
+export function trainPool(save: FarmSave): ItemId[] {
+  return orderable(save).filter(isTrainGood);
+}
+
+function rollTrain(save: FarmSave, random: () => number): CartOrder {
+  const rule = CARTS.train;
+  const pool = trainPool(save);
+  const picked = new Set<ItemId>();
+  while (picked.size < Math.min(rule.kinds, pool.length)) picked.add(drawItem(pool, random));
+  const wagon = orderBasket(save.level) * TRAIN_WAGON_ORDERS;
+  const items: Partial<Record<ItemId, number>> = {};
+  for (const id of picked) items[id] = Math.min(TRAIN_WAGON_MAX, Math.max(5, Math.round(wagon / item(id).value)));
+  const value = Object.entries(items).reduce((s, [id, n]) => s + item(id as ItemId).value * (n ?? 0), 0);
+  return {
+    items,
+    nuts: Math.round(value * rule.nuts * (1 + charmStep(charm(save)).step.orderBonusPercent / 100)),
+    xp: Math.max(1, Math.round(value * rule.xp)),
+    parcel: true,
+    loaded: [],
+  };
+}
+
+/** What one wagon pays: the train's pay, shared by the value each wagon carries. */
+export function wagonPay(order: CartOrder, id: ItemId): { nuts: number; xp: number } {
+  const value = (k: ItemId) => item(k).value * (order.items[k] ?? 0);
+  const total = (Object.keys(order.items) as ItemId[]).reduce((s, k) => s + value(k), 0);
+  const share = total > 0 ? value(id) / total : 0;
+  return { nuts: Math.round(order.nuts * share), xp: Math.max(1, Math.round(order.xp * share)) };
+}
+
+/** Loads one wagon of the train: paid at once; the last one brings the parcel and sends the train away. */
+export function loadWagon(save: FarmSave, now: number, id: ItemId): { nuts: number; xp: number; last: boolean } | null {
+  const cart = save.train;
+  const order = cart.order;
+  const n = order?.items[id];
+  if (!order || !n || order.loaded?.includes(id) || !hasItems(save, { [id]: n })) return null;
+  takeItems(save, { [id]: n });
+  emit(save, { type: 'deliver', target: id, count: n });
+  const paid = wagonPay(order, id);
+  earn(save, paid.nuts);
+  gainXp(save, paid.xp);
+  (order.loaded ??= []).push(id);
+  const last = order.loaded.length >= Object.keys(order.items).length;
+  if (last) {
+    emit(save, { type: 'order', target: 'train', count: 1 });
+    pay(save, { parcels: 1 });
+    cart.order = null;
+    cart.nextAt = now + CARTS.train.backMinutes * MINUTE_MS;
+  }
+  return { ...paid, last };
 }

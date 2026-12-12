@@ -14,7 +14,7 @@ type RoofTones = readonly [string, string, string, string];
 type ThreeTones = readonly [string, string, string];
 
 /** A touch painted over the repainted drawing (farmArtStyles.ts). */
-export type StyleTouch = 'snow' | 'icing' | 'petals' | 'sparkle';
+export type StyleTouch = 'snow' | 'icing' | 'petals' | 'sparkle' | 'ivy' | 'hearts' | 'stars' | 'rainbow' | 'falu' | 'timber' | 'lace' | 'stripes' | 'royal';
 
 export interface BuildingStyle {
   id: StyleId;
@@ -22,6 +22,8 @@ export interface BuildingStyle {
   roof?: RoofTones;
   wood?: ThreeTones;
   stone?: ThreeTones;
+  /** Light, base, dark: the walls under the roofs (plaster, boards, a shed's planks), found by farmArtStyles. */
+  wall?: ThreeTones;
   touch?: StyleTouch;
   /** A shop style: from which level it is sold. None: a treasure style, found in parcels (data/parcels.ts PRIZES). */
   unlock?: Unlock;
@@ -37,6 +39,16 @@ export const STYLES: readonly BuildingStyle[] = [
   { id: 'icing', name: 'Sucre glace', roof: ['#fffaf2', '#f6efe4', '#e6dccd', '#cfc3b1'], wood: ['#d9935a', '#b8703c', '#94552a'], stone: ['#d9935a', '#b8703c', '#94552a'], touch: 'icing' },
   { id: 'winter', name: 'Hiver', touch: 'snow' },
   { id: 'golden', name: 'Doré', roof: ['#fff1b0', '#f2c94c', '#d9a339', '#b07d22'], wood: ['#fbe38a', '#e8b54a', '#c48f2c'], touch: 'sparkle' },
+  // Levels 31 to 50 (docs/ferme.md 30): three more in the shop, five more in the parcels, the castle's Royal.
+  { id: 'scandinavian', name: 'Scandinave', unlock: atLevel(35), roof: ['#7d8089', '#565962', '#41434b', '#2f3036'], wood: ['#ffffff', '#eef0f2', '#cdd2d8'], stone: ['#e4e6ea', '#c6cad1', '#a3a8b1'], wall: ['#d9604f', '#b8443a', '#93332c'], touch: 'falu' },
+  { id: 'halfTimber', name: 'Colombages', unlock: atLevel(41), roof: ['#d9917a', '#b5654e', '#924c3a', '#71392b'], wood: ['#8a5a3e', '#6b412b', '#4f2e1f'], stone: ['#f0c9b0', '#d9a68a', '#b9836a'], wall: ['#fffaee', '#f6ead0', '#e0cfac'], touch: 'timber' },
+  { id: 'cottage', name: 'Cottage', unlock: atLevel(47), roof: ['#a8bcd2', '#7790ad', '#5c7593', '#455b77'], wood: ['#eed9b4', '#d2b48a', '#ad8f65'], stone: ['#f5dca8', '#e0bb78', '#bb9452'], wall: ['#fae6b6', '#edcf92', '#cfaa68'], touch: 'ivy' },
+  { id: 'peach', name: 'Pêche', roof: ['#ffdcc6', '#ffb490', '#ec9370', '#c97456'], wood: ['#fff2e4', '#f7dbc4', '#e0bb9e'], stone: ['#fff5ec', '#f8e2d0', '#e4c5ad'], wall: ['#fff4ea', '#ffe5d3', '#f2c9ae'], touch: 'lace' },
+  { id: 'mint', name: 'Menthe à l’eau', roof: ['#c9f5e2', '#8fdcbc', '#62c09c', '#46a07e'], wood: ['#ffffff', '#eef5f1', '#cfe0d6'], stone: ['#f5fbf8', '#ddeee5', '#bcd6c8'], wall: ['#ffffff', '#f3fbf7', '#d3ebe0'], touch: 'stripes' },
+  { id: 'candy', name: 'Bonbon', roof: ['#ffd3e4', '#ff9ec4', '#e872a4', '#c45284'], wood: ['#cdf3e4', '#96dcc1', '#6abd9f'], stone: ['#fffafc', '#f8e5ef', '#e4c6d6'], wall: ['#fff6fa', '#ffe6f0', '#f2c4d8'], touch: 'hearts' },
+  { id: 'starry', name: 'Nuit étoilée', roof: ['#5568c0', '#35459a', '#26337a', '#1a245c'], wood: ['#c6cbf0', '#989fd8', '#737bba'], stone: ['#ecedf9', '#d2d4ef', '#acafd8'], wall: ['#eef0ff', '#dadff8', '#b7bde6'], touch: 'stars' },
+  { id: 'rainbow', name: 'Arc-en-ciel', roof: ['#ffffff', '#f6f1fb', '#e6ddf2', '#d0c4e4'], wood: ['#ece0fb', '#c9b0f0', '#a68bd4'], stone: ['#fffaf2', '#f3edf9', '#ded3ec'], wall: ['#ffffff', '#fbf7ff', '#e6dcf4'], touch: 'rainbow' },
+  { id: 'royal', name: 'Royal', roof: ['#8195ec', '#4a5cc9', '#3644a2', '#26307c'], wood: ['#fff1b0', '#f2c94c', '#d9a339'], stone: ['#ffffff', '#f0eef6', '#d6d2e2'], wall: ['#fffdf6', '#f6f0e2', '#ddd2bb'], touch: 'royal' },
 ];
 
 export const STYLE_IDS = STYLES.map((s) => s.id);
@@ -84,6 +96,19 @@ export const DECOR_STYLES: readonly DecorStyle[] = [
   { id: 'flowerSwing', name: 'Balancelle fleurie', decor: 'porchSwing' },
   { id: 'wishingWell', name: 'Puits aux souhaits', decor: 'well' },
   { id: 'lotusPond', name: 'Bassin aux lotus', decor: 'lilyPond' },
+  // Levels 31 to 50 (docs/ferme.md 30).
+  { id: 'rainbowUnicorn', name: 'Licorne arc-en-ciel', decor: 'unicornStatue' },
+  { id: 'starTrampoline', name: 'Trampoline étoilé', decor: 'trampoline' },
+  { id: 'whiteWisteria', name: 'Glycine blanche', decor: 'wisteria' },
+  { id: 'goldenFrogs', name: 'Grenouilles d’or', decor: 'frogFountain' },
+  { id: 'whiteSakura', name: 'Cerisier aux fleurs blanches', decor: 'sakura' },
+  { id: 'blackSwans', name: 'Cygnes noirs', decor: 'swanLake' },
+  { id: 'rainbowBouncy', name: 'Château gonflable arc-en-ciel', decor: 'bouncyCastle' },
+  { id: 'rainbowHammock', name: 'Hamac arc-en-ciel', decor: 'hammock' },
+  { id: 'pumpkinCarriage', name: 'Carrosse citrouille', decor: 'carriage' },
+  { id: 'circusRoulotte', name: 'Roulotte de cirque', decor: 'roulotte' },
+  { id: 'fairyTreehouse', name: 'Cabane des fées', decor: 'treehouse' },
+  { id: 'autumnWillow', name: 'Saule d’automne', decor: 'weepingWillow' },
 ];
 
 export const DECOR_STYLE_IDS = DECOR_STYLES.map((s) => s.id);

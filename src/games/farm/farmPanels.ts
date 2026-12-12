@@ -1,7 +1,7 @@
 import { el } from '../../dom';
-import { ANIMALS, PEN_CAPACITY } from './data/animals';
+import { ANIMALS, PEN_STEPS } from './data/animals';
 import { BREED_IDS, PITY, TREASURES, breed, rarityName } from './data/parcels';
-import { hasRareLooks, placeableBreeds, waitingBreedHint } from './farmParcels';
+import { hasRareLooks, placeableBreeds, treasureLevel, waitingBreedHint } from './farmParcels';
 import { BOOSTERS, booster } from './data/boosters';
 import { CROPS, crop } from './data/crops';
 import { dailyChestReward, dailyTaskReward } from './data/daily';
@@ -20,8 +20,8 @@ import { DECOR_STYLE_IDS, STYLE_IDS, decorStyle, style } from './data/styles';
 import { STYLE_HOW } from './farmStylePicker';
 import { animalSprite, boosterIcon, breedSprite, faceSprite, parcelSprite, fieldSprite, treeSprite, itemIcon, objectSprite, spriteImage, styleShowcase, uiIcon, type Sprite } from './farmArt';
 import type { SheetId } from './farmHud';
-import { buyRefusal, capOf, decorShopList, parcelOffers, priceOf, type ParcelOffer } from './farmMap';
-import { canDeliver } from './farmOrders';
+import { buyRefusal, capOf, decorShopList, parcelOffers, penSize, priceOf, type ParcelOffer } from './farmMap';
+import { canDeliver, wagonPay } from './farmOrders';
 import { barnGroups, whereFrom } from './farmBarn';
 import {
   animalsLeftOut,
@@ -30,6 +30,7 @@ import {
   machineRecipes,
   mealReadyAt,
   nextAnimalPrice,
+  nextPenStep,
   nextSlotPrice,
   penAnimal,
   pendingJobs,
@@ -80,6 +81,9 @@ export interface FarmUi {
   feed(pen: PlacedObject): void;
   deliverCart(id: CartId): void;
   sendCartAway(id: CartId): void;
+  /** Loads one wagon of the train with its good. */
+  loadWagon(itemId: ItemId): void;
+  buyPenStep(pen: PenId): void;
   buyAnimal(pen: PlacedObject): void;
   clear(object: PlacedObject): void;
   buyParcel(parcel: number): void;
@@ -248,7 +252,7 @@ export function penBubble(ui: FarmUi, pen: PlacedObject): Node[] {
   const next = mealReadyAt(pen, now);
   const leftOut = animalsLeftOut(pen);
   const feed = have(ui.save, a.feed);
-  const capacity = PEN_CAPACITY[pen.type as PenId];
+  const capacity = penSize(ui.save, pen.type as PenId);
   const lines: HTMLElement[] = [];
   if (count === 0) lines.push(el('p', { text: `Pas encore de ${a.plural.toLowerCase()} ici : adoptes-en ${a.feminine ? 'une' : 'un'} !` }));
   if (ready > 0) lines.push(line(itemIcon(a.product), `${itemCount(a.product, ready)} à ramasser`, '', 'ok'));
@@ -373,6 +377,7 @@ export function mailboxBubble(ui: FarmUi): Node[] {
 
 /** A cart: its big order line by line, or when it comes back. */
 export function cartBubble(ui: FarmUi, id: CartId): Node[] {
+  if (id === 'train') return trainBubble(ui);
   const hall = id === 'hallCart';
   const cart = cartOf(ui.save, id);
   const order = cart.order;
@@ -392,6 +397,29 @@ export function cartBubble(ui: FarmUi, id: CartId): Node[] {
       button(['Livrer'], () => ui.deliverCart(id), { disabled: !ready }),
       button(['Renvoyer'], () => ui.sendCartAway(id), { ghost: true }),
     ),
+  ];
+}
+
+/** The little train: one wagon per good, each loaded and paid on its own; the last one brings a parcel. */
+function trainBubble(ui: FarmUi): Node[] {
+  const train = ui.save.train;
+  const order = train.order;
+  const title = el('h3', { text: 'Le petit train' });
+  if (!order) return [title, el('p', {}, 'Il est parti livrer la ville. Il revient en gare ', timeLeft(train.nextAt, ui.now()), ' avec trois wagons à remplir.')];
+  const wanted = Object.entries(order.items) as [ItemId, number][];
+  const lines = wanted.map(([id, n]) => {
+    const loaded = order.loaded?.includes(id) ?? false;
+    const enough = have(ui.save, id) >= n;
+    const pay = wagonPay(order, id);
+    const end = loaded ? 'chargé ✓' : button([`Charger · +${pay.nuts}`, nut(1)], () => ui.loadWagon(id), { disabled: !enough });
+    return line(itemIcon(id), loaded ? itemCount(id, n) : `${itemCount(id, n)} (${Math.min(have(ui.save, id), n)} / ${n})`, end, loaded || enough ? 'ok' : 'missing');
+  });
+  return [
+    title,
+    el('p', { text: 'Chaque wagon se charge et se paie à part, sans se presser : le train n’expire jamais. Le dernier wagon chargé apporte un colis de Gaston.' }),
+    el('div', { class: 'farm-lines' }, ...lines),
+    el('p', { class: 'farm-note', text: `En tout : ${order.nuts} Éloisettes et ${order.xp} XP, plus un colis.` }),
+    button(['Renvoyer'], () => ui.sendCartAway('train'), { ghost: true, disabled: (order.loaded?.length ?? 0) > 0 }),
   ];
 }
 
@@ -671,6 +699,8 @@ function albumSheet(ui: FarmUi): Node[] {
       el('div', { class: 'farm-art' }, img(sprite, scale)),
       el('span', { text: found ? name : '???' }),
       el('small', { class: 'farm-rarity-tag', text: rarityName(t.rarity) }),
+      // Not in the parcels yet: the level to aim for.
+      ...(!found && treasureLevel(t.id) > ui.save.level ? [el('small', { class: 'farm-treasure-level', text: `Dès le niveau ${treasureLevel(t.id)}` })] : []),
     );
   });
   return [
@@ -742,7 +772,7 @@ function animalsShop(ui: FarmUi): Node[] {
   const save = ui.save;
   const cards = ANIMALS.map((a) => {
     const pens = save.objects.filter((o) => o.type === a.pen);
-    const pen = pens.find((o) => o.animals!.length < PEN_CAPACITY[a.pen]);
+    const pen = pens.find((o) => o.animals!.length < penSize(save, a.pen));
     const open = isUnlocked(save, a.unlock);
     const cost = pen ? nextAnimalPrice(save, pen) : a.price;
     let foot: HTMLElement;
@@ -781,6 +811,26 @@ function animalsShop(ui: FarmUi): Node[] {
     ...(waiting.length > 0 ? [el('p', { class: 'farm-subtitle', text: 'Trouvées dans les colis' }), ...waiting] : []),
     el('div', { class: 'farm-shop' }, ...cards),
     el('p', { class: 'farm-note', text: 'Un nouvel animal arrive affamé : nourris-le d’un tap sur son enclos.' }),
+    ...penStepRows(ui),
+  ];
+}
+
+/** "Agrandir les enclos": one more place in every pen of a kind, from level 33. */
+function penStepRows(ui: FarmUi): Node[] {
+  const save = ui.save;
+  if (save.level < PEN_STEPS[0].level) return [];
+  const rows = ANIMALS.filter((a) => isUnlocked(save, a.unlock)).map((a) => {
+    const next = nextPenStep(save, a.pen);
+    const size = penSize(save, a.pen);
+    const text = `${placeable(a.pen).name} : ${size} places`;
+    if (!next) return line(animalSprite(a.id, 0), text, 'au plus grand', 'ok');
+    if (save.level < next.level) return line(animalSprite(a.id, 0), text, el('span', { class: 'farm-price' }, img(uiIcon('lock'), 1), `niveau ${next.level}`));
+    return line(animalSprite(a.id, 0), text, button(['+1 place · ', price(next.price, save.nuts < next.price)], () => ui.buyPenStep(a.pen), { disabled: save.nuts < next.price }));
+  });
+  return [
+    el('p', { class: 'farm-subtitle', text: 'Agrandir les enclos' }),
+    el('p', { class: 'farm-note', text: `Une place de plus dans tous les enclos de ce genre, sans prendre de terrain. Deux agrandissements par enclos : au niveau ${PEN_STEPS[0].level}, puis au niveau ${PEN_STEPS[1].level}.` }),
+    el('div', { class: 'farm-lines' }, ...rows),
   ];
 }
 

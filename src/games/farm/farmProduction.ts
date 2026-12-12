@@ -1,4 +1,4 @@
-import { animalOfPen, animalPrice, type Animal } from './data/animals';
+import { PEN_STEPS, animalOfPen, animalPrice, type Animal } from './data/animals';
 import { crop } from './data/crops';
 import { item } from './data/items';
 import { MAX_QUEUE, RECIPES, queueSlotPrice, recipe, type Recipe } from './data/machines';
@@ -98,9 +98,27 @@ export function nextAnimalPrice(save: FarmSave, pen: PlacedObject): number {
 /** A new animal arrives hungry: it eats at the pen's next meal. */
 export function buyAnimal(save: FarmSave, pen: PlacedObject): boolean {
   const a = penAnimal(pen);
-  if (!isUnlocked(save, a.unlock) || penRoom(pen) <= 0 || !spend(save, nextAnimalPrice(save, pen))) return false;
+  if (!isUnlocked(save, a.unlock) || penRoom(save, pen) <= 0 || !spend(save, nextAnimalPrice(save, pen))) return false;
   pen.animals!.push(null);
   emit(save, { type: 'buy', target: a.id, kind: 'animal', count: 1 });
+  return true;
+}
+
+/** The next step to enlarge every pen of this kind (docs/ferme.md 30): its level, its price; null once all are taken. */
+export function nextPenStep(save: FarmSave, pen: PenId): { step: number; level: number; price: number } | null {
+  const step = save.penSteps[pen] ?? 0;
+  const rule = PEN_STEPS[step];
+  if (!rule) return null;
+  const own = animalOfPen(pen).unlock;
+  return { step: step + 1, level: Math.max(rule.level, 'level' in own ? own.level : 1), price: rule.priceFactor * placeable(pen).price };
+}
+
+/** Enlarges every pen of this kind by one place; false when not open yet, all taken, or too dear. */
+export function buyPenStep(save: FarmSave, pen: PenId): boolean {
+  const next = nextPenStep(save, pen);
+  if (!next || save.level < next.level || !isUnlocked(save, animalOfPen(pen).unlock) || !spend(save, next.price)) return false;
+  save.penSteps[pen] = next.step;
+  emit(save, { type: 'buy', target: `penStep:${pen}`, kind: 'penStep', count: 1 });
   return true;
 }
 

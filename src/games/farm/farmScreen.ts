@@ -14,7 +14,7 @@ import { breed } from './data/parcels';
 import { person } from './data/people';
 import { placeable } from './data/placeables';
 import { project } from './data/projects';
-import type { BoosterId, BreedId, CartId, CropId, ItemId, PlaceableId, ProjectId } from './data/types';
+import type { BoosterId, BreedId, CartId, CropId, ItemId, PenId, PlaceableId, ProjectId } from './data/types';
 import { CART_IDS } from './data/placeables';
 import { refillPond } from './farmFishing';
 import { boosterIcon, itemIcon, uiIcon } from './farmArt';
@@ -27,7 +27,7 @@ import { FARM_HELP } from './farmHelp';
 import { FarmHud, type SheetId } from './farmHud';
 import { buyParcel, clearObstacle, ensureGifts, ensureMailbox, newFarm, parcelOffers } from './farmMap';
 import { FarmMusic, musicVolume } from './farmMusic';
-import { deliver, deliverCart, refillCart, refillOrders, refuse, sendCartAway } from './farmOrders';
+import { deliver, deliverCart, loadWagon, refillCart, refillOrders, refuse, sendCartAway } from './farmOrders';
 import {
   fieldBubble,
   machineBubble,
@@ -49,6 +49,7 @@ import { deliverMail, placeWaitingBreed, restyleAnimal } from './farmParcels';
 import {
   awayNews,
   buyAnimal,
+  buyPenStep,
   buySlot,
   collectMachine,
   collectPen,
@@ -279,7 +280,7 @@ class FarmScreen implements FarmUi {
     for (const id of CART_IDS) {
       if (!refillCart(this.save, now, Math.random, id)) continue;
       saveFarm(this.save);
-      this.toast(id === 'hallCart' ? 'La charrette de la halle est là, avec une très grosse commande !' : 'La charrette du marché est de retour, avec une grosse commande !');
+      this.toast(id === 'train' ? 'Tchou-tchou ! Le petit train entre en gare : trois wagons à remplir.' : id === 'hallCart' ? 'La charrette de la halle est là, avec une très grosse commande !' : 'La charrette du marché est de retour, avec une grosse commande !');
     }
     if (refillPond(this.save, now) > 0) saveFarm(this.save);
     this.hud.refresh(this.save);
@@ -299,6 +300,7 @@ class FarmScreen implements FarmUi {
     for (const n of notices) {
       if (n.kind === 'task') this.toast(`Tâche du jour faite : ${n.text} ✓`);
       else if (n.kind === 'medal') this.toast(`Médaille ${['de bronze', 'd’argent', 'd’or'][n.tier]} : ${n.name} !`);
+      else if (n.kind === 'half') this.toast(`À mi-chemin du niveau ${n.level + 1} : Gaston t’apporte un colis !`);
       else if (n.kind === 'level') this.dialogs.level(n);
       else if (n.kind === 'project') this.dialogs.say(n.project.who, n.project.name, `${n.project.intro} À la clé : ${n.project.opens}. Tout est dans Quêtes, onglet Grands projets.`, 'On s’y met !');
       else this.dialogs.say(n.quest.who, n.quest.title, n.quest.intro, 'D’accord !');
@@ -655,6 +657,13 @@ class FarmScreen implements FarmUi {
     this.commit();
   }
 
+  buyPenStep(pen: PenId): void {
+    if (!buyPenStep(this.save, pen)) return this.toast('Pas assez d’Éloisettes.');
+    playFanfare();
+    this.toast(`${placeable(pen).name} : une place de plus dans chacun !`);
+    this.commit();
+  }
+
   queue(machine: PlacedObject, id: ItemId): void {
     if (!queueRecipe(this.save, machine, id, Date.now())) return;
     playClack();
@@ -730,12 +739,26 @@ class FarmScreen implements FarmUi {
     playCoinLand('small');
     this.closeBubble();
     this.feedback.rainNuts(Math.min(12, 4 + Math.floor(order.nuts / 30)));
-    this.toast(`La charrette repart ${id === 'hallCart' ? 'à la halle' : 'au marché'} : +${order.nuts} Éloisettes, +${order.xp} XP${order.parcel ? ', et un colis !' : ''}`);
+    this.toast(`${id === 'train' ? 'Le train repart' : `La charrette repart ${id === 'hallCart' ? 'à la halle' : 'au marché'}`} : +${order.nuts} Éloisettes, +${order.xp} XP${order.parcel ? ', et un colis !' : ''}`);
+    this.commit();
+  }
+
+  loadWagon(id: ItemId): void {
+    const paid = loadWagon(this.save, Date.now(), id);
+    if (!paid) return;
+    playCoinLand('small');
+    this.feedback.rainNuts(Math.min(10, 3 + Math.floor(paid.nuts / 30)));
+    if (paid.last) {
+      playFanfare();
+      this.closeBubble();
+      this.toast(`Tchou-tchou, le train est plein et repart ! +${paid.nuts} Éloisettes, +${paid.xp} XP, et un colis !`);
+    } else this.toast(`Wagon chargé : +${paid.nuts} Éloisettes, +${paid.xp} XP`);
     this.commit();
   }
 
   sendCartAway(id: CartId): void {
-    this.dialogs.choose('Renvoyer la charrette ?', 'Elle repart sans rien et revient dans une heure avec une autre commande.', [
+    const train = id === 'train';
+    this.dialogs.choose(train ? 'Renvoyer le train ?' : 'Renvoyer la charrette ?', train ? 'Il repart à vide et revient dans une heure avec d’autres wagons.' : 'Elle repart sans rien et revient dans une heure avec une autre commande.', [
       { label: 'La renvoyer', act: () => this.act(() => {
         sendCartAway(this.save, Date.now(), id);
         this.closeBubble();

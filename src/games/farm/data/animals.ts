@@ -34,6 +34,10 @@ export const ANIMALS: readonly Animal[] = [
   { id: 'goat', feminine: true, name: 'Chèvre', plural: 'Chèvres', pen: 'goatShed', unlock: atLevel(16), price: 150, feed: 'goatFeed', minutes: 90, product: 'goatMilk', xp: 3 },
   { id: 'duck', feminine: false, name: 'Canard', plural: 'Canards', pen: 'duckPond', unlock: atLevel(19), price: 170, feed: 'duckFeed', minutes: 150, product: 'feather', xp: 4 },
   { id: 'rabbit', feminine: false, name: 'Lapin', plural: 'Lapins', pen: 'hutch', unlock: atLevel(23), price: 220, feed: 'rabbitFeed', minutes: 240, product: 'angora', xp: 6 },
+  // Levels 31 to 50 (docs/ferme.md 30).
+  { id: 'alpaca', feminine: false, name: 'Alpaga', plural: 'Alpagas', pen: 'alpacaPen', unlock: atLevel(33), price: 260, feed: 'alpacaFeed', minutes: 180, product: 'alpacaWool', xp: 6 },
+  { id: 'donkey', feminine: true, name: 'Ânesse', plural: 'Ânesses', pen: 'donkeyStable', unlock: atLevel(39), price: 300, feed: 'donkeyFeed', minutes: 150, product: 'donkeyMilk', xp: 5 },
+  { id: 'peacock', feminine: false, name: 'Paon', plural: 'Paons', pen: 'peacockAviary', unlock: atLevel(46), price: 380, feed: 'peacockFeed', minutes: 300, product: 'peacockFeather', xp: 8 },
 ];
 
 export const ANIMAL_IDS = ANIMALS.map((a) => a.id);
@@ -51,4 +55,19 @@ export function animalPrice(a: Animal, owned: number): number {
 }
 
 /** Animals one pen holds. */
-export const PEN_CAPACITY: Record<PenId, number> = { coop: 6, cowshed: 5, sheepfold: 5, pigsty: 5, hive: 4, goatShed: 5, duckPond: 6, hutch: 6 };
+export const PEN_CAPACITY: Record<PenId, number> = { coop: 6, cowshed: 5, sheepfold: 5, pigsty: 5, hive: 4, goatShed: 5, duckPond: 6, hutch: 6, alpacaPen: 5, donkeyStable: 5, peacockAviary: 4 };
+
+/**
+ * Bigger pens (docs/ferme.md 30): per kind of animal, each step adds a place to every pen of that kind, so the farm
+ * grows without taking more ground. A step costs `priceFactor` times the pen's price, from its level (and never before
+ * the animal itself).
+ */
+export const PEN_STEPS: readonly { level: number; priceFactor: number }[] = [
+  { level: 33, priceFactor: 50 },
+  { level: 41, priceFactor: 130 },
+];
+
+/** Animals a pen holds once its kind has taken `steps` steps. */
+export function penCapacity(pen: PenId, steps: number): number {
+  return PEN_CAPACITY[pen] + steps;
+}

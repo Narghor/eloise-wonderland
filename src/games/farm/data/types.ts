@@ -27,22 +27,38 @@ export type ItemId =
   // A use for the wool (docs/ferme.md 28).
   | 'feltSlippers' | 'feltSheep' | 'woolRug'
   // Caught in the lake's pond, and what they cook into (docs/ferme.md 29).
-  | 'perch' | 'trout' | 'crayfish' | 'fishPie' | 'troutGalette' | 'crayfishOmelette';
+  | 'perch' | 'trout' | 'crayfish' | 'fishPie' | 'troutGalette' | 'crayfishOmelette'
+  // Levels 31 to 50 (docs/ferme.md 30).
+  | Lot4ItemId;
+
+/** What levels 31 to 50 grow, raise and make (docs/ferme.md 30). */
+export type Lot4ItemId =
+  | 'potato' | 'cacao' | 'mint' | 'rose' | 'watermelon' | 'lemon' | 'peach'
+  | 'alpacaWool' | 'donkeyMilk' | 'peacockFeather' | 'alpacaFeed' | 'donkeyFeed' | 'peacockFeed'
+  | 'sunflowerOil' | 'fries' | 'candyApple' | 'goatMilkSoap' | 'chocolate' | 'chocolateCrepe' | 'alpacaHat' | 'chocolateIce'
+  | 'lemonade' | 'hotChocolate' | 'popcorn' | 'fishSticks' | 'alpacaPoncho' | 'mintSyrup' | 'mintIce' | 'fishAndChips'
+  | 'honeyRocher' | 'featherHat' | 'tortilla' | 'donkeyMilkSoap' | 'croissant' | 'chocolateBun' | 'truffleMash' | 'lemonTart'
+  | 'roseWater' | 'lavenderPerfume' | 'peachSmoothie' | 'eclair' | 'donkeyCream' | 'peachTart' | 'watermelonSorbet' | 'macarons'
+  | 'kite' | 'peacockFan' | 'teddyBear' | 'ballGown' | 'flowerPerfume' | 'croquembouche';
 
 /** What bites at the pond; the golden fish is let go for Eloisettes, it never reaches the barn. */
 export type FishId = 'perch' | 'trout' | 'crayfish' | 'goldenFish';
 
-export type CropId = 'wheat' | 'corn' | 'carrot' | 'tomato' | 'strawberry' | 'sunflower' | 'pumpkin' | 'cotton' | 'beet' | 'blueberry' | 'lavender';
+export type CropId = 'wheat' | 'corn' | 'carrot' | 'tomato' | 'strawberry' | 'sunflower' | 'pumpkin' | 'cotton' | 'beet' | 'blueberry' | 'lavender'
+  | 'potato' | 'cacao' | 'mint' | 'rose' | 'watermelon';
 
-export type AnimalId = 'chicken' | 'cow' | 'sheep' | 'pig' | 'bee' | 'goat' | 'duck' | 'rabbit';
+export type AnimalId = 'chicken' | 'cow' | 'sheep' | 'pig' | 'bee' | 'goat' | 'duck' | 'rabbit' | 'alpaca' | 'donkey' | 'peacock';
 
 export type MachineId =
   | 'mill' | 'bakery' | 'dairy' | 'spinning' | 'cookiery'
   | 'refinery' | 'press' | 'jamKitchen' | 'candyShop' | 'sewing' | 'iceCream' | 'soapWorks' | 'creperie'
-  | 'omelettery' | 'feltWorks';
-export type PenId = 'coop' | 'cowshed' | 'sheepfold' | 'pigsty' | 'hive' | 'goatShed' | 'duckPond' | 'hutch';
+  | 'omelettery' | 'feltWorks'
+  | Lot4MachineId;
+export type Lot4MachineId = 'friery' | 'chocolatier' | 'lemonade' | 'patisserie' | 'perfumery' | 'toyWorkshop';
+export type PenId = 'coop' | 'cowshed' | 'sheepfold' | 'pigsty' | 'hive' | 'goatShed' | 'duckPond' | 'hutch' | Lot4PenId;
+export type Lot4PenId = 'alpacaPen' | 'donkeyStable' | 'peacockAviary';
 /** `appleTree` is the old decorative apple tree's id (a DecorId): the fruit tree is `apple`. */
-export type TreeId = 'hazel' | 'apple' | 'cherry';
+export type TreeId = 'hazel' | 'apple' | 'cherry' | 'lemon' | 'peach';
 export type DecorId =
   | 'fence' | 'hedge' | 'flowersPink' | 'flowersYellow' | 'flowersWhite' | 'pathStone' | 'pathDirt'
   | 'bench' | 'well' | 'scarecrow' | 'lantern' | 'wheelbarrow' | 'appleTree' | 'logPile' | 'birdhouse' | 'pond'
@@ -63,12 +79,29 @@ export type DecorId =
   | 'topiaryRabbit' | 'paperLanterns' | 'columnUrn' | 'doeStatue' | 'slide' | 'topiaryHeart' | 'toolShed' | 'tipi'
   | 'moonGate' | 'rockery' | 'roulotte' | 'carriage'
   // Given by the great projects, then sold once theirs is done (docs/ferme.md 29).
-  | ProjectDecorId;
+  | ProjectDecorId
+  // Levels 31 to 50 (docs/ferme.md 30): the shop's, the showpieces, the parcels' treasures.
+  | Lot4DecorId | Lot4ShowpieceId | Lot4TreasureId;
 
-export type ProjectDecorId = 'candyCane' | 'snowman' | 'christmasTree' | 'sleigh' | 'christmasChalet' | 'schoolBell';
+/** The shop's decorations of levels 31 to 50 (docs/ferme.md 30). */
+export type Lot4DecorId =
+  | 'peonyBed' | 'potatoSacks' | 'pathBrick' | 'birdFeeder' | 'hollyhocks' | 'topiaryAlpaca' | 'lemonadeStand'
+  | 'weepingWillow' | 'pinwheels' | 'trampoline' | 'forgetMeNots' | 'unicornStatue' | 'strawSkep' | 'sakura' | 'stoneLantern'
+  | 'wisteria' | 'pumpkinPile' | 'fairyMushrooms' | 'frogFountain' | 'fishermansHut' | 'flowerBicycle' | 'bouncyCastle'
+  | 'duckHouse' | 'gazebo' | 'catStatue' | 'roseArch' | 'bookBox' | 'swanLake' | 'starLights' | 'goldenHenStatue'
+  | 'balloonBunch' | 'iceCreamCart' | 'lanternTree' | 'flowerRainbow';
+/** One of each, very dear (docs/ferme.md 30). */
+export type Lot4ShowpieceId = 'hotAirBalloon' | 'ferrisWheel' | 'fairyCastle' | 'fairyTree';
+/** Found first in Gaston's parcels (docs/ferme.md 30). */
+export type Lot4TreasureId = 'mushroomHouse' | 'hedgehogs' | 'owlStump' | 'rockingHorse' | 'teddyPicnic' | 'fairyRing' | 'rainbowFountain';
+
+export type ProjectDecorId = 'candyCane' | 'snowman' | 'christmasTree' | 'sleigh' | 'christmasChalet' | 'schoolBell'
+  // Levels 31 to 50 (docs/ferme.md 30).
+  | 'cottonCandyStand' | 'tinCanAlley' | 'duckFishing' | 'crepeStand' | 'stationClock' | 'giantEgg' | 'easterBasket'
+  | 'chocolateBunny' | 'castleTurret' | 'banners' | 'goldenCup';
 
 /** Pieces that join their neighbours of the same family: a fence and its gate, a hedge, each kind of path, a wall. */
-export type JoinFamily = 'fence' | 'hedge' | 'pathDirt' | 'pathStone' | 'pathFlag' | 'pathGravel' | 'pathPlank' | 'wall';
+export type JoinFamily = 'fence' | 'hedge' | 'pathDirt' | 'pathStone' | 'pathFlag' | 'pathGravel' | 'pathPlank' | 'wall' | 'pathBrick';
 
 /** The looks a joined piece can wear (data/skins.ts). */
 export type SkinId = 'fenceRanch' | 'fencePicket' | 'fenceWattle';
@@ -76,18 +109,23 @@ export type SkinId = 'fenceRanch' | 'fencePicket' | 'fenceWattle';
 /** What wears a building style: the machines and the pens. */
 export type BuildingId = MachineId | PenId;
 /** The looks a building can wear (data/styles.ts). */
-export type StyleId = 'thatch' | 'provence' | 'seaside' | 'forest' | 'chalet' | 'cherry' | 'icing' | 'winter' | 'golden';
+export type StyleId = 'thatch' | 'provence' | 'seaside' | 'forest' | 'chalet' | 'cherry' | 'icing' | 'winter' | 'golden'
+  // Levels 31 to 50 (docs/ferme.md 30): three in the shop, five in the parcels, the castle's.
+  | 'scandinavian' | 'halfTimber' | 'cottage' | 'peach' | 'mint' | 'candy' | 'starry' | 'rainbow' | 'royal';
 /** The rare looks of one decoration, found in parcels (data/styles.ts DECOR_STYLES). */
 export type DecorStyleId =
   | 'blueRoses' | 'faiencePot' | 'parrotTulips' | 'gingerbreadBirdhouse' | 'moonHydrangeas' | 'rainbowParasol'
   | 'lovebirdBench' | 'fairyLantern' | 'pinkMarbleBirdBath' | 'flowerSwing'
-  | 'wishingWell' | 'lotusPond';
+  | 'wishingWell' | 'lotusPond'
+  // Levels 31 to 50 (docs/ferme.md 30).
+  | 'rainbowUnicorn' | 'starTrampoline' | 'whiteWisteria' | 'goldenFrogs' | 'whiteSakura' | 'blackSwans' | 'rainbowBouncy'
+  | 'rainbowHammock' | 'pumpkinCarriage' | 'circusRoulotte' | 'fairyTreehouse' | 'autumnWillow';
 /** What an object may wear: a building style on a machine or a pen, a decoration style on its decoration. */
 export type ObjectStyleId = StyleId | DecorStyleId;
 export type ObstacleId = 'bush' | 'stump' | 'rock' | 'bigRock';
 
 /** The carts that bring big orders: the market's from level 7, the hall's once the hall is restored (docs/ferme.md 29). */
-export type CartId = 'marketCart' | 'hallCart';
+export type CartId = 'marketCart' | 'hallCart' | 'train';
 
 /** Everything that stands on the map. The mailbox is Gaston's: one per farm, given, moved like the rest. */
 export type PlaceableId = 'field' | MachineId | PenId | TreeId | DecorId | ObstacleId | 'mailbox' | CartId | 'fishingPond';
@@ -97,16 +135,19 @@ export type BreedId =
   | 'redHen' | 'goldenHen' | 'pinkCow'
   | 'blackSheep' | 'spottedPig' | 'queenBee' | 'snowGoat' | 'mandarinDuck' | 'lopRabbit'
   // Given by the Christmas market (docs/ferme.md 29).
-  | 'christmasSheep';
+  | 'christmasSheep'
+  // Levels 31 to 50 (docs/ferme.md 30): the parcels' nine, then the castle's and Easter's.
+  | 'silkieHen' | 'highlandCow' | 'rainbowSheep' | 'woollyPig' | 'chamoisGoat' | 'blueDuck' | 'pinkAlpaca' | 'provenceDonkey'
+  | 'greenPeacock' | 'whitePeacock' | 'easterBunny';
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 
 export type BoosterId = 'fertilizer' | 'wateringCan' | 'hourglass' | 'helpingHand';
 
-export type PersonId = 'marthe' | 'leon' | 'rosalie' | 'basile' | 'jules' | 'capucine' | 'gaston' | 'pivoine';
+export type PersonId = 'marthe' | 'leon' | 'rosalie' | 'basile' | 'jules' | 'capucine' | 'gaston' | 'pivoine' | 'hortense';
 
 export type QuestId = string;
-export type ProjectId = 'bridge' | 'christmas' | 'school' | 'hall' | 'lake';
+export type ProjectId = 'bridge' | 'christmas' | 'school' | 'hall' | 'lake' | 'fair' | 'chandeleur' | 'station' | 'easter' | 'castle' | 'contest';
 
 /** What opens a content line: the one rule read by `isUnlocked`. */
 export type Unlock = { level: number } | { quest: QuestId } | { project: ProjectId };
@@ -125,6 +166,8 @@ export interface Reward {
   land?: number;
   /** Rare animals, waiting to be worn or settled like the parcels' ones. */
   breeds?: BreedId[];
+  /** Treasure building styles, straight to the album (docs/ferme.md 30: the castle's Royal). */
+  styles?: StyleId[];
 }
 
 /**

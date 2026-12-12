@@ -30,6 +30,8 @@ interface Look {
   /** Long hair falling on the shoulders and the back. */
   longHair?: boolean;
   apron?: boolean;
+  /** A pearl necklace over the top of the dress (w). */
+  pearls?: boolean;
   pal: Record<string, string>;
 }
 
@@ -120,6 +122,17 @@ const LOOKS: Record<PersonId, Look> = {
     apron: true,
     pal: { w: '#ffffff', h: '#a8693e', t: '#f27a8a', T: '#d95f70', b: '#f27a8a', a: C.white, f: C.bark },
   },
+  // The castle's lady (docs/ferme.md 30): a silver bun and its tiara (y gold, j pink stone), royal blue, pearls.
+  hortense: {
+    heads: {
+      side: ['.hh.......', 'hhhhyjy...', '.hhhhhhh..', '.hhhsssss.', '.hhsssses.', '.hhsspsEss', '..hssssso.', '...ssss...'],
+      front: ['....hh....', '..hyjjyh..', '.hhhhhhhh.', '.hhsssshh.', '.hsessesh.', '.hpEnnEph.', '..ssooss..', '...ssss...'],
+      back: ['....hh....', ...PLAIN_BACK.slice(1)],
+    },
+    body: 'dress',
+    pearls: true,
+    pal: { h: '#d8d4e4', y: C.gold, j: '#f06a96', w: '#ffffff', t: '#5b78d0', T: '#4560b0', b: '#6f8fe0', f: '#4a3f5a' },
+  },
 };
 
 /** Bodies by view, two frames each. From the front and the back, the arms hang at the sides (the `s` hands). */
@@ -184,6 +197,10 @@ function dress(row: string, i: number, look: Look, view: PersonView): string {
   if (look.apron && i >= 1 && i <= 5) {
     if (view === 'side') r = r.slice(0, 5) + r.slice(5, 8).replace(/[tTb]/g, 'a') + r.slice(8);
     else if (view === 'front') r = r.slice(0, 3) + r.slice(3, 7).replace(/[tTb]/g, 'a') + r.slice(7);
+  }
+  if (look.pearls && i === 0) {
+    if (view === 'front') r = r.slice(0, 4) + 'ww' + r.slice(6);
+    else if (view === 'side') r = r.slice(0, 6) + 'w' + r.slice(7);
   }
   if (look.longHair && i <= 1) {
     if (view === 'side') r = '.h' + r.slice(2);

@@ -25,6 +25,9 @@ export const MEDALS: readonly Medal[] = [
   { id: 'decor', name: 'Décoratrice', key: 'place:deco', tiers: [10, 50, 200], text: (n) => `${fr(n)} décos placées` },
   { id: 'hazel', name: 'Cueilleuse', key: 'collect:hazel', tiers: [10, 100, 1000], text: (n) => `${fr(n)} noisetiers cueillis` },
   { id: 'album', name: 'Collectionneuse', key: 'collect:treasure', tiers: [3, 6, 9], text: (n) => `${fr(n)} trésors dans l’album` },
+  { id: 'fish', name: 'Pêcheuse', key: 'collect:fish', tiers: [20, 200, 1000], text: (n) => `${fr(n)} poissons pêchés` },
+  { id: 'train', name: 'Cheffe de gare', key: 'order:train', tiers: [5, 25, 100], text: (n) => `${fr(n)} trains remplis` },
+  { id: 'bigAlbum', name: 'Grande collectionneuse', key: 'collect:treasure', tiers: [20, 35, 50], text: (n) => `${fr(n)} trésors dans l’album` },
   { id: 'earn', name: 'Petit pécule', key: 'earn', tiers: [1000, 10000, 100000], text: (n) => `${fr(n)} Éloisettes gagnées` },
 ];
 

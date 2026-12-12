@@ -3,6 +3,7 @@ import { PLAYER_AWAY_MS } from '../../wakeLock';
 import { MAP_H, MAP_W, OPEN_ROWS, PARCEL, PARCELS_W, isWater } from './data/land';
 import { isTree, placeable } from './data/placeables';
 import { LOT2_CROP_COLOURS } from './farmArtItems';
+import { LOT4_CROP_COLOURS } from './farmArtLot4Items';
 import type { AnimalId, CropId, ItemId, ObjectStyleId, PlaceableId, SkinId } from './data/types';
 import { joinIndex, joinKey, joinMask, skinOf, type JoinCell } from './farmJoins';
 import { JOIN_CARRIES } from './data/skins';
@@ -24,9 +25,11 @@ import {
   heartSprite,
   itemIcon,
   mailboxSprite,
+  stationSprite,
   millHub,
   millSails,
   objectSprite,
+  animationOf,
   penAreaOf,
   perchedSprite,
   seatOf,
@@ -47,6 +50,10 @@ import { fieldState, hungryAnimals, penAnimal, pendingJobs, readyOn } from './fa
 import { have } from './farmProgress';
 import { cartOf, type FarmSave, type PlacedObject, type Rotation } from './farmSave';
 import { mulberry32 } from '../../random';
+import { TREASURES } from './data/parcels';
+
+/** Treasures of the legendary rarity, decorations and looks: they twinkle on the farm. */
+const LEGENDARY: ReadonlySet<string> = new Set(TREASURES.filter((t) => t.rarity === 'legendary').map((t) => t.id));
 
 // -----------------------------------------------
 // THE FARM ON A CANVAS: camera, drawing, touch
@@ -167,6 +174,9 @@ const GAIT: Record<AnimalId, { pace: number; gesture: number; flies?: boolean }>
   goat: { pace: 1, gesture: 900 },
   duck: { pace: 0.75, gesture: 700 },
   rabbit: { pace: 1.2, gesture: 600 },
+  alpaca: { pace: 0.6, gesture: 1200 },
+  donkey: { pace: 0.5, gesture: 1300 },
+  peacock: { pace: 0.7, gesture: 1600 },
 };
 
 /** The grains that fly off each crop when it is picked. */
@@ -180,6 +190,7 @@ const CROP_COLOURS: Record<CropId, string[]> = {
   pumpkin: ['#f08a3c', '#ffb066', '#7cc456'],
   cotton: ['#ffffff', '#f3eee4', '#9ccc65'],
   ...LOT2_CROP_COLOURS,
+  ...LOT4_CROP_COLOURS,
 };
 
 interface Butterfly {
@@ -648,16 +659,19 @@ export class FarmScene {
     }
     if (isTree(o.type)) return treeSprite(o.type, readyOn(o, Date.now()) !== null);
     if (o.type === 'mailbox') return mailboxSprite(this.save.mail.waiting > 0, o.rot % 2 === 1 ? 'profile' : 'face');
+    if (o.type === 'train') return stationSprite(this.save.train.order !== null, o.rot % 2 === 1 ? 'profile' : 'face');
     const key = joinKey(o);
     if (key) {
       const carries = this.carried.has(o.uid) || this.ghost?.on === o.uid;
       return joinedSprite(o.type, skinOf(o), joinMask(this.joins, o.x, o.y, key) | (carries ? JOIN_CARRIES : 0));
     }
-    void now;
     const view = o.rot % 2 === 1 ? 'profile' : 'face';
     // Someone on the swing: its seat is drawn with them, where it has swung to (farmStrollerActs).
     if (o.type === 'swing' && this.strollers.isSwinging(o.uid)) return swingFrameSprite(view);
-    return objectSprite(o.type, view, o.style);
+    // A moving decoration: its frame from the clock, each copy a little out of step with the others.
+    const moves = this.reduced ? null : animationOf(o.type);
+    const frame = moves ? Math.floor(now / moves.ms + o.uid * 0.37) % moves.frames : 0;
+    return objectSprite(o.type, view, o.style, frame);
   }
 
   /** What sits on each support this frame, by the support's uid; the one being moved is the ghost's to draw. */
@@ -791,6 +805,7 @@ export class FarmScene {
         ctx.globalAlpha = 1;
         if (chosen) this.outline(o, '#fff6c8');
         this.drawSmoke(o, sprite, at, now);
+        if (!this.reduced && (LEGENDARY.has(o.type) || (o.style !== undefined && LEGENDARY.has(o.style)))) this.drawTwinkles(sprite, at, now, o.uid);
         this.drawCarried(o);
       };
       if (placeable(o.type).flat) flat.push(paint);
@@ -1088,6 +1103,25 @@ export class FarmScene {
     this.outline(ghost, fits ? '#e9ffd9' : '#ffd6d6');
   }
 
+  /** A legendary treasure (or one wearing a legendary look) twinkles: three small stars come and go around it. */
+  private drawTwinkles(sprite: Sprite, at: { x: number; y: number }, now: number, uid: number): void {
+    const ctx = this.ctx;
+    for (let k = 0; k < 3; k++) {
+      const t = now / 1500 + k / 3 + uid * 0.13;
+      const phase = t % 1;
+      if (phase >= 0.45) continue;
+      const cycle = Math.floor(t);
+      const hash = (Math.imul(cycle, 73856093) ^ Math.imul(k + 1, 19349663) ^ Math.imul(uid + 1, 83492791)) >>> 0;
+      const x = Math.round(at.x + 2 + (hash % Math.max(1, sprite.width - 4)));
+      const y = Math.round(at.y + 2 + ((hash >>> 8) % Math.max(1, Math.floor(sprite.height * 0.7))));
+      ctx.fillStyle = k === 1 ? '#fff6b0' : '#ffffff';
+      if (phase > 0.1 && phase < 0.32) {
+        ctx.fillRect(x, y - 1, 1, 3);
+        ctx.fillRect(x - 1, y, 3, 1);
+      } else ctx.fillRect(x, y, 1, 1);
+    }
+  }
+
   private drawReady(o: PlacedObject, clock: number, now: number): void {
     const ctx = this.ctx;
     if (o.type === 'field') {
@@ -1120,11 +1154,12 @@ export class FarmScene {
     if (o.type === 'field') return null;
     if (o.type === 'mailbox') return this.save.mail.waiting > 0 ? { icon: uiIcon('gift'), alpha: 1 } : null;
     if (o.type === 'fishingPond') return this.save.pond.fish > 0 ? { icon: fishIcon('perch'), alpha: 1 } : null;
-    if (o.type === 'marketCart' || o.type === 'hallCart') {
-      // The cart's order: plain when it can be delivered, faded while goods are missing.
+    if (o.type === 'marketCart' || o.type === 'hallCart' || o.type === 'train') {
+      // The cart's order: plain when it can be delivered (a wagon of the train, loaded), faded while goods are missing.
       const order = cartOf(this.save, o.type).order;
       if (!order) return null;
-      const complete = Object.entries(order.items).every(([id, n]) => have(this.save, id as ItemId) >= (n ?? 0));
+      const wanted = Object.entries(order.items).filter(([id]) => !order.loaded?.includes(id as ItemId));
+      const complete = o.type === 'train' ? wanted.some(([id, n]) => have(this.save, id as ItemId) >= (n ?? 0)) : wanted.every(([id, n]) => have(this.save, id as ItemId) >= (n ?? 0));
       return { icon: uiIcon('orders'), alpha: complete ? 1 : 0.6 };
     }
     const ready = readyOn(o, clock);
@@ -1219,7 +1254,14 @@ export class FarmScene {
       const sprite = rare ? breedSprite(rare, frame) : animalSprite(id, frame);
       // Flyers are drawn over the whole pen, its hives included.
       const base = flies ? penBase + 0.5 : penBase + 0.01 + a.y / 10000;
-      list.push({ base, draw: () => this.stamp(sprite, Math.round(a.x), Math.round(a.y) + bob, a.face < 0) });
+      const shines = !!rare && LEGENDARY.has(rare) && !this.reduced;
+      list.push({
+        base,
+        draw: () => {
+          this.stamp(sprite, Math.round(a.x), Math.round(a.y) + bob, a.face < 0);
+          if (shines) this.drawTwinkles(sprite, { x: Math.round(a.x), y: Math.round(a.y) + bob }, now, pen.uid * 7 + i);
+        },
+      });
     });
   }
 

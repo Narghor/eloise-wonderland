@@ -292,7 +292,11 @@ export class FarmStrollers {
     const stop = s.at;
     if (!stop?.spot) return null;
     const together = stop.spot.together;
-    if (together && this.strollers.some((o) => o !== s && o.at?.spot && o.at.uid === stop.uid)) return together;
+    const other = this.strollers.find((o) => o !== s && o.at?.spot && o.at.uid === stop.uid);
+    // The swing is pushed only with a child on it, by a grown-up: a grown-up on the seat swings alone.
+    const pushing = together === 'pushSwing' || together === 'swingPushed';
+    const child = together === 'pushSwing' ? other && isChild(other.who) : isChild(s.who);
+    if (together && other && (!pushing || child)) return together;
     return (stop.acts.length > 1 && s.pause < s.stay / 2 ? stop.acts[1] : stop.acts[0]) ?? null;
   }
 

@@ -182,13 +182,89 @@ export const PLACEABLES: readonly Placeable[] = [
   projectDecor('sleigh', 'Traîneau', [2, 1], 1500, 'christmas'),
   projectDecor('christmasChalet', 'Chalet de Noël', [2, 2], 4000, 'christmas'),
   projectDecor('schoolBell', 'Cloche de l’école', [1, 1], 2500, 'school'),
+  // -----------------------------------------------
+  // LEVELS 31 TO 50 (docs/ferme.md 30)
+  // -----------------------------------------------
+  machine('friery', 'Friterie', 31, 1000),
+  machine('chocolatier', 'Chocolaterie', 32, 1100),
+  machine('lemonade', 'Limonaderie', 34, 1200),
+  machine('patisserie', 'Pâtisserie', 40, 1500),
+  machine('perfumery', 'Parfumerie', 42, 1700),
+  machine('toyWorkshop', 'Fabrique de jouets', 46, 2000),
+  pen('alpacaPen', 'Enclos des alpagas', 33, 1000),
+  pen('donkeyStable', 'Écurie des ânesses', 39, 1200),
+  pen('peacockAviary', 'Volière des paons', 46, 1500),
+  tree('lemon', 'Citronnier', 34, 600, 4),
+  tree('peach', 'Pêcher', 43, 1200, 4),
+  // The shop's decorations: one or two at every level, from a few dozen Eloisettes to a few hundred thousand.
+  deco('peonyBed', 'Parterre de pivoines', [1, 1], 70, 31),
+  deco('potatoSacks', 'Sacs de pommes de terre', [1, 1], 300, 31),
+  { ...deco('pathBrick', 'Allée de briques roses', [1, 1], 12, 32, true), joins: 'pathBrick' },
+  { ...deco('birdFeeder', 'Mangeoire à oiseaux', [1, 1], 800, 32), perches: true },
+  deco('hollyhocks', 'Roses trémières', [1, 1], 90, 33),
+  deco('topiaryAlpaca', 'Topiaire alpaga', [1, 1], 4000, 33),
+  deco('lemonadeStand', 'Stand de limonade', [2, 1], 12000, 34),
+  deco('weepingWillow', 'Saule pleureur', [2, 2], 20000, 35),
+  deco('pinwheels', 'Moulinets', [1, 1], 400, 35),
+  deco('trampoline', 'Trampoline', [2, 2], 25000, 36),
+  deco('forgetMeNots', 'Myosotis', [1, 1], 100, 36),
+  deco('unicornStatue', 'Statue de licorne', [1, 1], 35000, 37),
+  deco('strawSkep', 'Ruche en paille', [1, 1], 1500, 37),
+  deco('sakura', 'Cerisier du Japon', [2, 2], 40000, 38),
+  deco('stoneLantern', 'Lanterne de pierre', [1, 1], 3000, 38),
+  deco('wisteria', 'Tonnelle de glycine', [2, 1], 55000, 39),
+  deco('pumpkinPile', 'Tas de citrouilles', [1, 1], 600, 39),
+  deco('fairyMushrooms', 'Champignons des fées', [1, 1], 2500, 40),
+  deco('frogFountain', 'Fontaine aux grenouilles', [2, 2], 70000, 40),
+  deco('fishermansHut', 'Cabane de pêcheur', [2, 2], 60000, 41),
+  deco('flowerBicycle', 'Vélo fleuri', [1, 1], 5000, 41),
+  deco('bouncyCastle', 'Château gonflable', [2, 2], 80000, 42),
+  deco('duckHouse', 'Maison des canards', [1, 1], 4000, 42),
+  deco('gazebo', 'Gloriette', [2, 2], 110000, 43),
+  deco('catStatue', 'Statue de chat', [1, 1], 15000, 43),
+  deco('roseArch', 'Arche de roses lumineuse', [2, 1], 90000, 44),
+  deco('bookBox', 'Boîte à livres', [1, 1], 8000, 44),
+  deco('swanLake', 'Lac aux cygnes', [3, 3], 200000, 45),
+  deco('starLights', 'Guirlande d’étoiles', [2, 1], 12000, 45),
+  deco('goldenHenStatue', 'Statue de poule dorée', [1, 1], 150000, 46),
+  deco('balloonBunch', 'Bouquet de ballons', [1, 1], 6000, 46),
+  deco('iceCreamCart', 'Chariot à glaces', [2, 1], 30000, 47),
+  deco('lanternTree', 'Arbre à lanternes', [1, 1], 50000, 48),
+  deco('flowerRainbow', 'Arc-en-ciel fleuri', [3, 1], 180000, 49),
+  // Four showpieces: where the Eloisettes of the late game go; the last one is still a goal past level 50.
+  showpiece('hotAirBalloon', 'Montgolfière', [3, 3], 400000, 33),
+  showpiece('ferrisWheel', 'Grande roue', [3, 3], 800000, 38),
+  showpiece('fairyCastle', 'Château de conte', [4, 4], 1500000, 44),
+  showpiece('fairyTree', 'Arbre des fées', [4, 4], 2500000, 49),
+  // Gaston's parcels' new treasures (data/parcels.ts), with the price of each copy bought after the first found.
+  treasure('mushroomHouse', 'Maison champignon', [1, 1], 60),
+  treasure('hedgehogs', 'Famille hérisson', [1, 1], 60),
+  treasure('owlStump', 'Chouette sur sa souche', [1, 1], 60),
+  treasure('rockingHorse', 'Cheval à bascule', [1, 1], 150),
+  treasure('teddyPicnic', 'Pique-nique des nounours', [2, 1], 150),
+  treasure('fairyRing', 'Rond de fées', [2, 2], 150),
+  { ...treasure('rainbowFountain', 'Fontaine arc-en-ciel', [2, 1], 400), turnsInPlace: true },
+  // What the new great projects give.
+  projectDecor('cottonCandyStand', 'Stand de barbe à papa', [2, 1], 6000, 'fair'),
+  projectDecor('tinCanAlley', 'Chamboule-tout', [2, 1], 6000, 'fair'),
+  projectDecor('duckFishing', 'Pêche aux canards', [2, 2], 12000, 'fair'),
+  projectDecor('crepeStand', 'Stand de crêpes', [2, 1], 6000, 'chandeleur'),
+  projectDecor('stationClock', 'Horloge de gare', [1, 1], 8000, 'station'),
+  projectDecor('giantEgg', 'Œuf de Pâques géant', [1, 1], 3000, 'easter'),
+  projectDecor('easterBasket', 'Panier de Pâques', [1, 1], 1500, 'easter'),
+  projectDecor('chocolateBunny', 'Lapin en chocolat', [1, 1], 5000, 'easter'),
+  projectDecor('castleTurret', 'Tourelle du château', [2, 2], 60000, 'castle'),
+  projectDecor('banners', 'Oriflamme', [1, 1], 4000, 'castle'),
+  projectDecor('goldenCup', 'Coupe d’or', [1, 1], 100000, 'contest'),
+  // The station's little train (docs/ferme.md 30): given by the station's project, like the carts.
+  { id: 'train', name: 'Gare du petit train', kind: 'cart', size: [4, 2], price: 0, unlock: { project: 'station' }, maxCount: 1 },
 ];
 
-/** The carts, in the order they open. */
-export const CART_IDS: readonly CartId[] = ['marketCart', 'hallCart'];
+/** The carts, in the order they open; the train is one too, with its wagons. */
+export const CART_IDS: readonly CartId[] = ['marketCart', 'hallCart', 'train'];
 
 /** Given to the farm as soon as they open, parked or dug on their own (farmMap.ensureGifts). */
-export const GIFT_IDS = ['marketCart', 'hallCart', 'fishingPond'] as const;
+export const GIFT_IDS = ['marketCart', 'hallCart', 'fishingPond', 'train'] as const;
 
 export const PLACEABLE_IDS = PLACEABLES.map((p) => p.id);
 
@@ -207,10 +283,22 @@ export function hasCopies(p: Placeable): boolean {
   return p.kind === 'machine' || p.kind === 'pen';
 }
 
-/** Level from which copy `n` (1, 2, 3) of a machine or a pen may be built, or null past the last one. */
+/**
+ * Copies past the third, at these levels: the Cookiterie feeds the larger pens (docs/ferme.md 30), its 4th copy opens
+ * with the first pen step, its 5th with the second.
+ */
+export const EXTRA_COPIES: Partial<Record<PlaceableId, readonly number[]>> = { cookiery: [33, 41] };
+
+/** How many copies of a machine or a pen there may be in all. */
+export function copyCount(p: Placeable): number {
+  return COPY_LEVELS.length + (EXTRA_COPIES[p.id]?.length ?? 0);
+}
+
+/** Level from which copy `n` (1, 2, 3...) of a machine or a pen may be built, or null past the last one. */
 export function copyLevel(p: Placeable, n: number): number | null {
   const after = COPY_LEVELS[n - 1];
-  return after === undefined ? null : ('level' in p.unlock ? p.unlock.level : 1) + after;
+  if (after === undefined) return EXTRA_COPIES[p.id]?.[n - 1 - COPY_LEVELS.length] ?? null;
+  return ('level' in p.unlock ? p.unlock.level : 1) + after;
 }
 
 /** Machines and pens: what wears a building style (data/styles.ts). */
@@ -239,4 +327,6 @@ export const TREE_YIELDS: Record<TreeId, TreeYield> = {
   hazel: { minutes: 240, xp: 1, gives: { orderPercent: 35 } },
   apple: { minutes: 180, xp: 2, gives: { item: 'apple', count: 4 } },
   cherry: { minutes: 300, xp: 3, gives: { item: 'cherry', count: 4 } },
+  lemon: { minutes: 240, xp: 3, gives: { item: 'lemon', count: 4 } },
+  peach: { minutes: 300, xp: 3, gives: { item: 'peach', count: 4 } },
 };

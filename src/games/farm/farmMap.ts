@@ -1,9 +1,9 @@
 import { mulberry32 } from '../../random';
-import { PEN_CAPACITY } from './data/animals';
+import { penCapacity } from './data/animals';
 import { STARTING_FIELDS, fieldPrice, maxFields } from './data/crops';
 import { STARTING_QUEUE } from './data/machines';
 import { POND_SIZE } from './data/fish';
-import { COPY_LEVELS, DECOR, GIFT_IDS, PLACEABLES, TREE_YIELDS, copyLevel, hasCopies, placeable, type Placeable } from './data/placeables';
+import { DECOR, GIFT_IDS, PLACEABLES, TREE_YIELDS, copyCount, copyLevel, hasCopies, placeable, type Placeable } from './data/placeables';
 import type { TreasureId } from './data/parcels';
 import {
   MAP_H,
@@ -128,7 +128,7 @@ export function priceOf(save: FarmSave, p: Placeable): number {
 /** How many may stand on the map now; Infinity when no cap. */
 export function capOf(save: FarmSave, p: Placeable): number {
   if (p.kind === 'field') return maxFields(save.level);
-  if (hasCopies(p)) return COPY_LEVELS.filter((_, i) => (copyLevel(p, i + 1) ?? Infinity) <= save.level).length;
+  if (hasCopies(p)) return Array.from({ length: copyCount(p) }, (_, i) => copyLevel(p, i + 1) ?? Infinity).filter((l) => l <= save.level).length;
   return p.maxCount ?? Infinity;
 }
 
@@ -436,6 +436,9 @@ export function newFarm(now: number): FarmSave {
     hallCart: { order: null, nextAt: 0 },
     landGifts: 0,
     pond: { fish: POND_SIZE, nextAt: 0 },
+    train: { order: null, nextAt: 0 },
+    penSteps: {},
+    halfParcel: 0,
   };
   const fieldsAt: [number, number][] = [[10, 10], [11, 10], [12, 10], [10, 11], [11, 11], [12, 11]];
   for (const [x, y] of fieldsAt) {
@@ -515,7 +518,12 @@ function gateSpot(save: FarmSave, w = 1, h = 1): [number, number] | null {
   return best;
 }
 
+/** Animals a pen holds: its own places, plus one per step its kind was enlarged (docs/ferme.md 30). */
+export function penSize(save: FarmSave, pen: PenId): number {
+  return penCapacity(pen, save.penSteps[pen] ?? 0);
+}
+
 /** Room left in a pen. */
-export function penRoom(object: PlacedObject): number {
-  return placeable(object.type).kind === 'pen' ? PEN_CAPACITY[object.type as PenId] - (object.animals?.length ?? 0) : 0;
+export function penRoom(save: FarmSave, object: PlacedObject): number {
+  return placeable(object.type).kind === 'pen' ? penSize(save, object.type as PenId) - (object.animals?.length ?? 0) : 0;
 }

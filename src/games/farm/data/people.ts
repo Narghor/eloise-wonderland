@@ -22,6 +22,8 @@ export const PEOPLE: readonly Person[] = [
   { id: 'capucine', name: 'Capucine', role: 'l’institutrice', lines: ['Pour la kermesse de l’école.', 'Les enfants vont adorer !', 'Une leçon sur la ferme, en vrai.'] },
   { id: 'gaston', name: 'Gaston', role: 'le facteur', lines: ['Entre deux tournées !', 'Ça creuse, le vélo.', 'J’ai un colis pour toi, à l’occasion.'] },
   { id: 'pivoine', name: 'Mme Pivoine', role: 'la pâtissière du bourg', lines: ['Pour mes gâteaux du dimanche.', 'Que du bon, pour mes clients.', 'Une recette de ma grand-mère.'] },
+  // Levels 31 to 50 (docs/ferme.md 30): the castle's lady, who asks for its restoration at level 42.
+  { id: 'hortense', name: 'Hortense', role: 'la châtelaine', lines: ['Pour les salons du château !', 'Mes invités vont être ravis.', 'Une touche de beauté, voilà tout.'] },
 ];
 
 export const PERSON_IDS = PEOPLE.map((p) => p.id);

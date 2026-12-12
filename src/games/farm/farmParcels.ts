@@ -1,9 +1,10 @@
-import { PEN_CAPACITY, animal, animalOfPen } from './data/animals';
-import { BREEDS, MAILBOX_SIZE, PITY, PRIZES, RARITIES, breed, type Prize } from './data/parcels';
+import { animal, animalOfPen } from './data/animals';
+import { penSize } from './farmMap';
+import { BREEDS, BREED_IDS, MAILBOX_SIZE, PITY, PRIZES, RARITIES, TREASURE_LEVEL, breed, treasureOf, type Prize, type TreasureId } from './data/parcels';
 import { charmStep } from './data/charm';
 import { placeable } from './data/placeables';
-import { decorStyle } from './data/styles';
-import type { BreedId, PenId, Rarity } from './data/types';
+import { DECOR_STYLE_IDS, decorStyle } from './data/styles';
+import type { BreedId, DecorStyleId, PenId, Rarity, Unlock } from './data/types';
 import { MINUTE_MS } from './farmTime';
 import type { FarmSave, PlacedObject } from './farmSave';
 import { charm, emit, isUnlocked, pay } from './farmProgress';
@@ -73,10 +74,21 @@ export function openParcel(save: FarmSave, random: () => number = Math.random): 
  * a second one would hold nothing. A decoration style comes once its decoration is sold: a look for nothing to wear it.
  */
 export function isPrizeOpen(save: FarmSave, prize: Prize): boolean {
+  const id = treasureOf(prize);
+  if (id && save.level < (TREASURE_LEVEL[id] ?? 0)) return false;
   if (prize.kind === 'breed') return isUnlocked(save, animal(breed(prize.breed).animal).unlock);
   if (prize.kind === 'style') return !save.album.includes(prize.style);
   if (prize.kind === 'decorStyle') return !save.album.includes(prize.style) && isUnlocked(save, placeable(decorStyle(prize.style).decor).unlock);
   return true;
+}
+
+/** The level a treasure waits for before it may come in a parcel: its own, its animal's or its decoration's; 0 for none. */
+export function treasureLevel(id: TreasureId): number {
+  const at = (u: Unlock) => ('level' in u ? u.level : 0);
+  const own = TREASURE_LEVEL[id] ?? 0;
+  if ((BREED_IDS as readonly string[]).includes(id)) return Math.max(own, at(animal(breed(id as BreedId).animal).unlock));
+  if ((DECOR_STYLE_IDS as readonly string[]).includes(id)) return Math.max(own, at(placeable(decorStyle(id as DecorStyleId).decor).unlock));
+  return own;
 }
 
 function rollRarity(atLeastRare: boolean, random: () => number): Rarity {
@@ -99,7 +111,7 @@ function addToAlbum(save: FarmSave, id: FarmSave['album'][number]): boolean {
 /** Puts a rare animal in a pen of its kind with room, hungry like any newcomer; false when it has to wait. */
 export function welcomeBreed(save: FarmSave, id: BreedId): boolean {
   const kind = animal(breed(id).animal);
-  const pen = isUnlocked(save, kind.unlock) ? save.objects.find((o) => o.type === kind.pen && (o.animals?.length ?? 0) < PEN_CAPACITY[kind.pen]) : undefined;
+  const pen = isUnlocked(save, kind.unlock) ? save.objects.find((o) => o.type === kind.pen && (o.animals?.length ?? 0) < penSize(save, kind.pen)) : undefined;
   if (!pen) {
     save.waitingBreeds.push(id);
     return false;
@@ -112,7 +124,7 @@ export function welcomeBreed(save: FarmSave, id: BreedId): boolean {
 export function placeableBreeds(save: FarmSave): BreedId[] {
   return save.waitingBreeds.filter((id) => {
     const kind = animal(breed(id).animal);
-    return isUnlocked(save, kind.unlock) && save.objects.some((o) => o.type === kind.pen && (o.animals?.length ?? 0) < PEN_CAPACITY[kind.pen]);
+    return isUnlocked(save, kind.unlock) && save.objects.some((o) => o.type === kind.pen && (o.animals?.length ?? 0) < penSize(save, kind.pen));
   });
 }
 

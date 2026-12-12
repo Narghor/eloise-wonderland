@@ -506,6 +506,25 @@ export function playSniff(): void {
   tone(1300, 0.13, 0.05, 'sine', 0.04, 1500);
 }
 
+/** An alpaca: a soft, wondering hum that rises and falls. */
+export function playHum(): void {
+  tone(420, 0, 0.32, 'sine', 0.05, 520);
+  tone(520, 0.3, 0.3, 'sine', 0.04, 430);
+}
+
+/** A donkey: a gentle hee-haw, high then low. */
+export function playBray(): void {
+  [0, 0.36].forEach((at) => {
+    tone(560, at, 0.16, 'sawtooth', 0.04, 640);
+    tone(240, at + 0.17, 0.18, 'sawtooth', 0.045, 200);
+  });
+}
+
+/** A peacock: two bright, short calls. */
+export function playPeacock(): void {
+  [0, 0.2].forEach((at) => tone(880, at, 0.14, 'triangle', 0.045, 1180));
+}
+
 /** A machine starting a recipe: a small mechanical click-clack. */
 export function playClack(): void {
   noise(0, 0.03, 0.12, 1400);

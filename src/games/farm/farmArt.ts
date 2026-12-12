@@ -1,4 +1,4 @@
-import type { AnimalId, BoosterId, BreedId, CropId, FishId, ItemId, ProjectDecorId, ObjectStyleId, PersonId, PlaceableId, Rarity, SkinId, StyleId, TreeId } from './data/types';
+import type { AnimalId, BoosterId, BreedId, CropId, FishId, ItemId, Lot4ItemId, ProjectDecorId, ObjectStyleId, PersonId, PlaceableId, Rarity, SkinId, StyleId, TreeId } from './data/types';
 import { DECOR_STYLES, isDecorStyle, style } from './data/styles';
 import { decorStyleGlows, decorStyledSprite, styledSprite } from './farmArtStyles';
 import { LOT3_SYMMETRIC, WALL_SEAT, isLot3Decor, lot3Decor, lot3Glows, moonGate, perchedTorch, stoneWall, type Lot3Decor } from './farmArtLot3';
@@ -10,9 +10,14 @@ import {
   WARM_STONE, GLINT, tiledRoof, eave, tiledGable, stones, framedWindow, plankDoor, yard, sideAndFrontFence, backFence, planks,
   ROOF_PINK, BARN_RED, MILL_CAP, COOKIE, cookieDisc, IRON, IRON_LIGHT, RIDGES, SKIN, ROSE, ROSE_DARK, ROSE_LIGHT, SPARKLE, WATER_MIST, twinkle, pathTile,
 } from './farmPaint';
-import type { Sprite, View, FieldStage, Painter, PixelMap } from './farmPaint';
-import { FISH_SHADOW_ROWS, GOLDEN_FISH_MAP, PROJECT_SYMMETRIC, bobberSprite, fishingPond, isProjectDecor, projectDecor, projectGlows } from './farmArtProjects';
+import type { DecorAnimation, Sprite, View, FieldStage, Painter, PixelMap } from './farmPaint';
+import { FISH_SHADOW_ROWS, GOLDEN_FISH_MAP, PROJECT_ANIMATIONS, PROJECT_SYMMETRIC, bobberSprite, fishingPond, isProjectDecor, projectDecor, projectGlows } from './farmArtProjects';
 import { LOT2_CROP_PAINT, LOT2_ITEM_MAPS, type Lot2Crop, type Lot2Item } from './farmArtItems';
+import { LOT4_CROP_PAINT, LOT4_ITEM_MAPS, LOT4_TREE_FRUIT, type Lot4Crop } from './farmArtLot4Items';
+import { LOT4A_ANIMATIONS, LOT4A_SYMMETRIC, isLot4DecorA, lot4DecorA, lot4GlowsA, type Lot4DecorA } from './farmArtLot4Decor';
+import { LOT4B_ANIMATIONS, LOT4B_SYMMETRIC, isLot4DecorB, lot4DecorB, lot4GlowsB, type Lot4DecorB } from './farmArtLot4Decor2';
+import { LOT4_CHIMNEYS, lot4Machine, lot4Pen, trainStation } from './farmArtLot4Buildings';
+import { LOT4_SPECIAL_ANIMATIONS, LOT4_SPECIAL_SYMMETRIC, isLot4Special, lot4Special, lot4SpecialGlows, type Lot4Special } from './farmArtLot4Special';
 import { FELT_WORKS_CHIMNEY, LOT2_CHIMNEYS, OMELETTERY_CHIMNEY, feltWorks, lot2Machine, omelettery } from './farmArtMachines';
 import { LOT2_PEN_AREAS, animalArt, breedArt, lot2Pen, type Lot2Pen } from './farmArtAnimals';
 import { faceSprite } from './farmArtFaces';
@@ -20,7 +25,7 @@ import { GARDEN_SYMMETRIC, gardenDecor, gardenGlows, gardenPath, isGardenDecor, 
 export type { Glow } from './farmArtDecor';
 export { TILE, OUTLINE, SKIN, sprite, cached, C } from './farmPaint';
 export { faceSprite } from './farmArtFaces';
-export type { Sprite, View, FieldStage, Painter } from './farmPaint';
+export type { Sprite, View, FieldStage, Painter, DecorAnimation } from './farmPaint';
 
 // -----------------------------------------------
 // THE FARM'S PIXEL ART
@@ -140,7 +145,7 @@ function leaning(P: Painter, dx: number, wind: boolean): Painter {
   return L;
 }
 
-const CROP_PAINT_LOT1: Record<Exclude<CropId, Lot2Crop>, (P: Painter, ripe: boolean) => void> = {
+const CROP_PAINT_LOT1: Record<Exclude<CropId, Lot2Crop | Lot4Crop>, (P: Painter, ripe: boolean) => void> = {
   wheat(P, ripe) {
     for (const yc of RIDGES) for (const xc of [2, 6, 10]) {
       P.foot?.(yc);
@@ -282,7 +287,7 @@ const CROP_PAINT_LOT1: Record<Exclude<CropId, Lot2Crop>, (P: Painter, ripe: bool
   },
 };
 
-const CROP_PAINT: Record<CropId, (P: Painter, ripe: boolean) => void> = { ...CROP_PAINT_LOT1, ...LOT2_CROP_PAINT };
+const CROP_PAINT: Record<CropId, (P: Painter, ripe: boolean) => void> = { ...CROP_PAINT_LOT1, ...LOT2_CROP_PAINT, ...LOT4_CROP_PAINT };
 
 // -----------------------------------------------
 // MACHINES (2 x 2)
@@ -664,7 +669,7 @@ const CHIMNEYS: Partial<Record<PlaceableId, Partial<Record<View, { x: number; y:
 export function chimneyOf(id: PlaceableId, view: View): { x: number; y: number } | null {
   if (id === 'omelettery') return OMELETTERY_CHIMNEY[view] ?? null;
   if (id === 'feltWorks') return FELT_WORKS_CHIMNEY[view] ?? null;
-  return (CHIMNEYS[id] ?? LOT2_CHIMNEYS[id as keyof typeof LOT2_CHIMNEYS])?.[view] ?? null;
+  return (CHIMNEYS[id] ?? LOT2_CHIMNEYS[id as keyof typeof LOT2_CHIMNEYS] ?? LOT4_CHIMNEYS[id as keyof typeof LOT4_CHIMNEYS])?.[view] ?? null;
 }
 
 // -----------------------------------------------
@@ -843,6 +848,10 @@ export function treeSprite(id: TreeId, ready: boolean): Sprite {
     sprite(30, 42, (P) => {
       if (id === 'hazel') roundTree(P, ready ? '#b5763f' : null, '#e0a46a', 9);
       else if (id === 'apple') roundTree(P, ready ? C.red : null, '#ff8a96', 21);
+      else if (id === 'lemon' || id === 'peach') {
+        const f = LOT4_TREE_FRUIT[id];
+        roundTree(P, ready ? f.fruit : null, f.light, id === 'lemon' ? 45 : 57, f.leaves);
+      }
       else roundTree(P, ready ? '#a3203a' : null, '#e8506a', 33, ['#3f7d3a', '#4f9a44', '#6fb85a']);
     }),
   );
@@ -1487,6 +1496,9 @@ function ownGlows(id: PlaceableId, view: View): Glow[] {
   if (id === 'lantern') return [{ x: 6, y: 5, r: 26 }];
   if (isLot3Decor(id)) return lot3Glows(id, view);
   if (isProjectDecor(id)) return projectGlows(id);
+  if (isLot4DecorA(id)) return lot4GlowsA(id, view);
+  if (isLot4DecorB(id)) return lot4GlowsB(id, view);
+  if (isLot4Special(id)) return lot4SpecialGlows(id, view);
   return isGardenDecor(id) ? gardenGlows(id, view) : [];
 }
 
@@ -1495,6 +1507,9 @@ function drawnView(id: PlaceableId, view: View): View {
   if (isGardenDecor(id)) return GARDEN_SYMMETRIC.has(id) ? 'face' : view;
   if (isLot3Decor(id)) return LOT3_SYMMETRIC.has(id) ? 'face' : view;
   if (isProjectDecor(id)) return PROJECT_SYMMETRIC.has(id) ? 'face' : view;
+  if (isLot4DecorA(id)) return LOT4A_SYMMETRIC.has(id) ? 'face' : view;
+  if (isLot4DecorB(id)) return LOT4B_SYMMETRIC.has(id) ? 'face' : view;
+  if (isLot4Special(id)) return LOT4_SPECIAL_SYMMETRIC.has(id) ? 'face' : view;
   return SYMMETRIC.has(id as ObjectId) ? 'face' : view;
 }
 
@@ -2127,6 +2142,11 @@ function mailbox(view: View, hasMail: boolean): Sprite {
 }
 
 /** The mailbox with mail: flag up and a parcel peeking out (same size as objectSprite('mailbox', view)). */
+/** The station, with the train in it while its wagons wait to be loaded. */
+export function stationSprite(trainIn: boolean, view: View): Sprite {
+  return trainIn ? objectSprite('train', view) : cached(`station-empty-${view}`, () => trainStation(view, false));
+}
+
 export function mailboxSprite(hasMail: boolean, view: View): Sprite {
   return cached(`mailbox-${hasMail}-${view}`, () => mailbox(view, hasMail));
 }
@@ -2211,10 +2231,20 @@ export function styleShowcase(id: StyleId): Sprite {
 }
 
 /** `wearing`: the style of a machine, a pen or a decoration (data/styles.ts), painted over its own drawing. */
-export function objectSprite(id: ObjectId, view: View, wearing?: ObjectStyleId): Sprite {
+/** How a decoration moves (frames for objectSprite), or null for a still one. */
+export function animationOf(id: PlaceableId): DecorAnimation | null {
+  if (isLot4Special(id)) return LOT4_SPECIAL_ANIMATIONS[id] ?? null;
+  if (isLot4DecorA(id)) return LOT4A_ANIMATIONS[id] ?? null;
+  if (isLot4DecorB(id)) return LOT4B_ANIMATIONS[id] ?? null;
+  if (isProjectDecor(id)) return PROJECT_ANIMATIONS[id] ?? null;
+  return null;
+}
+
+/** `frame`: which drawing of a moving decoration (animationOf), 0 for the still one. */
+export function objectSprite(id: ObjectId, view: View, wearing?: ObjectStyleId, frame = 0): Sprite {
   if (wearing) {
     const v = drawnView(id, view);
-    return cached(`obj-${id}-${v}-${wearing}`, () => (isDecorStyle(wearing) ? decorStyledSprite(objectSprite(id, v), wearing, v) : styledSprite(objectSprite(id, v), style(wearing))));
+    return cached(`obj-${id}-${v}-${wearing}-${frame}`, () => (isDecorStyle(wearing) ? decorStyledSprite(objectSprite(id, v, undefined, frame), wearing, v) : styledSprite(objectSprite(id, v), style(wearing))));
   }
   if (isGardenPath(id)) return joinedSprite(id, null, 0);
   if (id === 'stoneWall') return joinedSprite(id, null, ACROSS);
@@ -2224,13 +2254,25 @@ export function objectSprite(id: ObjectId, view: View, wearing?: ObjectStyleId):
   }
   if (isProjectDecor(id)) {
     const v: View = PROJECT_SYMMETRIC.has(id) ? 'face' : view;
-    return cached(`obj-${id}-${v}`, () => projectDecor(id, v));
+    return cached(`obj-${id}-${v}-${frame}`, () => projectDecor(id, v, frame));
+  }
+  if (isLot4DecorA(id)) {
+    const v: View = LOT4A_SYMMETRIC.has(id) ? 'face' : view;
+    return cached(`obj-${id}-${v}-${frame}`, () => lot4DecorA(id, v, frame));
+  }
+  if (isLot4DecorB(id)) {
+    const v: View = LOT4B_SYMMETRIC.has(id) ? 'face' : view;
+    return cached(`obj-${id}-${v}-${frame}`, () => lot4DecorB(id, v, frame));
+  }
+  if (isLot4Special(id)) {
+    const v: View = LOT4_SPECIAL_SYMMETRIC.has(id) ? 'face' : view;
+    return cached(`obj-${id}-${v}-${frame}`, () => lot4Special(id, v, frame));
   }
   if (isGardenDecor(id)) {
     const v: View = GARDEN_SYMMETRIC.has(id) ? 'face' : view;
     return cached(`obj-${id}-${v}`, () => gardenDecor(id, v));
   }
-  const own: Exclude<ObjectId, GardenDecor | GardenPath | Lot3Decor | ProjectDecorId | 'stoneWall'> = id;
+  const own: Exclude<ObjectId, GardenDecor | GardenPath | Lot3Decor | ProjectDecorId | 'stoneWall' | Lot4DecorA | Lot4DecorB | Lot4Special> = id;
   const v: View = SYMMETRIC.has(own) ? 'face' : view;
   return cached(`obj-${own}-${v}`, () => {
     switch (own) {
@@ -2247,6 +2289,15 @@ export function objectSprite(id: ObjectId, view: View, wearing?: ObjectStyleId):
       case 'iceCream':
       case 'soapWorks':
       case 'creperie': return lot2Machine(own, v);
+      case 'friery':
+      case 'chocolatier':
+      case 'lemonade':
+      case 'patisserie':
+      case 'perfumery':
+      case 'toyWorkshop': return lot4Machine(own, v);
+      case 'alpacaPen':
+      case 'donkeyStable':
+      case 'peacockAviary': return lot4Pen(own, v);
       case 'omelettery': return omelettery(v);
       case 'feltWorks': return feltWorks(v);
       case 'sheepfold':
@@ -2288,6 +2339,7 @@ export function objectSprite(id: ObjectId, view: View, wearing?: ObjectStyleId):
       case 'mailbox': return mailbox(v, false);
       case 'marketCart': return marketCart(v);
       case 'hallCart': return marketCart(v, ['#d9534f', '#ee8b90']);
+      case 'train': return trainStation(v, true);
       case 'fishingPond': return fishingPond();
       default: {
         const unknown: never = own;
@@ -2333,7 +2385,7 @@ export function breedSprite(breed: BreedId, frame: 0 | 1): Sprite {
 const COOKIE_PAL = { a: COOKIE.dark, b: COOKIE.base, c: COOKIE.chip, w: '#ffffff', k: OUTLINE };
 const PIE_ROWS = ['..aaaaa...', '.abbbbba..', 'abcbbbcba.', 'aaaaaaaaa.', '.ddddddd..'];
 
-const ITEM_MAPS_LOT1: Record<Exclude<ItemId, Lot2Item>, PixelMap> = {
+const ITEM_MAPS_LOT1: Record<Exclude<ItemId, Lot2Item | Lot4ItemId>, PixelMap> = {
   wheat: { rows: ['....b....', '...bab...', '..b.a.b..', '..bab.b..', '...aba...', '..b.a.b..', '...bab...', '....a....', '....a....', '...a.a...', '..a...a..'], pal: { a: '#d9a339', b: '#f2c94c' } },
   corn: { rows: ['...bb...', '..bccb..', '..bccb..', '.abccb..', 'a.bccb.a', '.abccba.', '..abba..', '..a..a..', '.a....a.'], pal: { a: '#5aa54a', b: '#e9b93f', c: '#fbe38a' } },
   carrot: { rows: ['..a.a..', '...a...', '..aaa..', '.bbbb..', '.bcbbb.', '..bbbb.', '..bbb..', '...bb..', '...b...'], pal: { a: '#5aa54a', b: '#f08a4b', c: '#ffb27c' } },
@@ -2364,7 +2416,7 @@ const ITEM_MAPS_LOT1: Record<Exclude<ItemId, Lot2Item>, PixelMap> = {
   fabric: { rows: ['.bbbbbbbbb', 'bcbcbcbcbc', 'cccccccccc', '.ddddddddd', 'dedededede', 'eeeeeeeeee', '.fffffffff', 'fgfgfgfgfg', 'gggggggggg'], pal: { b: '#ffc3da', c: '#e8789e', d: '#d4dff0', e: '#8ab8e6', f: '#fff1b8', g: '#e9c45a' } },
 };
 
-const ITEM_MAPS: Record<ItemId, PixelMap> = { ...ITEM_MAPS_LOT1, ...LOT2_ITEM_MAPS };
+const ITEM_MAPS: Record<ItemId, PixelMap> = { ...ITEM_MAPS_LOT1, ...LOT2_ITEM_MAPS, ...LOT4_ITEM_MAPS };
 
 export function itemIcon(id: ItemId): Sprite {
   return cached(`item-${id}`, () => mapSprite(ITEM_MAPS[id].rows, ITEM_MAPS[id].pal));

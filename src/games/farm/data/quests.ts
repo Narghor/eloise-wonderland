@@ -544,6 +544,168 @@ export const QUESTS: readonly Quest[] = [
     objectives: [{ key: 'produce:giftBasket', count: 1, text: 'Préparer 1 panier gourmand' }],
     reward: { nuts: 1000, xp: 100 },
   },
+  {
+    id: 'friery', who: 'marthe', title: 'Des frites pour la fête',
+    intro: 'La fête du village approche, et tout le monde réclame des frites ! Plante des pommes de terre et construis une Friterie.',
+    thanks: 'Croustillantes dehors, fondantes dedans. La fête est sauvée !',
+    unlock: atLevel(31), after: 'giftBasket',
+    objectives: [
+      { own: 'friery', count: 1, text: 'Construire la Friterie' },
+      { key: 'produce:fries', count: 3, text: 'Faire 3 cornets de frites' },
+    ],
+    reward: { nuts: 1050, xp: 105 },
+  },
+  {
+    id: 'chocolatier', who: 'pivoine', title: 'La chocolaterie',
+    intro: 'Du cacao pousse maintenant au bourg, tu te rends compte ? Avec une Chocolaterie, tu ferais les meilleures tablettes du canton.',
+    thanks: 'Ce chocolat… je n’ai plus de mots. Mes gâteaux vont changer de vie.',
+    unlock: atLevel(32), after: 'friery',
+    objectives: [
+      { own: 'chocolatier', count: 1, text: 'Construire la Chocolaterie' },
+      { key: 'produce:chocolate', count: 3, text: 'Faire 3 tablettes de chocolat' },
+    ],
+    reward: { nuts: 1100, xp: 110 },
+  },
+  {
+    id: 'alpacas', who: 'jules', title: 'Les alpagas !',
+    intro: 'Des alpagas, comme dans mon livre ! Ils ont la laine la plus douce du monde. Tu en prends ? Dis oui !',
+    thanks: 'Ils me regardent avec leurs grands yeux ! Je peux leur donner un prénom ?',
+    unlock: atLevel(33), after: 'chocolatier',
+    objectives: [
+      { own: 'alpacaPen', count: 1, text: 'Construire l’enclos des alpagas' },
+      { key: 'collect:alpacaWool', count: 5, text: 'Tondre 5 laines d’alpaga' },
+    ],
+    reward: { nuts: 1150, xp: 115 },
+  },
+  {
+    id: 'lemonadeStall', who: 'capucine', title: 'Une citronnade bien fraîche',
+    intro: 'Les enfants ont soif après la récréation. Un citronnier et une Limonaderie, et ce sera la fête !',
+    thanks: 'Toute la classe a des moustaches de citronnade. Merci !',
+    unlock: atLevel(34), after: 'alpacas',
+    objectives: [
+      { own: 'lemonade', count: 1, text: 'Construire la Limonaderie' },
+      { key: 'produce:lemonade', count: 3, text: 'Faire 3 citronnades' },
+    ],
+    reward: { nuts: 1200, xp: 120 },
+  },
+  {
+    id: 'hortense', who: 'hortense', title: 'La dame du château',
+    intro: 'Bonjour, je suis Hortense, du château sur la colline. On dit que ta ferme est la plus jolie du pays. Me ferais-tu un chocolat chaud et un poncho bien chaud ?',
+    thanks: 'Divin. Nous allons beaucoup nous voir, je le sens.',
+    unlock: atLevel(35), after: 'lemonadeStall',
+    objectives: [
+      { key: 'produce:hotChocolate', count: 2, text: 'Faire 2 chocolats chauds' },
+      { key: 'produce:alpacaPoncho', count: 1, text: 'Coudre 1 poncho en alpaga' },
+    ],
+    reward: { nuts: 1300, xp: 130 },
+  },
+  {
+    id: 'mintIce', who: 'jules', title: 'Une glace à la menthe',
+    intro: 'Il paraît que la menthe, ça rafraîchit. Et si on en faisait une glace ? Moi je goûte !',
+    thanks: 'Ça pique la langue, mais c’est trop bon !',
+    unlock: atLevel(36), after: 'hortense',
+    objectives: [
+      { key: 'produce:mintIce', count: 2, text: 'Faire 2 glaces à la menthe' },
+    ],
+    reward: { nuts: 1350, xp: 135 },
+  },
+  {
+    id: 'donkeys', who: 'leon', title: 'Les ânesses du moulin',
+    intro: 'Mon grand-père avait une ânesse pour porter les sacs. Tu devrais en avoir aussi : leur lait fait un savon très doux.',
+    thanks: 'Elles sont têtues, mais si gentilles. Comme moi, dit ma femme.',
+    unlock: atLevel(39), after: 'mintIce',
+    objectives: [
+      { own: 'donkeyStable', count: 1, text: 'Construire l’écurie des ânesses' },
+      { key: 'collect:donkeyMilk', count: 5, text: 'Traire 5 laits d’ânesse' },
+    ],
+    reward: { nuts: 1500, xp: 150 },
+  },
+  {
+    id: 'patisserie', who: 'pivoine', title: 'Une vraie pâtisserie',
+    intro: 'Il est temps que tu aies ta propre Pâtisserie. Commençons par des croissants, puis des éclairs.',
+    thanks: 'Tu es devenue meilleure que moi. Je ne le dirai qu’une fois !',
+    unlock: atLevel(40), after: 'donkeys',
+    objectives: [
+      { own: 'patisserie', count: 1, text: 'Construire la Pâtisserie' },
+      { key: 'produce:croissant', count: 3, text: 'Faire 3 croissants' },
+    ],
+    reward: { nuts: 1600, xp: 160 },
+  },
+  {
+    id: 'perfumery', who: 'rosalie', title: 'Le parfum des roses',
+    intro: 'Tes roses sentent si bon ! Avec une Parfumerie, on en ferait de l’eau de rose pour ma boutique.',
+    thanks: 'Toute la boutique sent la rose. Les clients restent des heures !',
+    unlock: atLevel(42), after: 'patisserie',
+    objectives: [
+      { own: 'perfumery', count: 1, text: 'Construire la Parfumerie' },
+      { key: 'produce:roseWater', count: 3, text: 'Faire 3 eaux de rose' },
+    ],
+    reward: { nuts: 1750, xp: 175 },
+  },
+  {
+    id: 'eclairs', who: 'hortense', title: 'Le goûter du château',
+    intro: 'Je reçois mes amies samedi. Il me faut des éclairs et des smoothies à la pêche, les plus beaux possible.',
+    thanks: 'Mes amies ne parlent plus que de ta ferme. Et de toi !',
+    unlock: atLevel(43), after: 'perfumery',
+    objectives: [
+      { key: 'produce:eclair', count: 3, text: 'Faire 3 éclairs' },
+      { key: 'produce:peachSmoothie', count: 2, text: 'Faire 2 smoothies à la pêche' },
+    ],
+    reward: { nuts: 1800, xp: 180 },
+  },
+  {
+    id: 'macarons', who: 'pivoine', title: 'Des macarons à la rose',
+    intro: 'Le macaron, c’est le sommet de la pâtisserie. Avec ton eau de rose, on peut tenter. Tu es prête ?',
+    thanks: 'Parfaits. Lisses, ronds, croquants. Je suis fière de toi.',
+    unlock: atLevel(45), after: 'eclairs',
+    objectives: [
+      { key: 'produce:macarons', count: 2, text: 'Faire 2 boîtes de macarons' },
+    ],
+    reward: { nuts: 1900, xp: 190 },
+  },
+  {
+    id: 'peacocks', who: 'hortense', title: 'Les paons du château',
+    intro: 'Mes paons s’ennuient au château. Prendrais-tu un couple chez toi ? Leurs plumes font des merveilles.',
+    thanks: 'Regarde-le faire la roue ! Il sait qu’il est chez une amie.',
+    unlock: atLevel(46), after: 'macarons',
+    objectives: [
+      { own: 'peacockAviary', count: 1, text: 'Construire la volière des paons' },
+      { key: 'collect:peacockFeather', count: 4, text: 'Ramasser 4 plumes de paon' },
+    ],
+    reward: { nuts: 2000, xp: 200 },
+  },
+  {
+    id: 'teddy', who: 'jules', title: 'Un nounours tout doux',
+    intro: 'Ma petite sœur est née ! Je voudrais lui offrir un nounours en laine d’alpaga. Tu peux m’aider ?',
+    thanks: 'Elle l’a serré tout de suite. C’est le plus beau cadeau du monde !',
+    unlock: atLevel(47), after: 'peacocks',
+    objectives: [
+      { own: 'toyWorkshop', count: 1, text: 'Construire l’Atelier de jouets' },
+      { key: 'produce:teddyBear', count: 1, text: 'Faire 1 nounours' },
+    ],
+    reward: { nuts: 2100, xp: 210 },
+  },
+  {
+    id: 'ballGown', who: 'hortense', title: 'La robe du grand bal',
+    intro: 'Le grand bal du château approche. Il me faut une robe comme personne n’en a jamais vu : avec des plumes de paon.',
+    thanks: 'Toute la salle s’est retournée. Merci, mon amie !',
+    unlock: atLevel(48), after: 'teddy',
+    objectives: [
+      { key: 'produce:ballGown', count: 1, text: 'Coudre 1 robe de bal' },
+      { key: 'produce:flowerPerfume', count: 1, text: 'Faire 1 parfum de fleurs' },
+    ],
+    reward: { nuts: 2200, xp: 220 },
+  },
+  {
+    id: 'croquembouche', who: 'marthe', title: 'La pièce montée',
+    intro: 'Ta ferme a cinquante ans de travail en quelques mois ! Le village veut fêter ça avec une pièce montée. C’est toi qui la fais, bien sûr.',
+    thanks: 'Tout le village est venu. Tu es la Fermière légendaire, voisine !',
+    unlock: atLevel(50), after: 'ballGown',
+    objectives: [
+      { key: 'produce:croquembouche', count: 1, text: 'Monter 1 pièce montée' },
+    ],
+    reward: { nuts: 3000, xp: 300 },
+  },
   // -----------------------------------------------
   // USES FOR THE EGGS AND THE TRUFFLES (docs/ferme.md 28): at the end of the list, they open beside the story
   // -----------------------------------------------

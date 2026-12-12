@@ -13,6 +13,14 @@ export const OUTLINE = '#4a3135';
 export const SKIN = '#f5cfae';
 export type Sprite = HTMLCanvasElement;
 export type View = 'face' | 'profile';
+/**
+ * A decoration that moves: `frames` drawings of the same size, each shown `ms` milliseconds, in a loop (the scene picks
+ * the frame from the clock; frame 0 is the still one, shown in the shop and when motion is reduced).
+ */
+export interface DecorAnimation {
+  frames: number;
+  ms: number;
+}
 export type FieldStage = 'empty' | 'sprout' | 'growing' | 'ripe';
 
 // -----------------------------------------------

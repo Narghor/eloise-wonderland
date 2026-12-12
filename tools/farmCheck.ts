@@ -26,14 +26,14 @@ import type { ItemId, PlaceableId, TreeId, Unlock } from '../src/games/farm/data
 import { CHARM_STEPS, MAX_DECOR_CHARM, charmOf, totalCharm } from '../src/games/farm/data/charm';
 import { WalkMap, isWalkable } from '../src/games/farm/farmPaths';
 import { FarmStrollers, strollerCap, strollerTip } from '../src/games/farm/farmStrollers';
-import { PITY, PRIZES, TREASURES } from '../src/games/farm/data/parcels';
+import { PITY, PRIZES, TREASURES, TREASURE_LEVEL, treasureOf, type Prize, type TreasureId } from '../src/games/farm/data/parcels';
 import { ITEMS } from '../src/games/farm/data/items';
 import {
-  buyAndPlace, buyRefusal, capOf, decorShopList, ensureGifts, priceOf, canPerch, canStand, ensureMailbox, footprint, freePerchNear, freeSpotNear, gateTile, isOwned, isRoad, moveObject, newFarm, objectAt, storeObject, buyParcel, isOpenLand, openBottom, parcelOffers, roadEndRow,
+  buyAndPlace, buyRefusal, capOf, penSize, decorShopList, ensureGifts, priceOf, canPerch, canStand, ensureMailbox, footprint, freePerchNear, freeSpotNear, gateTile, isOwned, isRoad, moveObject, newFarm, objectAt, storeObject, buyParcel, isOpenLand, openBottom, parcelOffers, roadEndRow,
 } from '../src/games/farm/farmMap';
-import { CART_BACK_MINUTES, ORDER_WEIGHTS, averageOrderNuts, deliverCart, drawItem, orderable, refillCart, rollOrder } from '../src/games/farm/farmOrders';
-import { deliverMail, hasRareLooks, isPrizeOpen, openParcel, restyleAnimal, welcomeBreed } from '../src/games/farm/farmParcels';
-import { buyAnimal, collectMachine, collectPen, collectTree, feedPen, harvest, hungryAnimals, queueRecipe, sow } from '../src/games/farm/farmProduction';
+import { CART_BACK_MINUTES, ORDER_WEIGHTS, TRAIN_WAGON_MAX, averageOrderNuts, deliverCart, drawItem, isTrainGood, loadWagon, orderable, refillCart, rollCart, rollOrder, wagonPay } from '../src/games/farm/farmOrders';
+import { deliverMail, hasRareLooks, isPrizeOpen, openParcel, treasureLevel, restyleAnimal, welcomeBreed } from '../src/games/farm/farmParcels';
+import { buyAnimal, buyPenStep, nextPenStep, collectMachine, collectPen, collectTree, feedPen, harvest, hungryAnimals, queueRecipe, sow } from '../src/games/farm/farmProduction';
 import { loadFarm, saveFarm, type FarmSave } from '../src/games/farm/farmSave';
 import { joinIndex, joinMask, nextSkin, restyleRun, skinOf } from '../src/games/farm/farmJoins';
 import { JOIN_EAST, JOIN_WEST } from '../src/games/farm/data/skins';
@@ -41,7 +41,7 @@ import { MINUTE_MS } from '../src/games/farm/farmTime';
 import { claimQuest, dailyTaskCount, finishStage, giveToProject, isProjectOpen, isStageFilled, settle } from '../src/games/farm/farmProgress';
 import { catchFish, caught, refillPond } from '../src/games/farm/farmFishing';
 import { MAX_LEVEL, xpToNext } from '../src/games/farm/data/levels';
-import { DECOR_STYLES, stylePrice } from '../src/games/farm/data/styles';
+import { DECOR_STYLES, STYLES, stylePrice } from '../src/games/farm/data/styles';
 import { buyStyle, styleRefusal, stylesFor, wearStyle } from '../src/games/farm/farmStyles';
 import { barnGroups, whereFrom } from '../src/games/farm/farmBarn';
 
@@ -425,7 +425,7 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   for (const [id, y] of Object.entries(TREE_YIELDS)) if ('item' in y.gives) itemLevel.set(y.gives.item, levelOf(placeable(id as TreeId).unlock));
   for (const r of RECIPES) itemLevel.set(r.item, Math.max(levelOf(r.unlock), levelOf(placeable(r.machine).unlock)));
   const late = RECIPES.flatMap((r) =>
-    Object.keys(r.inputs).filter((i) => (itemLevel.get(i) ?? 99) > levelOf(r.unlock)).map((i) => `${r.item} niv ${levelOf(r.unlock)} <- ${i} niv ${itemLevel.get(i)}`),
+    Object.keys(r.inputs).filter((i) => (itemLevel.get(i) ?? 99) > itemLevel.get(r.item)!).map((i) => `${r.item} niv ${itemLevel.get(r.item)} <- ${i} niv ${itemLevel.get(i)}`),
   );
   check('every recipe input can be had by the recipe level', late.length === 0, late.join(', '));
   const unfed = ANIMALS.filter((a) => (itemLevel.get(a.feed) ?? 99) > levelOf(a.unlock)).map((a) => a.id);
@@ -503,6 +503,14 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
 
   const duck = PRIZES.epic.find((p) => p.kind === 'breed' && p.breed === 'mandarinDuck')!;
   check('a rare duck only comes once ducks are unlocked', !isPrizeOpen(back, duck) && ((back.level = 19), isPrizeOpen(back, duck)));
+
+  // Flo's 12/12: the treasures of levels 31 to 50 come one level after another, the legendaries last.
+  const gated = (Object.entries(TREASURE_LEVEL) as [TreasureId, number][]).map(([id, level]) => ({ id, level, prize: Object.values(PRIZES).flat().find((p) => treasureOf(p) === id) }));
+  const opens = (level: number, prize: Prize) => ((back.level = level), isPrizeOpen(back, prize));
+  check('each treasure of levels 31 to 50 waits for its level, then comes', gated.every((g) => g.prize && g.level > 30 && g.level < 50 && !opens(g.level - 1, g.prize) && opens(g.level, g.prize) && treasureLevel(g.id) >= g.level));
+  const legendaryLevels = gated.filter((g) => TREASURES.find((t) => t.id === g.id)?.rarity === 'legendary').map((g) => g.level);
+  check('the legendaries of the spread come last', Math.min(...legendaryLevels) >= 43 && TREASURES.filter((t) => t.rarity === 'legendary').every((t) => t.id in TREASURE_LEVEL || treasureLevel(t.id) < 43), legendaryLevels.join(', '));
+  back.level = 19;
 }
 {
   const farm = newFarm(now);
@@ -799,7 +807,7 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
 
   // Every parcel style comes once, then never again; each rarity still has something to give.
   const opener = newFarm(now);
-  opener.level = 30;
+  opener.level = 50;
   const random = mulberry32(26);
   let styleFinds = 0;
   for (let i = 0; i < 3000; i++) {
@@ -807,7 +815,7 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
     const opened = openParcel(opener, random)!;
     if (opened.prize.kind === 'style') styleFinds++;
   }
-  const styles = (['cherry', 'icing', 'winter', 'golden'] as const);
+  const styles = Object.values(PRIZES).flat().flatMap((p) => (p.kind === 'style' ? [p.style] : []));
   check('each parcel style is found exactly once', styleFinds === styles.length && styles.every((s) => opener.album.includes(s)), `${styleFinds} trouvés`);
   check('once every style is found, every rarity still has prizes', (['common', 'rare', 'epic', 'legendary'] as const).every((r) => PRIZES[r].some((p) => isPrizeOpen(opener, p))));
 }
@@ -852,7 +860,7 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   const pond = buyAndPlace(farm, 'lilyPond', px, py, 0, now)!;
   const mill = placeAnywhere(farm, 'mill')!;
   check('every decoration style belongs to a decoration that does not join', DECOR_STYLES.every((s) => placeable(s.decor).kind === 'deco' && !placeable(s.decor).joins));
-  check('the bench has its styles, the mill the building styles', stylesFor('bench').join() === 'lovebirdBench' && stylesFor('mill').length === 9 && stylesFor('hedge').length === 0);
+  check('the bench has its styles, the mill the building styles', stylesFor('bench').join() === 'lovebirdBench' && stylesFor('mill').length === STYLES.length && stylesFor('hedge').length === 0);
   check('a decoration style not found cannot be worn', styleRefusal(farm, 'bench', 'lovebirdBench') === 'missing' && !wearStyle(farm, bench, 'lovebirdBench'));
   farm.album.push('lovebirdBench', 'lotusPond', 'winter');
   check('found once, it dresses its decoration', wearStyle(farm, bench, 'lovebirdBench') && bench.style === 'lovebirdBench');
@@ -882,7 +890,7 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   }
   check('at level 1 no decoration style comes (none of their decorations is sold yet)', earlyFinds === 0, `${earlyFinds}`);
   const late = newFarm(now);
-  late.level = 30;
+  late.level = 50;
   const found = new Map<string, number>();
   for (let i = 0; i < 4000; i++) {
     late.mail.waiting = 1;
@@ -938,11 +946,11 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   const at15 = farm.parcels.length;
   const nextAt15 = parcelOffers(farm).find((o) => !o.river);
   check('lot 1 ends at level 15, the next parcel waits for level 16 and costs a lot', at15 === 16 && nextAt15?.level === 16 && nextAt15.price >= 10_000, `${at15} parcelles, puis niv. ${nextAt15?.level} à ${nextAt15?.price}`);
-  buyAll(30);
-  check('every parcel for sale can be bought by level 30; the great projects give the last ones', farm.parcels.length === PARCEL_COUNT - GIVEN_PARCELS && farm.parcelsBought === PARCEL_STEPS.length && parcelOffers(farm).length === 0, `${farm.parcels.length} / ${PARCEL_COUNT}`);
+  buyAll(50);
+  check('every parcel for sale can be bought by level 50; the great projects give the last ones', farm.parcels.length === PARCEL_COUNT - GIVEN_PARCELS && farm.parcelsBought === PARCEL_STEPS.length && parcelOffers(farm).length === 0, `${farm.parcels.length} / ${PARCEL_COUNT}`);
   farm.landGifts = GIVEN_PARCELS;
   const nutsBefore = farm.nuts;
-  buyAll(30);
+  buyAll(50);
   check('the given parcels fill the map, free', farm.parcels.length === PARCEL_COUNT && farm.landGifts === 0 && farm.nuts === nutsBefore, `${farm.parcels.length} / ${PARCEL_COUNT}`);
   const [gx, gy] = gateTile(farm);
   check('the gate follows the farm to the south edge; the road still comes out of the forest', gx === 12 && gy === MAP_H && openBottom(farm) === MAP_H && roadEndRow(farm) === MAP_H + 6, `${gx},${gy}`);
@@ -958,12 +966,12 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
 {
   // The barn sorted by kind (docs/ferme.md 28): every item in one group, what is known shown at 0.
   const late = newFarm(now);
-  late.level = 30;
+  late.level = 50;
   late.projectsDone.push(...PROJECTS.map((p) => p.id));
   late.stock = {};
   const groups = barnGroups(late);
   const shown = groups.flatMap((g) => g.items.map((i) => i.id));
-  check('at level 30 the barn shows every item once, at 0, sorted by kind', shown.length === ITEMS.length && new Set(shown).size === ITEMS.length && groups[0].title === 'Cultures' && !groups.some((g) => g.title === 'Autres') && groups.every((g) => g.items.every((i) => i.count === 0)), `${shown.length} / ${ITEMS.length}, ${groups.length} groupes`);
+  check('at level 50 the barn shows every item once, at 0, sorted by kind', shown.length === ITEMS.length && new Set(shown).size === ITEMS.length && groups[0].title === 'Cultures' && !groups.some((g) => g.title === 'Autres') && groups.every((g) => g.items.every((i) => i.count === 0)), `${shown.length} / ${ITEMS.length}, ${groups.length} groupes`);
   const early = newFarm(now);
   early.stock = { wheat: 0, truffle: 2 };
   const few = barnGroups(early);
@@ -1036,7 +1044,10 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   check('no Christmas market before level 12', !isProjectOpen(young, 'christmas'));
 
   // Every stage given and finished in turn: what the whole of each project pays.
-  const ids = ['christmas', 'school', 'hall', 'lake'] as const;
+  // Level 50 at Easter: every project is open (the Chandeleur since February).
+  farm.level = 50;
+  settle(farm, Date.UTC(2027, 3, 1, 12));
+  const ids = PROJECTS.map((p) => p.id).filter((id) => id !== 'bridge');
   const stuck: string[] = [];
   for (const id of ids) {
     for (const stage of project(id).stages) {
@@ -1046,7 +1057,7 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
       if (!isStageFilled(farm, id) || !finishStage(farm, id)) stuck.push(`${id}: ${stage.text}`);
     }
   }
-  check('every stage of the four projects can be given and finished', stuck.length === 0 && ids.every((id) => farm.projectsDone.includes(id) && !isProjectOpen(farm, id)), stuck.join(' | '));
+  check('every stage of every project can be given and finished', stuck.length === 0 && ids.every((id) => farm.projectsDone.includes(id) && !isProjectOpen(farm, id)), stuck.join(' | '));
   const land = PROJECTS.reduce((s, p) => s + p.stages.reduce((t, st) => t + (st.reward?.land ?? 0), 0), 0);
   check('the projects give exactly the parcels the map keeps for them', land === GIVEN_PARCELS && farm.landGifts === GIVEN_PARCELS, `${land} / ${GIVEN_PARCELS}`);
   check('the stages give their decorations and the Christmas sheep', farm.decorStore.christmasChalet === 1 && farm.decorStore.candyCane === 4 && farm.decorStore.schoolBell === 1 && farm.waitingBreeds.includes('christmasSheep'));
@@ -1110,6 +1121,115 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   store.set('mini-jeux.save', JSON.stringify(raw));
   const oldBack = loadFarm()!;
   check('a save from before the great projects loads with an empty hall cart, no given parcel and a full pond', !!oldBack && oldBack.landGifts === 0 && oldBack.hallCart.order === null && oldBack.pond.fish === POND_SIZE);
+}
+
+// -----------------------------------------------
+// LEVELS 31 TO 50 (docs/ferme.md 30)
+// -----------------------------------------------
+{
+  // The XP table: up to level 50, the levels past 30 start near 40 000 without a jump, and only grow.
+  const tail = Array.from({ length: 20 }, (_, i) => xpToNext(30 + i)!);
+  check('the farm goes to level 50; past 30 the levels start near 40 000 and only grow', MAX_LEVEL === 50 && xpToNext(50) === null && tail[0] >= xpToNext(29)! && tail[0] <= 1.1 * xpToNext(29)! && tail.every((n, i) => i === 0 || n > tail[i - 1]), `${tail[0]} ... ${tail[19]}`);
+
+  // Half-way through a level past 30, Gaston brings a parcel, once.
+  const half = newFarm(now);
+  half.level = 35;
+  half.levelSeen = 35;
+  half.xp = Math.ceil(xpToNext(35)! / 2);
+  const mailBefore = half.mail.waiting;
+  const first = settle(half, now).filter((n) => n.kind === 'half').length;
+  const second = settle(half, now).filter((n) => n.kind === 'half').length;
+  const young = newFarm(now);
+  young.level = 30;
+  young.levelSeen = 30;
+  young.xp = Math.ceil(xpToNext(30)! / 2);
+  check('half-way through a level past 30, a parcel comes, once; not at level 30', first === 1 && second === 0 && half.mail.waiting === mailBefore + 1 && half.halfParcel === 35 && settle(young, now).every((n) => n.kind !== 'half'));
+
+  // The pens grow by one place for every pen of a kind, at level 33 and level 41.
+  const farm = newFarm(now);
+  farm.level = 32;
+  farm.nuts = 10_000_000;
+  const coop = placeAnywhere(farm, 'coop')!;
+  for (let i = 0; i < 6; i++) buyAnimal(farm, coop);
+  const fullAt6 = !buyAnimal(farm, coop) && coop.animals!.length === 6;
+  const notYet = !buyPenStep(farm, 'coop');
+  farm.level = 33;
+  const step = nextPenStep(farm, 'coop');
+  const bought = buyPenStep(farm, 'coop');
+  const seventh = buyAnimal(farm, coop) && coop.animals!.length === 7 && penSize(farm, 'coop') === 7;
+  const waits = !buyPenStep(farm, 'coop') && nextPenStep(farm, 'coop')?.level === 41;
+  farm.level = 41;
+  const last = buyPenStep(farm, 'coop') && penSize(farm, 'coop') === 8 && nextPenStep(farm, 'coop') === null;
+  check('a pen step adds a place to every pen of the kind, at level 33 then 41, two at most', fullAt6 && notYet && step?.level === 33 && step.price === 50 * placeable('coop').price && bought && seventh && waits && last);
+  const alpacas = newFarm(now);
+  alpacas.level = 33;
+  check('a pen step waits for its animal: the peacocks are enlarged from level 46', nextPenStep(alpacas, 'peacockAviary')?.level === 46 && nextPenStep(alpacas, 'alpacaPen')?.level === 33);
+
+  // The Cookiterie feeds the larger pens: a 4th copy at level 33, a 5th at 41; other machines stay at three.
+  const cookiery = placeable('cookiery');
+  const at = (level: number, id: PlaceableId) => ((farm.level = level), capOf(farm, placeable(id)));
+  check('the Cookiterie gets a 4th copy at level 33 and a 5th at 41, the mill stays at three', at(32, 'cookiery') === 3 && at(33, 'cookiery') === 4 && at(41, 'cookiery') === 5 && at(50, 'mill') === 3 && capOf(farm, cookiery) === 5);
+
+  // The little train: given by the station, three wagons of raw goods, each loaded and paid on its own.
+  const rail = newFarm(now);
+  rail.level = 45;
+  rail.nuts = 1_000_000;
+  rail.projectsDone.push('bridge', 'lake', 'station');
+  for (const id of ['coop', 'goatShed', 'hive', 'pigsty', 'sheepfold'] as const) {
+    const spot = freeSpotNear(rail, MID, MID, 3, 3);
+    const pen = spot && buyAndPlace(rail, id, spot[0], spot[1], 0, now);
+    if (pen) buyAnimal(rail, pen);
+  }
+  rail.nuts = 0;
+  ensureGifts(rail, now);
+  const random = mulberry32(30);
+  let wrongGoods = 0;
+  let heavy = 0;
+  for (let i = 0; i < 200; i++) {
+    const order = rollCart(rail, random, 'train');
+    for (const [id, n] of Object.entries(order.items) as [ItemId, number][]) {
+      if (!isTrainGood(id) || CROPS.some((c) => c.id === id) || RECIPES.some((r) => r.item === id) || id === 'egg' || id === 'milk') wrongGoods++;
+      if (n > TRAIN_WAGON_MAX || n < 5) heavy++;
+    }
+  }
+  check('the station brings the train; its wagons hold animals\' goods, fruit and fish, never a crop, an egg or the milk', rail.objects.some((o) => o.type === 'train') && wrongGoods === 0 && heavy === 0, `${wrongGoods} mauvais, ${heavy} hors bornes`);
+  check('the train comes back to the station on its own', refillCart(rail, now, random, 'train') && rail.train.order !== null && Object.keys(rail.train.order.items).length === 3);
+  const order = rail.train.order!;
+  const goods = Object.entries(order.items) as [ItemId, number][];
+  const missing = loadWagon(rail, now, goods[0][0]) === null;
+  for (const [id, n] of goods) rail.stock[id] = n;
+  const mail = rail.mail.waiting;
+  const one = loadWagon(rail, now, goods[0][0]);
+  const twice = loadWagon(rail, now, goods[0][0]) === null;
+  const partly = rail.train.order === order && rail.nuts === one?.nuts && !one.last && rail.stock[goods[0][0]] === 0 && rail.mail.waiting === mail;
+  saveFarm(rail);
+  const back = loadFarm()!;
+  const kept = back.train.order?.loaded?.join() === goods[0][0];
+  loadWagon(rail, now, goods[1][0]);
+  const third = loadWagon(rail, now, goods[2][0]);
+  const total = goods.reduce((sum, [id]) => sum + wagonPay(order, id).nuts, 0);
+  check('a wagon is paid when it is loaded, once, and only with its goods in the barn', missing && !!one && one.nuts > 0 && twice && partly);
+  check('the last wagon brings a parcel and sends the train away for 8 hours', !!third?.last && rail.train.order === null && rail.train.nextAt === now + 480 * MINUTE_MS && rail.mail.waiting === mail + 1 && rail.nuts === total && Math.abs(total - order.nuts) <= 2, `${rail.nuts} / ${order.nuts}`);
+  check('the wagons already loaded, the pen steps and the half-way parcel survive a save', kept && (() => {
+    farm.halfParcel = 37;
+    saveFarm(farm);
+    const again = loadFarm()!;
+    return again.penSteps.coop === 2 && again.halfParcel === 37;
+  })());
+  const raw = JSON.parse(store.get('mini-jeux.save')!) as { games: { farm: Record<string, unknown> } };
+  delete raw.games.farm.train;
+  delete raw.games.farm.penSteps;
+  delete raw.games.farm.halfParcel;
+  store.set('mini-jeux.save', JSON.stringify(raw));
+  const old = loadFarm()!;
+  check('a save from before level 31 loads with no train order, no pen step and no half-way parcel', !!old && old.train.order === null && Object.keys(old.penSteps).length === 0 && old.halfParcel === 0);
+
+  // What the story asks of levels 31 to 50 can be done.
+  const owned = new Set(PLACEABLES.map((p) => p.id as string));
+  const made = new Set([...RECIPES.map((r) => `produce:${r.item}`), ...ANIMALS.map((a) => `collect:${a.product}`)]);
+  const late = QUESTS.filter((q) => 'level' in q.unlock && q.unlock.level > 30);
+  const impossible = late.flatMap((q) => q.objectives.filter((o) => ('own' in o ? !owned.has(o.own) : !made.has(o.key))).map(() => q.id));
+  check('the quests of levels 31 to 50 ask for what exists, in a chain', late.length >= 15 && impossible.length === 0 && late.every((q) => !q.after || QUESTS.some((x) => x.id === q.after)), `${late.length} quêtes, ${impossible.join()}`);
 }
 
 console.log(failures === 0 ? '\nTout est bon.' : `\n${failures} vérification(s) en échec.`);

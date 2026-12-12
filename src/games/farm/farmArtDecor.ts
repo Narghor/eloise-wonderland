@@ -13,7 +13,7 @@ import { mulberry32 } from '../../random';
 // 16, step 3): one light from the top left, three or four tones per material, the dark outline added by `sprite`.
 // A drawing stands on the bottom row of its footprint and may rise above it; its width stays within the footprint.
 
-export type GardenPath = Extract<DecorId, 'pathFlag' | 'pathGravel' | 'pathPlank'>;
+export type GardenPath = Extract<DecorId, 'pathFlag' | 'pathGravel' | 'pathPlank' | 'pathBrick'>;
 export type GardenDecor = Extract<DecorId,
   | 'tulips' | 'lavender' | 'sunflowers' | 'hydrangeas' | 'climbingRose' | 'planter'
   | 'wateringCan' | 'picnicTable' | 'deckChair' | 'parasol' | 'hammock' | 'porchSwing'
@@ -1469,6 +1469,22 @@ export function gardenPath(id: GardenPath, sides: number): Sprite {
           clip(seam + 2, y + 1, 1, 1, IRON);
         }
       });
+    // Levels 31 to 50 (docs/ferme.md 30): pink bricks laid in staggered rows, pale mortar, a light top edge on each.
+    case 'pathBrick':
+      return pathTile(sides, { base: '#efd9d2', edge: '#d8b4aa', rim: '#b98d84' }, (_P, clip) => {
+        for (let y = 0; y < 16; y += 4) {
+          const shift = (y >> 2) % 2 ? 4 : 0;
+          for (let x = -shift; x < 16; x += 8) {
+            const pink = ((x + shift + y) >> 2) % 3 === 1 ? ['#f3a7b4', '#e98a9b', '#c96a7c'] : ['#f6b8c2', '#ec98a8', '#cf7686'];
+            clip(x, y, 7, 3, pink[1]);
+            clip(x, y, 7, 1, pink[0]);
+            clip(x + 6, y + 1, 1, 2, pink[2]);
+            clip(x, y + 2, 6, 1, pink[2]);
+          }
+        }
+        clip(9, 6, 1, 1, '#8cbf5a');
+        clip(2, 14, 1, 1, '#8cbf5a');
+      });
   }
 }
 
@@ -1484,5 +1500,5 @@ export function isGardenDecor(id: string): id is GardenDecor {
 }
 
 export function isGardenPath(id: string): id is GardenPath {
-  return id === 'pathFlag' || id === 'pathGravel' || id === 'pathPlank';
+  return id === 'pathFlag' || id === 'pathGravel' || id === 'pathPlank' || id === 'pathBrick';
 }

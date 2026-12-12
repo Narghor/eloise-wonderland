@@ -31,6 +31,9 @@ export const DAILY_TEMPLATES: readonly DailyTemplate[] = [
   { id: 'wool', key: 'collect:wool', level: 8, needs: 'sheepfold', count: () => 3, text: (n) => `Ramasser ${n} laines` },
   { id: 'truffles', key: 'collect:truffle', level: 10, needs: 'pigsty', count: () => 2, text: (n) => `Trouver ${n} truffes` },
   { id: 'honey', key: 'collect:honey', level: 12, needs: 'hive', count: () => 2, text: (n) => `Récolter ${n} pots de miel` },
+  { id: 'alpacaWool', key: 'collect:alpacaWool', level: 33, needs: 'alpacaPen', count: () => 3, text: (n) => `Tondre ${n} laines d’alpaga` },
+  { id: 'donkeyMilk', key: 'collect:donkeyMilk', level: 39, needs: 'donkeyStable', count: () => 3, text: (n) => `Traire ${n} laits d’ânesse` },
+  { id: 'peacockFeather', key: 'collect:peacockFeather', level: 46, needs: 'peacockAviary', count: () => 2, text: (n) => `Ramasser ${n} plumes de paon` },
   { id: 'trees', key: 'collect:tree', level: 5, needs: 'hazel', count: () => 2, text: (n) => `Cueillir ${n} arbres` },
 ];
 

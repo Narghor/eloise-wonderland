@@ -18,6 +18,16 @@ interface Update {
 
 const UPDATES: Update[] = [
   {
+    id: '2026-12-12-ferme-niveau-50',
+    date: '12 décembre (suite)',
+    news: [
+      '🌟 Ferme : 20 nouveaux niveaux, jusqu’au niveau 50 ! De nouvelles graines, de nouveaux animaux, de nouvelles machines et plein de recettes à découvrir en jouant.',
+      '🏰 Le village a de grands projets pour les mois qui viennent… Mme Pivoine t’en dira plus, et certains t’offriront des terrains en plus.',
+      '🎁 Gaston a trouvé de nouveaux trésors pour ses colis. Ils arrivent au fil des niveaux : l’album te dit à partir de quand chercher chacun.',
+      '🎈 De nouvelles décos, dont certaines qui bougent… et quelques-unes qui brillent.',
+    ],
+  },
+  {
     id: '2026-12-12-ferme-grands-projets',
     date: '12 décembre',
     news: [

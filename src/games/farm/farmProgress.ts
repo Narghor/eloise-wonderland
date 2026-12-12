@@ -1,6 +1,6 @@
 import { todayKey } from '../../daily/daily';
 import { mulberry32 } from '../../random';
-import { ANIMALS, ANIMAL_IDS } from './data/animals';
+import { ANIMALS, ANIMAL_IDS, PEN_STEPS } from './data/animals';
 import { BOOSTER_IDS } from './data/boosters';
 import { CROPS } from './data/crops';
 import { DAILY_TASKS, DAILY_TEMPLATES, dailyChestReward, dailyTaskReward } from './data/daily';
@@ -8,12 +8,12 @@ import { item } from './data/items';
 import { RECIPES } from './data/machines';
 import { MEDALS, medalReward } from './data/medals';
 import { totalCharm } from './data/charm';
-import { COPY_LEVELS, PLACEABLES, copyLevel, hasCopies, placeable } from './data/placeables';
+import { PLACEABLES, copyCount, copyLevel, hasCopies, placeable } from './data/placeables';
 import { PROJECTS, inSeason, project, type Project } from './data/projects';
 import { FAMILY_NAMES, SKINS } from './data/skins';
 import { PARCEL_STEPS } from './data/land';
 import { MAX_OPEN_QUESTS, QUESTS, quest, type Quest } from './data/quests';
-import { MAX_LEVEL, levelReward, xpToNext } from './data/levels';
+import { HALF_PARCEL_FROM, MAX_LEVEL, levelReward, xpToNext } from './data/levels';
 import type { AnimalId, FarmEvent, ItemId, Objective, PlaceableId, ProjectId, QuestId, Reward, Unlock } from './data/types';
 import type { FarmSave } from './farmSave';
 
@@ -100,6 +100,11 @@ export function pay(save: FarmSave, reward: Reward): void {
   if (reward.parcels) save.mail.waiting += reward.parcels;
   if (reward.land) save.landGifts += reward.land;
   if (reward.breeds) save.waitingBreeds.push(...reward.breeds);
+  for (const id of reward.styles ?? []) {
+    if (save.album.includes(id)) continue;
+    save.album.push(id);
+    emit(save, { type: 'collect', target: 'treasure', count: 1 });
+  }
   for (const [id, n] of Object.entries(reward.boosters ?? {})) save.boosters[id as keyof typeof save.boosters] += n ?? 0;
   for (const [id, n] of Object.entries(reward.decor ?? {})) save.decorStore[id as keyof typeof save.decorStore] = (save.decorStore[id as keyof typeof save.decorStore] ?? 0) + (n ?? 0);
   if (reward.xp) gainXp(save, reward.xp);
@@ -284,7 +289,9 @@ export type Notice =
   | { kind: 'quest'; quest: Quest }
   | { kind: 'project'; project: Project }
   | { kind: 'task'; text: string; reward: Reward }
-  | { kind: 'medal'; name: string; tier: number; text: string; reward: Reward };
+  | { kind: 'medal'; name: string; tier: number; text: string; reward: Reward }
+  /** Gaston's parcel half-way through a long level (docs/ferme.md 30). */
+  | { kind: 'half'; level: number };
 
 /** Pays what was earned (tasks, medals), opens what is due (quests, the day's tasks) and tells it, in order. */
 export function settle(save: FarmSave, now: number): Notice[] {
@@ -310,9 +317,23 @@ export function settle(save: FarmSave, now: number): Notice[] {
     save.levelSeen++;
     notices.push({ kind: 'level', level: save.levelSeen, reward: levelReward(save.levelSeen), unlocks: unlocksAt(save.levelSeen) });
   }
+  if (halfParcelDue(save)) {
+    save.halfParcel = save.level;
+    save.mail.waiting++;
+    notices.push({ kind: 'half', level: save.level });
+  }
   for (const p of openProjects(save, now)) notices.push({ kind: 'project', project: p });
   for (const q of openNextQuests(save)) notices.push({ kind: 'quest', quest: q });
   return notices;
+}
+
+/**
+ * Past HALF_PARCEL_FROM the levels last days: half-way through one, Gaston brings a parcel (docs/ferme.md 30), once
+ * per level.
+ */
+export function halfParcelDue(save: FarmSave): boolean {
+  const next = xpToNext(save.level);
+  return save.level >= HALF_PARCEL_FROM && next !== null && save.halfParcel < save.level && save.xp >= next / 2;
 }
 
 /** Everything a level opens, for its news. */
@@ -324,7 +345,7 @@ export function unlocksAt(level: number): string[] {
     // The cart is given, not bought: it says so.
     ...PLACEABLES.filter((p) => p.kind === 'cart' && at(p.unlock)).map((p) => `Offerte : ${p.name}, avec de grosses commandes`),
     ...PLACEABLES.filter(hasCopies).flatMap((p) =>
-      COPY_LEVELS.slice(1).flatMap((_, i) => (copyLevel(p, i + 2) === level ? [`${i + 2}e exemplaire : ${p.name}`] : [])),
+      Array.from({ length: copyCount(p) - 1 }, (_, i) => i + 2).flatMap((n) => (copyLevel(p, n) === level ? [`${n}e exemplaire : ${p.name}`] : [])),
     ),
     ...ANIMALS.filter((a) => at(a.unlock)).map((a) => `Animal : ${a.name}`),
     ...RECIPES.filter((r) => at(r.unlock) && !PLACEABLES.some((p) => p.id === r.machine && at(p.unlock))).map((r) => `Recette : ${item(r.item).name}`),
@@ -333,6 +354,8 @@ export function unlocksAt(level: number): string[] {
     ...PROJECTS.filter((p) => at(p.unlock) && !p.season).map((p) => `Grand projet : ${p.name}`),
     // The land grows with the levels too (docs/ferme.md 28: the south's eight parcels, from level 16).
     ...PARCEL_STEPS.filter((s) => s.level === level).map((s) => `Terrain : un de plus à vendre, ${s.price.toLocaleString('fr-FR')} Éloisettes, sur son panneau`),
+    // Bigger pens (docs/ferme.md 30): the step opens for the animals already there; a later animal gets them all at once.
+    ...PEN_STEPS.flatMap((s, i) => (s.level === level ? [`Enclos agrandis : une place de plus par enclos (${i + 1}e agrandissement), dans Boutique, Animaux`] : [])),
   ];
 }
 

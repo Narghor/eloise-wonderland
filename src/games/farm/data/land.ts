@@ -6,10 +6,11 @@ import type { BoosterId, ObstacleId, ProjectId } from './types';
 // A grid of MAP_W x MAP_H tiles, cut in parcels of PARCEL tiles. Parcel index = py * PARCELS_W + px.
 // Lot 1 was 24 x 24 (rows 0 to 23); two rows of parcels were added south of it on 05/12 (docs/ferme.md 28): the
 // indexes of the first sixteen parcels did not change, so old saves read as they are. Two more rows came on 12/12
-// (docs/ferme.md 29): those eight are never sold, the great projects give them (Reward.land).
+// (docs/ferme.md 29): those eight are never sold, the great projects give them (Reward.land). Four more rows came
+// with levels 31 to 50 (docs/ferme.md 30): ten sold, six given by the new projects.
 
 export const MAP_W = 24;
-export const MAP_H = 48;
+export const MAP_H = 72;
 export const PARCEL = 6;
 export const PARCELS_W = MAP_W / PARCEL;
 export const PARCELS_H = MAP_H / PARCEL;
@@ -21,7 +22,7 @@ export const PARCEL_COUNT = PARCELS_W * PARCELS_H;
 export const OPEN_ROWS = 24;
 
 /** How many pieces of land the great projects give in all: with the ladder's and the bank's, they fill the map. */
-export const GIVEN_PARCELS = 8;
+export const GIVEN_PARCELS = 14;
 
 /** The four parcels of the centre, owned from the start (12 x 12 tiles). */
 export const STARTING_PARCELS: readonly number[] = [5, 6, 9, 10];
@@ -41,6 +42,10 @@ export const PARCEL_STEPS: readonly { level: number; price: number }[] = [
   { level: 9, price: 1100 }, { level: 10, price: 1500 }, { level: 12, price: 2000 }, { level: 13, price: 2600 }, { level: 15, price: 3300 },
   { level: 16, price: 15000 }, { level: 18, price: 25000 }, { level: 20, price: 40000 }, { level: 22, price: 60000 },
   { level: 24, price: 80000 }, { level: 26, price: 100000 }, { level: 28, price: 125000 }, { level: 30, price: 150000 },
+  // Levels 31 to 50 (docs/ferme.md 30): one every two levels, the dearest land of the game.
+  { level: 31, price: 175000 }, { level: 33, price: 200000 }, { level: 35, price: 225000 }, { level: 37, price: 250000 },
+  { level: 39, price: 275000 }, { level: 41, price: 300000 }, { level: 43, price: 325000 }, { level: 45, price: 350000 },
+  { level: 47, price: 375000 }, { level: 49, price: 400000 },
 ];
 
 /**

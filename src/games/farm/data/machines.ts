@@ -86,6 +86,51 @@ export const RECIPES: readonly Recipe[] = [
   { item: 'fishPie', machine: 'bakery', unlock: LAKE, minutes: 60, inputs: { flour: 1, perch: 2, butter: 1 }, count: 1, xp: 7 },
   { item: 'troutGalette', machine: 'creperie', unlock: LAKE, minutes: 45, inputs: { flour: 2, egg: 2, trout: 1, cream: 1 }, count: 1, xp: 7 },
   { item: 'crayfishOmelette', machine: 'omelettery', unlock: LAKE, minutes: 30, inputs: { egg: 4, crayfish: 1 }, count: 1, xp: 8 },
+  // Levels 31 to 50 (docs/ferme.md 30). Fourteen of them in the kitchens that worked the least (the mill, the
+  // omelettery, the felt works, the soap works, the candy shop, the creperie...): more to make without more ground.
+  // They take what piled up in the barn: feathers, goat's milk, honey, truffles, eggs, apples, corn, fish.
+  { item: 'alpacaFeed', machine: 'cookiery', unlock: atLevel(33), minutes: 25, inputs: { wheat: 3, beet: 3 }, count: 5, xp: 1 },
+  { item: 'donkeyFeed', machine: 'cookiery', unlock: atLevel(39), minutes: 25, inputs: { carrot: 4, apple: 2 }, count: 6, xp: 1 },
+  { item: 'peacockFeed', machine: 'cookiery', unlock: atLevel(46), minutes: 30, inputs: { corn: 4, sunflower: 1, blueberry: 1 }, count: 5, xp: 1 },
+  { item: 'sunflowerOil', machine: 'mill', unlock: atLevel(31), minutes: 30, inputs: { sunflower: 2 }, count: 1, xp: 3 },
+  { item: 'fries', machine: 'friery', unlock: atLevel(31), minutes: 20, inputs: { potato: 3, sunflowerOil: 1 }, count: 1, xp: 5 },
+  { item: 'candyApple', machine: 'candyShop', unlock: atLevel(31), minutes: 30, inputs: { apple: 2, sugar: 1 }, count: 1, xp: 4 },
+  { item: 'goatMilkSoap', machine: 'soapWorks', unlock: atLevel(31), minutes: 60, inputs: { goatMilk: 2, honey: 1 }, count: 1, xp: 8 },
+  { item: 'chocolate', machine: 'chocolatier', unlock: atLevel(32), minutes: 60, inputs: { cacao: 2, sugar: 1, milk: 1 }, count: 1, xp: 8 },
+  { item: 'chocolateCrepe', machine: 'creperie', unlock: atLevel(32), minutes: 45, inputs: { flour: 2, egg: 1, milk: 1, chocolate: 1 }, count: 1, xp: 11 },
+  { item: 'alpacaHat', machine: 'feltWorks', unlock: atLevel(33), minutes: 60, inputs: { alpacaWool: 3 }, count: 1, xp: 9 },
+  { item: 'chocolateIce', machine: 'iceCream', unlock: atLevel(33), minutes: 45, inputs: { cream: 1, sugar: 1, chocolate: 1 }, count: 1, xp: 9 },
+  { item: 'lemonade', machine: 'lemonade', unlock: atLevel(34), minutes: 20, inputs: { lemon: 3, sugar: 1 }, count: 1, xp: 5 },
+  { item: 'hotChocolate', machine: 'chocolatier', unlock: atLevel(34), minutes: 30, inputs: { chocolate: 1, milk: 2 }, count: 1, xp: 9 },
+  { item: 'popcorn', machine: 'friery', unlock: atLevel(34), minutes: 20, inputs: { corn: 8, butter: 1 }, count: 1, xp: 4 },
+  { item: 'alpacaPoncho', machine: 'sewing', unlock: atLevel(35), minutes: 180, inputs: { alpacaWool: 5, thread: 1 }, count: 1, xp: 20 },
+  { item: 'mintSyrup', machine: 'lemonade', unlock: atLevel(36), minutes: 30, inputs: { mint: 3, sugar: 1 }, count: 1, xp: 5 },
+  { item: 'mintIce', machine: 'iceCream', unlock: atLevel(36), minutes: 45, inputs: { cream: 1, mint: 2, sugar: 1 }, count: 1, xp: 5 },
+  { item: 'honeyRocher', machine: 'chocolatier', unlock: atLevel(37), minutes: 60, inputs: { chocolate: 1, honey: 2 }, count: 1, xp: 12 },
+  { item: 'featherHat', machine: 'feltWorks', unlock: atLevel(37), minutes: 90, inputs: { wool: 4, feather: 3 }, count: 1, xp: 12 },
+  { item: 'tortilla', machine: 'omelettery', unlock: atLevel(38), minutes: 30, inputs: { egg: 3, potato: 2 }, count: 1, xp: 4 },
+  { item: 'donkeyMilkSoap', machine: 'soapWorks', unlock: atLevel(39), minutes: 90, inputs: { donkeyMilk: 2, lavender: 1 }, count: 1, xp: 9 },
+  { item: 'croissant', machine: 'patisserie', unlock: atLevel(40), minutes: 30, inputs: { flour: 2, butter: 2 }, count: 1, xp: 4 },
+  { item: 'chocolateBun', machine: 'patisserie', unlock: atLevel(40), minutes: 45, inputs: { flour: 2, butter: 1, chocolate: 1 }, count: 1, xp: 11 },
+  { item: 'truffleMash', machine: 'friery', unlock: atLevel(40), minutes: 60, inputs: { potato: 3, truffle: 2, cream: 1 }, count: 1, xp: 9 },
+  { item: 'lemonTart', machine: 'patisserie', unlock: atLevel(41), minutes: 90, inputs: { flour: 1, lemon: 3, egg: 1, sugar: 1, butter: 1 }, count: 1, xp: 10 },
+  { item: 'roseWater', machine: 'perfumery', unlock: atLevel(42), minutes: 60, inputs: { rose: 3 }, count: 1, xp: 7 },
+  { item: 'lavenderPerfume', machine: 'perfumery', unlock: atLevel(42), minutes: 90, inputs: { lavender: 4 }, count: 1, xp: 9 },
+  { item: 'peachSmoothie', machine: 'lemonade', unlock: atLevel(43), minutes: 30, inputs: { peach: 3, milk: 1 }, count: 1, xp: 6 },
+  { item: 'eclair', machine: 'patisserie', unlock: atLevel(43), minutes: 60, inputs: { flour: 1, egg: 1, cream: 1, chocolate: 1 }, count: 1, xp: 11 },
+  { item: 'donkeyCream', machine: 'perfumery', unlock: atLevel(44), minutes: 120, inputs: { donkeyMilk: 2, honey: 1, roseWater: 1 }, count: 1, xp: 15 },
+  { item: 'peachTart', machine: 'patisserie', unlock: atLevel(44), minutes: 90, inputs: { flour: 1, peach: 3, egg: 1, butter: 1 }, count: 1, xp: 9 },
+  { item: 'watermelonSorbet', machine: 'iceCream', unlock: atLevel(45), minutes: 45, inputs: { watermelon: 2, sugar: 1 }, count: 1, xp: 5 },
+  { item: 'macarons', machine: 'patisserie', unlock: atLevel(45), minutes: 120, inputs: { egg: 2, sugar: 2, roseWater: 1 }, count: 1, xp: 12 },
+  { item: 'kite', machine: 'toyWorkshop', unlock: atLevel(46), minutes: 90, inputs: { thread: 2, feather: 4 }, count: 1, xp: 16 },
+  { item: 'peacockFan', machine: 'sewing', unlock: atLevel(46), minutes: 120, inputs: { peacockFeather: 3, thread: 1 }, count: 1, xp: 18 },
+  { item: 'teddyBear', machine: 'toyWorkshop', unlock: atLevel(47), minutes: 180, inputs: { alpacaWool: 3, fabric: 1 }, count: 1, xp: 25 },
+  { item: 'ballGown', machine: 'sewing', unlock: atLevel(47), minutes: 300, inputs: { fabric: 2, peacockFeather: 2, angoraYarn: 1 }, count: 1, xp: 45 },
+  { item: 'flowerPerfume', machine: 'perfumery', unlock: atLevel(48), minutes: 180, inputs: { rose: 3, lavender: 2, honey: 1 }, count: 1, xp: 13 },
+  { item: 'croquembouche', machine: 'patisserie', unlock: atLevel(49), minutes: 360, inputs: { flour: 3, egg: 3, cream: 2, sugar: 3, chocolate: 1 }, count: 1, xp: 20 },
+  // The fish of the lake, fried: once the pond is there.
+  { item: 'fishSticks', machine: 'friery', unlock: LAKE, minutes: 45, inputs: { perch: 2, flour: 1, egg: 1 }, count: 1, xp: 5 },
+  { item: 'fishAndChips', machine: 'friery', unlock: LAKE, minutes: 60, inputs: { trout: 1, potato: 3, sunflowerOil: 1 }, count: 1, xp: 9 },
 ];
 
 export function recipe(item: ItemId): Recipe | undefined {
@@ -93,7 +138,7 @@ export function recipe(item: ItemId): Recipe | undefined {
 }
 
 /** Feeds are made for the animals, never asked by orders. */
-export const FEEDS: readonly ItemId[] = ['chickenFeed', 'cowFeed', 'sheepFeed', 'pigFeed', 'beeFeed', 'goatFeed', 'duckFeed', 'rabbitFeed'];
+export const FEEDS: readonly ItemId[] = ['chickenFeed', 'cowFeed', 'sheepFeed', 'pigFeed', 'beeFeed', 'goatFeed', 'duckFeed', 'rabbitFeed', 'alpacaFeed', 'donkeyFeed', 'peacockFeed'];
 
 /** Recipes waiting at once in a new machine; more places are bought, up to MAX_QUEUE. */
 export const STARTING_QUEUE = 2;

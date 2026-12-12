@@ -12,7 +12,10 @@ import { BREED_IDS, PARCEL_EVERY_MINUTES, TREASURES, type TreasureId } from './d
 import { SKINS, SKIN_IDS, skin } from './data/skins';
 import { DECOR_STYLE_IDS, STYLE_IDS, fitsStyle, isTreasureStyle, style } from './data/styles';
 import { POND_SIZE } from './data/fish';
-import type { BoosterId, BreedId, BuildingId, CartId, CropId, DecorId, ItemId, JoinFamily, ObjectStyleId, PersonId, PlaceableId, ProjectId, QuestId, SkinId, StyleId } from './data/types';
+import { PEN_CAPACITY, PEN_STEPS } from './data/animals';
+import type { BoosterId, BreedId, BuildingId, CartId, CropId, DecorId, ItemId, JoinFamily, ObjectStyleId, PenId, PersonId, PlaceableId, ProjectId, QuestId, SkinId, StyleId } from './data/types';
+
+const PEN_IDS = Object.keys(PEN_CAPACITY) as PenId[];
 
 // -----------------------------------------------
 // THE 'farm' BLOCK OF THE SITE SAVE
@@ -134,6 +137,12 @@ export interface FarmSave {
   landGifts: number;
   /** The fishing pond: fish in the water, and when the next one comes back. */
   pond: { fish: number; nextAt: number };
+  /** The station's little train (docs/ferme.md 30), like a cart whose wagons are loaded one at a time. */
+  train: Cart;
+  /** Steps taken to enlarge the pens, per kind of pen (docs/ferme.md 30): each adds a place to all of them. */
+  penSteps: Partial<Record<PenId, number>>;
+  /** Last level whose half-way parcel Gaston brought (docs/ferme.md 30: from level 31). */
+  halfParcel: number;
 }
 
 export interface Cart {
@@ -143,7 +152,7 @@ export interface Cart {
 
 /** The cart an object of the map stands for. */
 export function cartOf(save: FarmSave, id: CartId): Cart {
-  return id === 'hallCart' ? save.hallCart : save.cart;
+  return id === 'hallCart' ? save.hallCart : id === 'train' ? save.train : save.cart;
 }
 
 /** A big order of several kinds: pays better than the board, sometimes holds a parcel. */
@@ -152,6 +161,8 @@ export interface CartOrder {
   nuts: number;
   xp: number;
   parcel: boolean;
+  /** The train: its wagons (one kind each) already loaded, paid as they are. */
+  loaded?: ItemId[];
 }
 
 export interface Mail {
@@ -213,7 +224,8 @@ export function loadFarm(): FarmSave | null {
     lastSeed: isOneOf(data.lastSeed, CROP_IDS) ? data.lastSeed : 'wheat',
     lastVisit: typeof data.lastVisit === 'number' ? data.lastVisit : 0,
     mail: readMail(data.mail),
-    album: asArray(data.album).filter((id): id is TreasureId => TREASURES.some((t) => t.id === id)),
+    // The album also keeps the treasure styles a project gives (the castle's Royal), found in no parcel.
+    album: asArray(data.album).filter((id): id is TreasureId => TREASURES.some((t) => t.id === id) || (isOneOf(id, STYLE_IDS) && isTreasureStyle(style(id)))),
     waitingBreeds: asArray(data.waitingBreeds).filter((id): id is BreedId => isOneOf(id, BREED_IDS)),
     lastSkins: Object.fromEntries(
       Object.entries(asRecord(data.lastSkins)).filter(([family, id]) => SKINS.some((s) => s.id === id && s.family === family)),
@@ -223,6 +235,9 @@ export function loadFarm(): FarmSave | null {
     hallCart: readCart(data.hallCart),
     landGifts: count(data.landGifts),
     pond: readPond(data.pond),
+    train: readCart(data.train),
+    penSteps: Object.fromEntries(Object.entries(asRecord(data.penSteps)).filter(([pen, n]) => isOneOf(pen, PEN_IDS) && isCount(n) && n <= PEN_STEPS.length)) as FarmSave['penSteps'],
+    halfParcel: count(data.halfParcel),
   };
   retireDecorAppleTrees(save);
   if (count(data.version) < 3) standTreesOnTrunks(save);
@@ -369,7 +384,8 @@ function readCart(value: unknown): Cart {
   const c = asRecord(value);
   const o = asRecord(c.order);
   const items = counts(o.items, ITEM_IDS);
-  const order = Object.keys(items).length > 0 && isCount(o.nuts) && isCount(o.xp) ? { items, nuts: o.nuts, xp: o.xp, parcel: o.parcel === true } : null;
+  const loaded = asArray(o.loaded).filter((id): id is ItemId => isOneOf(id, ITEM_IDS) && id in items);
+  const order = Object.keys(items).length > 0 && isCount(o.nuts) && isCount(o.xp) ? { items, nuts: o.nuts, xp: o.xp, parcel: o.parcel === true, ...(Array.isArray(o.loaded) ? { loaded } : {}) } : null;
   return { order, nextAt: typeof c.nextAt === 'number' ? c.nextAt : 0 };
 }
 

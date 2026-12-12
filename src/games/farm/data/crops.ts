@@ -30,6 +30,12 @@ export const CROPS: readonly Crop[] = [
   { id: 'cotton', unlock: atLevel(13), minutes: 480, seed: 20, yield: 2, xp: 4 },
   { id: 'blueberry', unlock: atLevel(17), minutes: 90, seed: 9, yield: 2, xp: 2 },
   { id: 'lavender', unlock: atLevel(21), minutes: 360, seed: 18, yield: 2, xp: 3 },
+  // Levels 31 to 50 (docs/ferme.md 30).
+  { id: 'potato', unlock: atLevel(31), minutes: 45, seed: 6, yield: 2, xp: 2 },
+  { id: 'cacao', unlock: atLevel(32), minutes: 300, seed: 18, yield: 2, xp: 3 },
+  { id: 'mint', unlock: atLevel(36), minutes: 75, seed: 8, yield: 2, xp: 2 },
+  { id: 'rose', unlock: atLevel(41), minutes: 240, seed: 16, yield: 2, xp: 3 },
+  { id: 'watermelon', unlock: atLevel(45), minutes: 180, seed: 14, yield: 2, xp: 3 },
 ];
 
 export const CROP_IDS = CROPS.map((c) => c.id);

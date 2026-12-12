@@ -3,6 +3,10 @@ import type { BuildingStyle } from './data/styles';
 import type { DecorStyleId } from './data/types';
 import type { Glow } from './farmArtDecor';
 import { C, IRON, IRON_LIGHT, OUTLINE, ROOF_RED, ROOF_TONES, WARM_STONE, canvas, type Sprite, type View } from './farmPaint';
+// The level 31-50 decorations' styles, drawn next to their decorations (those files import only types from here).
+import { LOT4A_STYLE_RECIPES } from './farmArtLot4Decor';
+import { LOT4B_STYLE_RECIPES } from './farmArtLot4Decor2';
+import { LOT4_SPECIAL_STYLE_RECIPES } from './farmArtLot4Special';
 
 // -----------------------------------------------
 // BUILDING STYLES: a drawing repainted with other materials (docs/ferme.md 26)
@@ -18,9 +22,19 @@ const ICING = '#fffaf2';
 const SPRINKLES = ['#e0475b', '#5aa54a', '#5c9fd6'];
 const PETALS = ['#ffffff', '#f06a96'];
 const SPARKLE = '#fff6c8';
+const IVY = ['#468a3b', '#5aa54a', '#7cc456', '#5aa54a'];
+/** Light, base, dark of each band, red to violet. */
+const RAINBOW_ROOF = [
+  ['#ffb3b3', '#f06a6a', '#c94a4a'], ['#ffd2a0', '#f5a04a', '#d07a2a'], ['#fff1a0', '#ffd84a', '#e0ae2a'],
+  ['#c8efb0', '#7cc456', '#5aa54a'], ['#b9d0f7', '#6a98cc', '#4f78ab'], ['#dccaf2', '#ab8fd8', '#8a6dbb'],
+] as const;
 
 const rgb = (hex: string): number => parseInt(hex.slice(1), 16);
-const ROOF_COLOURS = new Set(ROOF_TONES.flat().map(rgb));
+/** Every roof colour, with its rank in its tones (light 0 to deep 3): the rainbow keeps the drawing's light and shade. */
+const ROOF_RANK = new Map<number, number>();
+for (const tones of ROOF_TONES) tones.forEach((col, rank) => {
+  if (!ROOF_RANK.has(rgb(col))) ROOF_RANK.set(rgb(col), rank);
+});
 const WOOD: readonly string[] = [C.woodLight, C.wood, C.woodDark];
 
 /** The colours a style swaps: from each roof's tone to the style's tone of the same rank, likewise wood and stone. */
@@ -45,17 +59,25 @@ export function styledSprite(base: Sprite, s: BuildingStyle): Sprite {
   const image = g.getImageData(0, 0, W, H);
   const d = image.data;
   const swaps = swapsOf(s);
-  // The roof pixels, found before the swap: the touch is painted on them.
+  // The roof pixels, found before the swap, with their rank plus one: the touch is painted on them.
   const roof = new Uint8Array(W * H);
+  // Every pixel's own colour before the swap, -1 where transparent: the walls are found with them.
+  const orig = new Int32Array(W * H).fill(-1);
   for (let p = 0; p < W * H; p++) {
     const i = p * 4;
     if (d[i + 3] < 255) continue;
     const col = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2];
-    if (ROOF_COLOURS.has(col)) roof[p] = 1;
+    orig[p] = col;
+    const rank = ROOF_RANK.get(col);
+    if (rank !== undefined) roof[p] = rank + 1;
     const to = swaps.get(col);
     if (to !== undefined) setRgb(d, i, to);
   }
-  if (s.touch) paintTouch(s.touch, d, roof, W, H);
+  const walls = s.wall ? findWalls(orig, roof, W, H) : null;
+  if (walls && s.wall) {
+    for (let p = 0; p < W * H; p++) if (walls[p]) setRgb(d, p * 4, rgb(s.wall[walls[p] - 1]));
+  }
+  if (s.touch) paintTouch(s.touch, { d, roof, orig, walls, W, H, wall: s.wall });
   g.putImageData(image, 0, 0);
   return out;
 }
@@ -66,13 +88,133 @@ function setRgb(d: Uint8ClampedArray, i: number, col: number): void {
   d[i + 2] = col & 0xff;
 }
 
-function paintTouch(touch: NonNullable<BuildingStyle['touch']>, d: Uint8ClampedArray, roof: Uint8Array, W: number, H: number): void {
+// -----------------------------------------------
+// WALLS: what stands under the roofs (plaster, boards, a shed's planks), so a style may repaint and dress them
+// -----------------------------------------------
+
+const WOOD_RGB = new Set(WOOD.map(rgb));
+const STONE_RGB = new Set(WARM_STONE.map(rgb));
+const OUTLINE_RGB = rgb(OUTLINE);
+const luma = (c: number) => 0.3 * (c >> 16) + 0.59 * ((c >> 8) & 0xff) + 0.11 * (c & 0xff);
+function closeTo(a: number, b: number): boolean {
+  const dr = (a >> 16) - (b >> 16);
+  const dg = ((a >> 8) & 0xff) - ((b >> 8) & 0xff);
+  const db = (a & 0xff) - (b & 0xff);
+  return dr * dr + dg * dg + db * db < 34 * 34;
+}
+/** A pale, warm, unsaturated colour: plaster, whitewash, pale stone (not the blue of a window, not a white glint). */
+function plaster(c: number): boolean {
+  const r = c >> 16;
+  const g = (c >> 8) & 0xff;
+  const b = c & 0xff;
+  return c !== 0xffffff && Math.min(r, g, b) >= 0x98 && Math.max(r, g, b) - Math.min(r, g, b) <= 0x45 && b <= g + 6;
+}
+function mostFrequent(orig: Int32Array, keep: (p: number) => boolean): number {
+  const count = new Map<number, number>();
+  let best = -1;
+  let most = 0;
+  for (let p = 0; p < orig.length; p++) {
+    const c = orig[p];
+    if (c < 0 || c === OUTLINE_RGB || !keep(p)) continue;
+    const n = (count.get(c) ?? 0) + 1;
+    count.set(c, n);
+    if (n > most) {
+      most = n;
+      best = c;
+    }
+  }
+  return best;
+}
+
+/**
+ * The walls of a drawing: under each column of roof, down to the yard of a pen or the bottom of the drawing, the
+ * pixels of the wall's own colour and its shades (the planks when the wall is a shed's). Each gets its tone plus one,
+ * by its light against the wall's main colour: 1 light, 2 base, 3 dark. Doors, windows and signs are left alone.
+ */
+function findWalls(orig: Int32Array, roof: Uint8Array, W: number, H: number): Uint8Array {
+  const ground = mostFrequent(orig, (p) => !roof[p]);
+  const pen = W > 40 && !plaster(ground);
+  const region = new Uint8Array(W * H);
+  for (let x = 0; x < W; x++) {
+    let b = -1;
+    for (let y = H - 1; y >= 0 && b < 0; y--) if (roof[y * W + x]) b = y;
+    if (b < 0) continue;
+    for (let y = b + 1; y < H; y++) {
+      const p = y * W + x;
+      if (orig[p] < 0 || (pen && orig[p] === ground)) break;
+      if (!roof[p]) region[p] = 1;
+    }
+  }
+  const main = mostFrequent(orig, (p) => region[p] === 1);
+  const walls = new Uint8Array(W * H);
+  if (main < 0) return walls;
+  const planked = WOOD_RGB.has(main);
+  const light = luma(main);
+  const isWall = (c: number) => (planked ? WOOD_RGB.has(c) : !STONE_RGB.has(c) && !WOOD_RGB.has(c) && (c === main || closeTo(c, main) || (!pen && plaster(c))));
+  const tone = (c: number) => {
+    const dl = luma(c) - light;
+    return dl > 6 ? 1 : dl < -8 ? 3 : 2;
+  };
+  const queue: number[] = [];
+  for (let p = 0; p < W * H; p++) {
+    const c = orig[p];
+    if (!region[p] || c < 0 || !isWall(c)) continue;
+    walls[p] = tone(c);
+    queue.push(p);
+  }
+  // A building's wall reaching past its roof (the mill's foot) is a wall too; a pen's planks stop under the roof.
+  if (!pen) {
+    while (queue.length) {
+      const p = queue.pop()!;
+      const x = p % W;
+      for (const q of [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, p - W, p + W]) {
+        if (q < 0 || q >= W * H || walls[q] || roof[q] || orig[q] < 0 || !isWall(orig[q])) continue;
+        walls[q] = tone(orig[q]);
+        queue.push(q);
+      }
+    }
+  }
+  return walls;
+}
+
+// -----------------------------------------------
+// TOUCHES: what a style paints over the repainted drawing
+// -----------------------------------------------
+
+interface TouchCanvas {
+  d: Uint8ClampedArray;
+  /** Roof rank plus one, 0 off the roofs. */
+  roof: Uint8Array;
+  orig: Int32Array;
+  /** Wall tone plus one, 0 off the walls; null when the style keeps the walls. */
+  walls: Uint8Array | null;
+  W: number;
+  H: number;
+  wall?: readonly [string, string, string];
+}
+
+const GOLD = ['#fff1b0', '#f2c94c', '#d9a339', '#b07d22'];
+const ROYAL_DRAPE = ['#c79af0', '#9a5fd0', '#7440ad'];
+const BEAM = '#5a3524';
+const BEAM_LIGHT = '#7d4f35';
+/** A fleur-de-lys, 5 x 5: g gold, l its light. */
+const LYS = ['..l..', '.lgg.', 'lgggg', '..g..', '.ggg.'];
+/** A little crown, 7 x 5: g gold, l light, r a ruby, b a sapphire. */
+const CROWN = ['l..l..l', 'g..g..g', 'gglgggg', 'grgbgrg', 'ggggggg'];
+/** A crescent moon, 4 x 5. */
+const MOON = ['.ll.', 'll..', 'lm..', 'mm..', '.mm.'];
+
+function paintTouch(touch: NonNullable<BuildingStyle['touch']>, k: TouchCanvas): void {
+  const { d, roof, walls, W, H } = k;
   /** Paints over the drawing only, never on the transparent margin or past the outline. */
   const put = (x: number, y: number, hex: string) => {
     if (x < 0 || y < 0 || x >= W || y >= H) return;
     const i = (y * W + x) * 4;
     if (d[i + 3] === 255) setRgb(d, i, rgb(hex));
   };
+  const onRoof = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && roof[y * W + x] > 0;
+  const onWall = (x: number, y: number) => !!walls && x >= 0 && y >= 0 && x < W && y < H && walls[y * W + x] > 0;
+  const wallTone = (x: number, y: number) => (walls ? walls[y * W + x] : 0);
   const top = (x: number) => {
     for (let y = 0; y < H; y++) if (roof[y * W + x]) return y;
     return -1;
@@ -81,7 +223,81 @@ function paintTouch(touch: NonNullable<BuildingStyle['touch']>, d: Uint8ClampedA
     for (let y = H - 1; y >= 0; y--) if (roof[y * W + x]) return y;
     return -1;
   };
+  /** Paints a small picture on the roof where all of it fits, its top left at (x, y); false when it does not fit. */
+  const stampOnRoof = (rows: readonly string[], x: number, y: number, pal: Record<string, string>, need = true) => {
+    if (need && !rows.every((row, j) => [...row].every((ch, i) => ch === '.' || onRoof(x + i, y + j)))) return false;
+    rows.forEach((row, j) => [...row].forEach((ch, i) => {
+      if (ch !== '.') put(x + i, y + j, pal[ch]);
+    }));
+    return true;
+  };
+  /** The first wall row under each roof column, -1 where none. */
+  const wallTop = (x: number) => {
+    const b = bottom(x);
+    if (b < 0) return -1;
+    for (let y = b + 1; y < Math.min(H, b + 4); y++) if (onWall(x, y)) return y;
+    return -1;
+  };
   const random = mulberry32(W * 131 + H);
+  const wallCol = (tone: number) => k.wall![tone];
+
+  // The walls first, the roof's touch over them.
+  if (walls && touch === 'falu') {
+    // Falu red boards, white trims around every wall's edge: under the eave, at the corners, round the windows.
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if (!onWall(x, y)) continue;
+        const edge = !onWall(x - 1, y) || !onWall(x + 1, y) || !onWall(x, y - 1);
+        if (edge) put(x, y, !onWall(x + 1, y) && onWall(x - 1, y) ? '#dfe3e8' : '#ffffff');
+        else if (x % 3 === 0) put(x, y, wallCol(2));
+        else if (x % 3 === 1 && wallTone(x, y) === 2) put(x, y, wallCol(0));
+      }
+    }
+  }
+  if (walls && touch === 'timber') {
+    // Dark oak beams on the plaster: a plate under the eave, posts, a rail, a brace across each panel.
+    for (let x = 0; x < W; x++) {
+      const t = wallTop(x);
+      if (t < 0) continue;
+      for (let y = t; y < H; y++) {
+        if (!onWall(x, y)) continue;
+        const px = (((x - 2) % 7) + 7) % 7;
+        const py = (y - t) % 8;
+        const panel = Math.floor((x - 2) / 7) + Math.floor((y - t) / 8);
+        const side = !onWall(x - 1, y) || !onWall(x + 1, y);
+        const beam = y === t || side || px === 0 || py === 7 || (py > 0 && (panel % 2 === 0 ? px === py : px === 7 - py));
+        if (beam) put(x, y, px === 0 && !side && py !== 7 && y !== t ? BEAM_LIGHT : BEAM);
+      }
+    }
+  }
+  if (walls && touch === 'ivy') {
+    // Honey-coloured stone in courses, each block lit on its top.
+    for (let x = 0; x < W; x++) {
+      const t = wallTop(x);
+      if (t < 0) continue;
+      for (let y = t; y < H; y++) {
+        if (!onWall(x, y)) continue;
+        const row = Math.floor((y - t) / 3);
+        const joint = (y - t) % 3 === 2 || (x + (row % 2) * 3) % 6 === 0;
+        if (joint) put(x, y, wallCol(2));
+        else if ((y - t) % 3 === 0 && (x + (row % 2) * 3) % 6 === 1) put(x, y, wallCol(0));
+      }
+    }
+  }
+  if (walls && touch === 'stripes') {
+    // White clapboards, a thin mint shadow under each.
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (onWall(x, y) && y % 3 === 2) put(x, y, wallCol(2));
+  }
+  if (walls && touch === 'rainbow') {
+    // The wood in rainbow bands across the drawing, each keeping its light and shade.
+    for (let p = 0; p < W * H; p++) {
+      const rank = WOOD.findIndex((c) => rgb(c) === k.orig[p]);
+      if (rank < 0 || walls[p]) continue;
+      const band = Math.min(5, Math.floor(((p % W) / W) * 6));
+      put(p % W, Math.floor(p / W), RAINBOW_ROOF[band][rank]);
+    }
+  }
+
   for (let x = 0; x < W; x++) {
     const t = top(x);
     if (t < 0) continue;
@@ -96,8 +312,142 @@ function paintTouch(touch: NonNullable<BuildingStyle['touch']>, d: Uint8ClampedA
     } else if (touch === 'icing') {
       // Icing dripping off the eave, sprinkles on the roof.
       const drip = [0, 1, 2, 1, 0, 0, 1, 0][x % 8];
-      for (let k = 0; k <= drip; k++) put(x, b + 1 + k, ICING);
+      for (let k2 = 0; k2 <= drip; k2++) put(x, b + 1 + k2, ICING);
       if (x % 4 === 1) put(x, t + 3, SPRINKLES[(x >> 2) % SPRINKLES.length]);
+    } else if (touch === 'ivy') {
+      // Strands of ivy hanging from the eave down the walls, a rose at the end of the long ones.
+      const strand = [0, 2, 4, 1, 0, 3, 6, 2, 0, 0, 3, 1][x % 12];
+      for (let k2 = 1; k2 <= strand; k2++) put(x, b + k2, IVY[(x + k2) % IVY.length]);
+      if (strand >= 3) {
+        put(x, b + strand + 1, '#e8577a');
+        put(x + 1, b + strand + 1, '#ff9ab8');
+        put(x, b + strand, '#ff9ab8');
+      }
+      if (strand >= 2) put(x + 1, b + 2, IVY[2]);
+      if (x % 5 === 0) put(x, b, IVY[1]);
+      if (x % 5 === 2) put(x, b - 1, IVY[2]);
+    } else if (touch === 'rainbow') {
+      // The roof in six bands from its ridge to its eave, each in the drawing's own shade.
+      for (let y = t; y <= b; y++) {
+        const r = roof[y * W + x];
+        if (!r) continue;
+        const band = Math.min(RAINBOW_ROOF.length - 1, Math.floor(((y - t) / (b - t + 1)) * RAINBOW_ROOF.length));
+        put(x, y, RAINBOW_ROOF[band][Math.min(2, r - 1)]);
+      }
+      put(x, t, '#ffffff');
+      // A fluffy cloud under the eave, its puffs shaded lilac underneath.
+      const puff = [2, 3, 3, 2, 1][x % 5];
+      for (let k2 = 1; k2 <= puff + 1; k2++) if (onWall(x, b + k2)) put(x, b + k2, k2 === puff + 1 ? '#cfc4ee' : k2 === 1 && x % 5 === 1 ? '#f3f0ff' : '#ffffff');
+    } else if (touch === 'lace') {
+      // A cream lace edging under the eave, a scallop with a hole every four pixels.
+      const depth = [1, 2, 3, 2][x % 4];
+      for (let k2 = 1; k2 <= depth; k2++) if (onWall(x, b + k2)) put(x, b + k2, x % 4 === 2 && k2 === 1 ? '#f2c9ae' : '#fffaf4');
+      put(x, b, x % 2 ? '#fffaf4' : '#ffdcc6');
+      put(x, t, '#fff4ea');
+      // Rounded fish-scale tiles, each lit on its left.
+      for (let y = t + 1; y < b; y++) {
+        const r = roof[y * W + x];
+        if (!r || r > 3) continue;
+        const v = (y - t) % 4;
+        const u = (x + Math.floor((y - t) / 4) * 2) % 4;
+        if (v === 0 && u !== 1) put(x, y, '#e88a68');
+        else if (v === 1 && u === 2) put(x, y, '#ffe6d6');
+        else if (v === 2 && u === 1) put(x, y, '#ffcaa8');
+      }
+    } else if (touch === 'stripes') {
+      // The roof striped mint and white like an awning, its edge cut in tongues.
+      const white = Math.floor(x / 3) % 2 === 0;
+      if (white) {
+        for (let y = t; y <= b; y++) {
+          const r = roof[y * W + x];
+          if (r) put(x, y, ['#ffffff', '#f4fbf8', '#dcefe6', '#c2ded2'][r - 1]);
+        }
+      }
+      if (x % 3 !== 0 && onWall(x, b + 1)) put(x, b + 1, white ? '#f4fbf8' : '#8fdcbc');
+      if (x % 3 === 1 && onWall(x, b + 2)) put(x, b + 2, white ? '#dcefe6' : '#62c09c');
+    } else if (touch === 'hearts') {
+      // A candy-cane edge along the eave.
+      put(x, b, x % 4 < 2 ? '#ffffff' : '#e8578f');
+    } else if (touch === 'royal') {
+      // A gold ridge and a gold eave; a purple drape under it, a gold tassel where its swags meet.
+      put(x, t, GOLD[0]);
+      put(x, b, GOLD[1]);
+      if (b - 1 > t && roof[(b - 1) * W + x]) put(x, b - 1, GOLD[2]);
+      const depth = [1, 2, 3, 3, 2][x % 5];
+      for (let k2 = 1; k2 <= depth; k2++) if (onWall(x, b + k2)) put(x, b + k2, ROYAL_DRAPE[k2 === 1 ? 0 : k2 === depth ? 2 : 1]);
+      if (x % 5 === 0 && onWall(x, b + 2)) {
+        put(x, b + 1, GOLD[1]);
+        put(x, b + 2, GOLD[1]);
+        if (onWall(x, b + 3)) put(x, b + 3, GOLD[2]);
+      }
+    }
+  }
+  if (touch === 'hearts') {
+    // Little hearts in rows on the roof, white and red by turns.
+    const heart = [[0, 0], [2, 0], [0, 1], [1, 1], [2, 1], [1, 2]] as const;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if ((x + 3 * (Math.floor(y / 5) % 2)) % 6 !== 0 || y % 5 !== 1) continue;
+        if (!heart.every(([dx, dy]) => roof[(y + dy) * W + x + dx] && x + dx < W)) continue;
+        const col = (x + y) % 12 < 6 ? '#ffffff' : '#e0475b';
+        for (const [dx, dy] of heart) put(x + dx, y + dy, col);
+        if (col === '#e0475b') put(x, y, '#ff8a96');
+      }
+    }
+  }
+  if (touch === 'stars') {
+    // A starry sky on the roof: pin-point stars, a few twinkling crosses, and the moon.
+    for (let p = 0; p < W * H; p++) {
+      if (!roof[p]) continue;
+      const x = p % W;
+      const y = Math.floor(p / W);
+      const roll = random();
+      const cross = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => roof[(y + dy) * W + x + dx]);
+      if (cross && roll < 0.02) {
+        put(x, y, '#ffffff');
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) put(x + dx, y + dy, '#ffe9a0');
+      } else if (roll < 0.06) put(x, y, random() < 0.5 ? SPARKLE : '#c9d6ff');
+    }
+    moon: for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W / 2; x++) {
+        if (stampOnRoof(MOON, x + 1, y + 1, { l: '#fff3b8', m: '#f2c94c' }) && onRoof(x, y + 3)) break moon;
+      }
+    }
+  }
+  if (touch === 'royal') {
+    // Gold fleurs-de-lys across the roof, a little crown near the top.
+    const lys = { g: GOLD[1], l: GOLD[0] };
+    for (let y = 0; y < H; y += 7) {
+      for (let x = (Math.floor(y / 7) % 2) * 5; x < W; x += 10) {
+        // Clear of the gold ridge and eave.
+        if ([[-1, -1], [5, -1], [-1, 5], [5, 5]].every(([dx, dy]) => onRoof(x + dx, y + dy))) stampOnRoof(LYS, x, y, lys);
+      }
+    }
+    // The crown on the middle of the highest roof wide enough for it.
+    const crown = { g: GOLD[1], l: GOLD[0], r: '#e0475b', b: '#5b86b8' };
+    crown: for (let y = 1; y < H - 5; y++) {
+      let x0 = W;
+      let x1 = -1;
+      for (let x = 0; x < W; x++) {
+        if (!onRoof(x, y)) continue;
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+      }
+      if (x1 - x0 < 8) continue;
+      const mid = Math.round((x0 + x1) / 2) - 3;
+      for (const x of [mid, mid - 1, mid + 1, mid - 2, mid + 2]) if (stampOnRoof(CROWN, x, y, crown)) break crown;
+    }
+  }
+  if (touch === 'rainbow') {
+    // Three twinkles on the rainbow.
+    let made = 0;
+    for (let p = 0; p < W * H && made < 3; p++) {
+      const x = p % W;
+      const y = Math.floor(p / W);
+      if (random() > 0.03 || !onRoof(x - 1, y) || !onRoof(x + 1, y) || !onRoof(x, y - 1) || !onRoof(x, y + 1)) continue;
+      put(x, y, '#ffffff');
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) put(x + dx, y + dy, '#fff6c8');
+      made++;
     }
   }
   if (touch === 'petals' || touch === 'sparkle') {
@@ -116,10 +466,10 @@ function paintTouch(touch: NonNullable<BuildingStyle['touch']>, d: Uint8ClampedA
 // its touch on some of them, and the face may get an extra drawing (the lotus flowers, the coins of the well): the
 // profile keeps the colours and the touch only, its pixels being elsewhere.
 
-type Put = (x: number, y: number, col: string) => void;
-type DecorTouch = 'sparkle' | 'petals' | 'icing' | 'veins' | 'dots' | 'rainbow' | 'blooms';
+export type Put = (x: number, y: number, col: string) => void;
+export type DecorTouch = 'sparkle' | 'petals' | 'icing' | 'veins' | 'dots' | 'rainbow' | 'blooms';
 
-interface DecorRecipe {
+export interface DecorRecipe {
   swaps: readonly (readonly [string, string])[];
   touch?: DecorTouch;
   /** The colours, before the swap, the touch is painted on; all the swapped ones when absent. */
@@ -232,6 +582,9 @@ const DECOR_RECIPES: Record<DecorStyleId, DecorRecipe> = {
     glows: [{ x: 16, y: 15, r: 20 }],
     glowTint: '255, 190, 220',
   },
+  ...LOT4A_STYLE_RECIPES,
+  ...LOT4B_STYLE_RECIPES,
+  ...LOT4_SPECIAL_STYLE_RECIPES,
 };
 
 /** A copy of a decoration's drawing in one of its styles: the source sprite (cached by farmArt) is never touched. */

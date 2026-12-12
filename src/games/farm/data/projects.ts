@@ -101,6 +101,93 @@ export const PROJECTS: readonly Project[] = [
       { text: 'La fête du lac', items: { pizza: 40, layerCake: 6, plushie: 6, truffleCheese: 40 }, nuts: 150000, xp: 8500, reward: { land: 1, parcels: 5 } },
     ],
   },
+  // -----------------------------------------------
+  // LEVELS 31 TO 50 (docs/ferme.md 30)
+  // -----------------------------------------------
+  // Few Eloisettes (they pile up already): land, decorations, parcels and something new to do. Two come with the
+  // seasons (Candlemas, Easter) and give no land, since a player may miss their season.
+  {
+    id: 'fair', who: 'jules', name: 'La fête foraine',
+    intro: 'Les forains arrivent au village ! Il leur manque de tout pour monter les stands. On les aide ?',
+    done: 'Les manèges tournent, ça sent la barbe à papa… C’est la plus belle fête de l’année !',
+    opens: 'deux terrains offerts et les stands de la fête',
+    unlock: atLevel(32),
+    stages: [
+      { text: 'Monter les manèges', items: { bread: 60, fries: 30, sunflowerOil: 20 }, nuts: 5000, xp: 5000, reward: { parcels: 2 } },
+      { text: 'Le stand de barbe à papa', items: { sugar: 120, lollipop: 40, candyApple: 40 }, nuts: 5000, xp: 6000, reward: { decor: { cottonCandyStand: 1 }, land: 1 } },
+      { text: 'Le chamboule-tout', items: { feltSheep: 30, woolRug: 20, feather: 150 }, nuts: 5000, xp: 6500, reward: { decor: { tinCanAlley: 1 }, parcels: 2 } },
+      { text: 'La pêche aux canards', items: { egg: 250, feather: 100, truffle: 100, honey: 80 }, nuts: 5000, xp: 7000, reward: { decor: { duckFishing: 1 }, parcels: 2 } },
+      { text: 'La grande parade', items: { cushion: 10, scarf: 20, goatMilkSoap: 30, chocolate: 40 }, nuts: 10000, xp: 8000, reward: { land: 1, parcels: 3 } },
+    ],
+  },
+  {
+    id: 'chandeleur', who: 'pivoine', name: 'La Chandeleur',
+    intro: 'C’est bientôt la Chandeleur ! Je veux faire sauter des crêpes pour tout le village. Tu m’aides ?',
+    done: 'Tout le village a mangé des crêpes, même Gaston en a fait sauter une ! Merci, ma belle.',
+    opens: 'le stand de crêpes, des boosters et des colis',
+    unlock: atLevel(25), season: { from: '01-20', to: '02-15' },
+    stages: [
+      { text: 'Les crêpes du goûter', items: { crepe: 40, milk: 80 }, nuts: 3000, xp: 2500, reward: { boosters: { fertilizer: 5 } } },
+      { text: 'Les confitures', items: { strawberryJam: 25, cherryJam: 15, honey: 50 }, nuts: 3000, xp: 3000, reward: { parcels: 2 } },
+      { text: 'Les crêpes garnies', items: { jamCrepe: 25, honeyCrepe: 25, egg: 200 }, nuts: 5000, xp: 3500, reward: { decor: { crepeStand: 1 }, parcels: 2, boosters: { hourglass: 4 } } },
+      { text: 'La crêpe géante', items: { flour: 150, butter: 40, crepe: 60, truffleGalette: 15 }, nuts: 8000, xp: 4500, reward: { parcels: 3, boosters: { wateringCan: 2 } } },
+    ],
+  },
+  {
+    id: 'station', who: 'gaston', name: 'La gare du village',
+    intro: 'Un petit train pourrait s’arrêter au village… Il faut d’abord une gare ! Avec moi, les colis arriveraient plus vite.',
+    done: 'Tchou-tchou ! Le petit train s’arrête à ta ferme : remplis ses wagons, il paie bien et laisse toujours un colis.',
+    opens: 'deux terrains offerts et le petit train, avec ses trois wagons à remplir',
+    unlock: atLevel(37),
+    stages: [
+      { text: 'Poser les rails', items: { thread: 60, woolRug: 30, bread: 100 }, nuts: 10000, xp: 7000, reward: { land: 1 } },
+      { text: 'La salle d’attente', items: { cushion: 15, alpacaHat: 25, hotChocolate: 40 }, nuts: 10000, xp: 8000, reward: { parcels: 3 } },
+      { text: 'Le buffet de la gare', items: { fries: 80, lemonade: 60, honeyRocher: 30 }, nuts: 10000, xp: 9000, reward: { decor: { stationClock: 1 }, parcels: 2 } },
+      { text: 'La tenue du chef de gare', items: { alpacaPoncho: 12, sweater: 15, featherHat: 20 }, nuts: 15000, xp: 10000, reward: { parcels: 3, boosters: { hourglass: 6 } } },
+      { text: 'Le premier train', items: { feather: 300, goatMilk: 300, truffle: 120, honey: 60 }, nuts: 20000, xp: 12000, reward: { land: 1, parcels: 4 } },
+    ],
+  },
+  {
+    id: 'easter', who: 'capucine', name: 'La chasse aux œufs',
+    intro: 'Pour Pâques, je voudrais cacher des œufs dans tout le village pour les enfants. Il en faut beaucoup… vraiment beaucoup !',
+    done: 'Les enfants ont trouvé tous les œufs ! Et regarde qui s’est caché dans ton panier…',
+    opens: 'le Lapin de Pâques, des décos de Pâques et des colis',
+    unlock: atLevel(20), season: { from: '03-15', to: '04-19' },
+    stages: [
+      { text: 'Peindre les œufs', items: { egg: 250, lollipop: 30 }, nuts: 3000, xp: 4000, reward: { decor: { giantEgg: 1 } } },
+      { text: 'Les paniers', items: { woolRug: 15, feltSheep: 25, yarn: 30 }, nuts: 3000, xp: 5000, reward: { decor: { easterBasket: 2 }, parcels: 2 } },
+      { text: 'Le goûter des enfants', items: { carrotPie: 40, strawberryCake: 15, honeyCandy: 40, egg: 150 }, nuts: 5000, xp: 6000, reward: { parcels: 3 } },
+      { text: 'La grande chasse', items: { egg: 300, feather: 150, honey: 80, meringue: 40 }, nuts: 5000, xp: 7000, reward: { decor: { chocolateBunny: 1 }, breeds: ['easterBunny'], parcels: 3 } },
+    ],
+  },
+  {
+    id: 'castle', who: 'hortense', name: 'Le vieux château',
+    intro: 'Le château de ma famille dort depuis cent ans. J’aimerais tant y redonner un bal… Voudrais-tu m’aider à le réveiller ?',
+    done: 'Le bal était merveilleux ! Les paons blancs du château ont choisi de vivre chez toi, et mes artisans t’offrent le style Royal.',
+    opens: 'un terrain offert, le Paon blanc et le style de bâtiment Royal',
+    unlock: atLevel(42),
+    stages: [
+      { text: 'Débroussailler la cour', items: { tortilla: 80, fries: 100, popcorn: 60 }, nuts: 15000, xp: 10000, reward: { parcels: 3 } },
+      { text: 'Les tapisseries', items: { fabric: 25, alpacaPoncho: 15, woolRug: 40 }, nuts: 15000, xp: 12000, reward: { decor: { banners: 4 }, parcels: 2 } },
+      { text: 'Les cuisines du château', items: { truffleMash: 40, lemonTart: 25, chocolateBun: 40, goatCheese: 60 }, nuts: 15000, xp: 13000, reward: { land: 1, parcels: 3 } },
+      { text: 'La salle de bal', items: { roseWater: 40, lavenderPerfume: 30, honeyCandle: 40, donkeyMilkSoap: 40 }, nuts: 20000, xp: 14000, reward: { decor: { castleTurret: 1 }, parcels: 3 } },
+      { text: 'Le grand bal', items: { eclair: 40, donkeyCream: 20, strawberryCake: 40, layerCake: 15 }, nuts: 30000, xp: 16000, reward: { styles: ['royal'], breeds: ['whitePeacock'], parcels: 5 } },
+    ],
+  },
+  {
+    id: 'contest', who: 'marthe', name: 'Le concours de la plus belle ferme',
+    intro: 'Le grand concours du canton revient cette année ! Le jury va venir chez toi… Montrons-leur ce que ta ferme sait faire !',
+    done: 'Premier prix ! La plus belle ferme du canton, c’est la tienne. Voilà ta Coupe d’or, tu la mérites tellement !',
+    opens: 'un terrain offert et la Coupe d’or',
+    unlock: atLevel(48),
+    stages: [
+      { text: 'Les plus beaux légumes', items: { pumpkin: 150, watermelon: 120, potato: 300, rose: 120 }, nuts: 20000, xp: 15000, reward: { parcels: 3 } },
+      { text: 'Les plus belles bêtes', items: { alpacaWool: 150, donkeyMilk: 150, peacockFeather: 80, angora: 120 }, nuts: 20000, xp: 16000, reward: { parcels: 3 } },
+      { text: 'Le buffet du jury', items: { peachTart: 40, macarons: 30, hotChocolate: 60, truffleGalette: 40 }, nuts: 25000, xp: 17000, reward: { land: 1, parcels: 3 } },
+      { text: 'Les cadeaux du jury', items: { teddyBear: 12, kite: 20, peacockFan: 15, flowerPerfume: 20 }, nuts: 30000, xp: 18000, reward: { parcels: 4 } },
+      { text: 'La remise des prix', items: { ballGown: 6, croquembouche: 10, donkeyCream: 30, plushie: 10 }, nuts: 40000, xp: 20000, reward: { decor: { goldenCup: 1 }, parcels: 6 } },
+    ],
+  },
 ];
 
 export function project(id: ProjectId): Project {

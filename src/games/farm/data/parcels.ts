@@ -56,6 +56,18 @@ export const PRIZES: Record<Rarity, readonly Prize[]> = {
     { kind: 'decorStyle', style: 'gingerbreadBirdhouse' },
     { kind: 'decorStyle', style: 'moonHydrangeas' },
     { kind: 'decorStyle', style: 'rainbowParasol' },
+    // Levels 31 to 50 (docs/ferme.md 30): Flo asked for many more treasures to find, looks above all.
+    { kind: 'decor', decor: 'mushroomHouse' },
+    { kind: 'decor', decor: 'hedgehogs' },
+    { kind: 'decor', decor: 'owlStump' },
+    { kind: 'style', style: 'peach' },
+    { kind: 'style', style: 'mint' },
+    { kind: 'decorStyle', style: 'starTrampoline' },
+    { kind: 'decorStyle', style: 'whiteWisteria' },
+    { kind: 'decorStyle', style: 'whiteSakura' },
+    { kind: 'decorStyle', style: 'autumnWillow' },
+    { kind: 'decorStyle', style: 'rainbowBouncy' },
+    { kind: 'decorStyle', style: 'rainbowHammock' },
   ],
   epic: [
     { kind: 'decor', decor: 'flowerArch' },
@@ -74,6 +86,24 @@ export const PRIZES: Record<Rarity, readonly Prize[]> = {
     { kind: 'decorStyle', style: 'fairyLantern' },
     { kind: 'decorStyle', style: 'pinkMarbleBirdBath' },
     { kind: 'decorStyle', style: 'flowerSwing' },
+    // Levels 31 to 50 (docs/ferme.md 30).
+    { kind: 'decor', decor: 'rockingHorse' },
+    { kind: 'decor', decor: 'teddyPicnic' },
+    { kind: 'decor', decor: 'fairyRing' },
+    { kind: 'breed', breed: 'silkieHen' },
+    { kind: 'breed', breed: 'highlandCow' },
+    { kind: 'breed', breed: 'woollyPig' },
+    { kind: 'breed', breed: 'chamoisGoat' },
+    { kind: 'breed', breed: 'blueDuck' },
+    { kind: 'breed', breed: 'pinkAlpaca' },
+    { kind: 'breed', breed: 'provenceDonkey' },
+    { kind: 'breed', breed: 'greenPeacock' },
+    { kind: 'style', style: 'candy' },
+    { kind: 'style', style: 'starry' },
+    { kind: 'decorStyle', style: 'goldenFrogs' },
+    { kind: 'decorStyle', style: 'blackSwans' },
+    { kind: 'decorStyle', style: 'pumpkinCarriage' },
+    { kind: 'decorStyle', style: 'circusRoulotte' },
   ],
   legendary: [
     { kind: 'decor', decor: 'fountain' },
@@ -82,6 +112,12 @@ export const PRIZES: Record<Rarity, readonly Prize[]> = {
     { kind: 'style', style: 'golden' },
     { kind: 'decorStyle', style: 'wishingWell' },
     { kind: 'decorStyle', style: 'lotusPond' },
+    // Levels 31 to 50 (docs/ferme.md 30).
+    { kind: 'decor', decor: 'rainbowFountain' },
+    { kind: 'breed', breed: 'rainbowSheep' },
+    { kind: 'style', style: 'rainbow' },
+    { kind: 'decorStyle', style: 'rainbowUnicorn' },
+    { kind: 'decorStyle', style: 'fairyTreehouse' },
   ],
 };
 
@@ -110,6 +146,18 @@ export const BREEDS: readonly Breed[] = [
   { id: 'lopRabbit', name: 'Lapin bélier', animal: 'rabbit', rarity: 'epic', bonusChance: 0.3 },
   // Never in a parcel: the Christmas market gives it (data/projects.ts).
   { id: 'christmasSheep', name: 'Mouton de Noël', animal: 'sheep', rarity: 'legendary', bonusChance: 0.5 },
+  // Levels 31 to 50 (docs/ferme.md 30): nine in the parcels, then the castle's and Easter's (never in a parcel).
+  { id: 'silkieHen', name: 'Poule soie', animal: 'chicken', rarity: 'epic', bonusChance: 0.3 },
+  { id: 'highlandCow', name: 'Vache des Highlands', animal: 'cow', rarity: 'epic', bonusChance: 0.3 },
+  { id: 'rainbowSheep', name: 'Mouton arc-en-ciel', animal: 'sheep', rarity: 'legendary', bonusChance: 0.5 },
+  { id: 'woollyPig', name: 'Cochon laineux', animal: 'pig', rarity: 'epic', bonusChance: 0.3 },
+  { id: 'chamoisGoat', name: 'Chèvre chamoisée', animal: 'goat', rarity: 'epic', bonusChance: 0.3 },
+  { id: 'blueDuck', name: 'Canard bleu', animal: 'duck', rarity: 'epic', bonusChance: 0.3 },
+  { id: 'pinkAlpaca', name: 'Alpaga rose', animal: 'alpaca', rarity: 'epic', bonusChance: 0.3 },
+  { id: 'provenceDonkey', name: 'Ânesse de Provence', animal: 'donkey', rarity: 'epic', bonusChance: 0.3 },
+  { id: 'greenPeacock', name: 'Paon vert', animal: 'peacock', rarity: 'epic', bonusChance: 0.3 },
+  { id: 'whitePeacock', name: 'Paon blanc', animal: 'peacock', rarity: 'legendary', bonusChance: 0.5 },
+  { id: 'easterBunny', name: 'Lapin de Pâques', animal: 'rabbit', rarity: 'legendary', bonusChance: 0.5 },
 ];
 
 export const BREED_IDS = BREEDS.map((b) => b.id);
@@ -128,6 +176,38 @@ export type TreasureId = DecorId | BreedId | StyleId | DecorStyleId;
 export function treasureOf(p: Prize): TreasureId | null {
   return p.kind === 'decor' ? p.decor : p.kind === 'breed' ? p.breed : p.kind === 'style' || p.kind === 'decorStyle' ? p.style : null;
 }
+
+/**
+ * The level from which a treasure of levels 31 to 50 may come in a parcel (docs/ferme.md 30, Flo's 12/12: Eloise loves
+ * to unlock, so the hunt lasts until level 50, the legendaries last). Without it, two thirds of them came in the two
+ * weeks after the update. A rare animal also waits for its kind, a decoration style for its decoration
+ * (farmParcels.treasureLevel); the ones those already spread out are not listed.
+ */
+export const TREASURE_LEVEL: Partial<Record<TreasureId, number>> = {
+  mushroomHouse: 31,
+  peach: 31,
+  highlandCow: 32,
+  rainbowHammock: 32,
+  hedgehogs: 33,
+  silkieHen: 34,
+  mint: 34,
+  rockingHorse: 35,
+  owlStump: 36,
+  woollyPig: 36,
+  circusRoulotte: 37,
+  chamoisGoat: 38,
+  teddyPicnic: 39,
+  candy: 40,
+  blueDuck: 41,
+  pumpkinCarriage: 41,
+  // The legendaries come last, with two epics among them so that the long levels 45 to 50 still hold a find.
+  fairyTreehouse: 43,
+  rainbowFountain: 44,
+  fairyRing: 45,
+  rainbowSheep: 46,
+  rainbow: 47,
+  starry: 48,
+};
 
 export const TREASURES: readonly { id: TreasureId; rarity: Rarity }[] = (['rare', 'epic', 'legendary'] as const).flatMap((rarity) =>
   PRIZES[rarity].flatMap((p): { id: TreasureId; rarity: Rarity }[] => {
