@@ -108,6 +108,8 @@ export const BREEDS: readonly Breed[] = [
   { id: 'snowGoat', name: 'Chèvre des neiges', animal: 'goat', rarity: 'epic', bonusChance: 0.3 },
   { id: 'mandarinDuck', name: 'Canard mandarin', animal: 'duck', rarity: 'epic', bonusChance: 0.3 },
   { id: 'lopRabbit', name: 'Lapin bélier', animal: 'rabbit', rarity: 'epic', bonusChance: 0.3 },
+  // Never in a parcel: the Christmas market gives it (data/projects.ts).
+  { id: 'christmasSheep', name: 'Mouton de Noël', animal: 'sheep', rarity: 'legendary', bonusChance: 0.5 },
 ];
 
 export const BREED_IDS = BREEDS.map((b) => b.id);

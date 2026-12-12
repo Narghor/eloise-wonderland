@@ -1,5 +1,7 @@
 import { atLevel, type ItemId, type MachineId, type Unlock } from './types';
 
+const LAKE: Unlock = { project: 'lake' };
+
 // -----------------------------------------------
 // MACHINES AND THEIR RECIPES (docs/ferme.md 7.3)
 // -----------------------------------------------
@@ -80,6 +82,10 @@ export const RECIPES: readonly Recipe[] = [
   { item: 'feltSlippers', machine: 'feltWorks', unlock: atLevel(8), minutes: 45, inputs: { wool: 3 }, count: 1, xp: 4 },
   { item: 'feltSheep', machine: 'feltWorks', unlock: atLevel(11), minutes: 60, inputs: { wool: 4 }, count: 1, xp: 6 },
   { item: 'woolRug', machine: 'feltWorks', unlock: atLevel(16), minutes: 120, inputs: { wool: 6 }, count: 1, xp: 9 },
+  // The lake's fish (docs/ferme.md 29), in the kitchens that worked the least.
+  { item: 'fishPie', machine: 'bakery', unlock: LAKE, minutes: 60, inputs: { flour: 1, perch: 2, butter: 1 }, count: 1, xp: 7 },
+  { item: 'troutGalette', machine: 'creperie', unlock: LAKE, minutes: 45, inputs: { flour: 2, egg: 2, trout: 1, cream: 1 }, count: 1, xp: 7 },
+  { item: 'crayfishOmelette', machine: 'omelettery', unlock: LAKE, minutes: 30, inputs: { egg: 4, crayfish: 1 }, count: 1, xp: 8 },
 ];
 
 export function recipe(item: ItemId): Recipe | undefined {

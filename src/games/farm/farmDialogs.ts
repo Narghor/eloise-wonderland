@@ -11,6 +11,7 @@ import { decorStyle, style } from './data/styles';
 import { STYLE_HOW, decorStyleHow } from './farmStylePicker';
 import { confetti } from './farmFeedback';
 import { FARM_HELP } from './farmHelp';
+import { fishingCard } from './farmFishingCard';
 import { rewardLine } from './farmPanels';
 import { openParcel, waitingBreedHint, type Opened } from './farmParcels';
 import type { AwayNews } from './farmProduction';
@@ -149,6 +150,11 @@ export class FarmDialogs {
         el('button', { class: 'farm-btn is-wide', type: 'button', text: 'Allons voir !' }),
       ),
     );
+  }
+
+  /** The fishing pond: cast, wait, strike (farmFishingCard). */
+  fishing(): void {
+    this.show(() => fishingCard(this.save, this.commit));
   }
 
   /** The parcels waiting in the mailbox, one card each; the very first one, Gaston introduces himself. */

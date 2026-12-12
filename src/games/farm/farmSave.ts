@@ -11,7 +11,8 @@ import { MAP_H, MAP_W, PARCEL_COUNT } from './data/land';
 import { BREED_IDS, PARCEL_EVERY_MINUTES, TREASURES, type TreasureId } from './data/parcels';
 import { SKINS, SKIN_IDS, skin } from './data/skins';
 import { DECOR_STYLE_IDS, STYLE_IDS, fitsStyle, isTreasureStyle, style } from './data/styles';
-import type { BoosterId, BreedId, BuildingId, CropId, DecorId, ItemId, JoinFamily, ObjectStyleId, PersonId, PlaceableId, ProjectId, QuestId, SkinId, StyleId } from './data/types';
+import { POND_SIZE } from './data/fish';
+import type { BoosterId, BreedId, BuildingId, CartId, CropId, DecorId, ItemId, JoinFamily, ObjectStyleId, PersonId, PlaceableId, ProjectId, QuestId, SkinId, StyleId } from './data/types';
 
 // -----------------------------------------------
 // THE 'farm' BLOCK OF THE SITE SAVE
@@ -126,7 +127,23 @@ export interface FarmSave {
   /** The shop styles bought, per kind of building: every copy of that building may wear them. */
   boughtStyles: Partial<Record<BuildingId, StyleId[]>>;
   /** The market cart's big order (none while it is away), and when it comes back. */
-  cart: { order: CartOrder | null; nextAt: number };
+  cart: Cart;
+  /** The hall's cart (docs/ferme.md 29), the same way; empty until the hall is restored. */
+  hallCart: Cart;
+  /** Pieces of land given by the great projects and not taken yet: the next parcels are free. */
+  landGifts: number;
+  /** The fishing pond: fish in the water, and when the next one comes back. */
+  pond: { fish: number; nextAt: number };
+}
+
+export interface Cart {
+  order: CartOrder | null;
+  nextAt: number;
+}
+
+/** The cart an object of the map stands for. */
+export function cartOf(save: FarmSave, id: CartId): Cart {
+  return id === 'hallCart' ? save.hallCart : save.cart;
 }
 
 /** A big order of several kinds: pays better than the board, sometimes holds a parcel. */
@@ -203,6 +220,9 @@ export function loadFarm(): FarmSave | null {
     ) as FarmSave['lastSkins'],
     boughtStyles: readBoughtStyles(data.boughtStyles),
     cart: readCart(data.cart),
+    hallCart: readCart(data.hallCart),
+    landGifts: count(data.landGifts),
+    pond: readPond(data.pond),
   };
   retireDecorAppleTrees(save);
   if (count(data.version) < 3) standTreesOnTrunks(save);
@@ -339,7 +359,13 @@ function readBoughtStyles(value: unknown): FarmSave['boughtStyles'] {
   return bought;
 }
 
-function readCart(value: unknown): FarmSave['cart'] {
+/** A pond just dug is full: the first visit fishes at once. */
+function readPond(value: unknown): FarmSave['pond'] {
+  const p = asRecord(value);
+  return { fish: isCount(p.fish) ? Math.min(p.fish, POND_SIZE) : POND_SIZE, nextAt: typeof p.nextAt === 'number' ? p.nextAt : 0 };
+}
+
+function readCart(value: unknown): Cart {
   const c = asRecord(value);
   const o = asRecord(c.order);
   const items = counts(o.items, ITEM_IDS);

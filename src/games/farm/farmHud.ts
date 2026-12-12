@@ -5,6 +5,7 @@ import { person } from './data/people';
 import { faceSprite, spriteImage, uiIcon, type UiIcon } from './farmArt';
 import { deliverableCount } from './farmOrders';
 import { isChestReady, isQuestReady, objectiveProgress, openQuests } from './farmProgress';
+import { projectNews } from './farmPanels';
 import type { FarmSave } from './farmSave';
 
 // -----------------------------------------------
@@ -151,7 +152,7 @@ export class FarmHud {
     this.counts.get('orders')!.textContent = deliverable > 0 ? String(deliverable) : '';
     const quests = openQuests(save);
     const ready = quests.filter((q) => isQuestReady(save, q));
-    this.counts.get('quests')!.textContent = ready.length > 0 || isChestReady(save) ? '!' : '';
+    this.counts.get('quests')!.textContent = ready.length > 0 || isChestReady(save) || projectNews(save) ? '!' : '';
 
     const shown = ready[0] ?? quests[0];
     this.quest.dataset.empty = String(!shown);

@@ -14,7 +14,9 @@ const store = new Map<string, string>();
 };
 
 import { mulberry32 } from '../src/random';
-import { MAP_H, MAP_W, PARCEL_COUNT, PARCEL_STEPS } from '../src/games/farm/data/land';
+import { GIVEN_PARCELS, MAP_H, MAP_W, PARCEL_COUNT, PARCEL_STEPS } from '../src/games/farm/data/land';
+import { PROJECTS, inSeason, project } from '../src/games/farm/data/projects';
+import { FISH, FISH_MINUTES, POND_SIZE } from '../src/games/farm/data/fish';
 import { PLACEABLES, TREE_YIELDS, placeable } from '../src/games/farm/data/placeables';
 import { ANIMALS } from '../src/games/farm/data/animals';
 import { CROPS } from '../src/games/farm/data/crops';
@@ -27,7 +29,7 @@ import { FarmStrollers, strollerCap, strollerTip } from '../src/games/farm/farmS
 import { PITY, PRIZES, TREASURES } from '../src/games/farm/data/parcels';
 import { ITEMS } from '../src/games/farm/data/items';
 import {
-  buyAndPlace, buyRefusal, capOf, decorShopList, ensureCart, priceOf, canPerch, canStand, ensureMailbox, footprint, freePerchNear, freeSpotNear, gateTile, isOwned, isRoad, moveObject, newFarm, objectAt, storeObject, buyParcel, isOpenLand, openBottom, parcelOffers, roadEndRow,
+  buyAndPlace, buyRefusal, capOf, decorShopList, ensureGifts, priceOf, canPerch, canStand, ensureMailbox, footprint, freePerchNear, freeSpotNear, gateTile, isOwned, isRoad, moveObject, newFarm, objectAt, storeObject, buyParcel, isOpenLand, openBottom, parcelOffers, roadEndRow,
 } from '../src/games/farm/farmMap';
 import { CART_BACK_MINUTES, ORDER_WEIGHTS, averageOrderNuts, deliverCart, drawItem, orderable, refillCart, rollOrder } from '../src/games/farm/farmOrders';
 import { deliverMail, hasRareLooks, isPrizeOpen, openParcel, restyleAnimal, welcomeBreed } from '../src/games/farm/farmParcels';
@@ -36,7 +38,8 @@ import { loadFarm, saveFarm, type FarmSave } from '../src/games/farm/farmSave';
 import { joinIndex, joinMask, nextSkin, restyleRun, skinOf } from '../src/games/farm/farmJoins';
 import { JOIN_EAST, JOIN_WEST } from '../src/games/farm/data/skins';
 import { MINUTE_MS } from '../src/games/farm/farmTime';
-import { claimQuest, settle } from '../src/games/farm/farmProgress';
+import { claimQuest, dailyTaskCount, finishStage, giveToProject, isProjectOpen, isStageFilled, settle } from '../src/games/farm/farmProgress';
+import { catchFish, caught, refillPond } from '../src/games/farm/farmFishing';
 import { MAX_LEVEL, xpToNext } from '../src/games/farm/data/levels';
 import { DECOR_STYLES, stylePrice } from '../src/games/farm/data/styles';
 import { buyStyle, styleRefusal, stylesFor, wearStyle } from '../src/games/farm/farmStyles';
@@ -411,9 +414,11 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
 // CONTENT: every recipe can be made when it opens, every quest asks for things that exist by then
 // -----------------------------------------------
 {
-  const levelOf = (u: Unlock) => ('level' in u ? u.level : 0);
-  /** The level from which an item can be had: its crop, its animal, its recipe (machine included) or its tree. */
+  /** A project's unlock counts from the level the project opens (it is done some days later). */
+  const levelOf = (u: Unlock): number => ('level' in u ? u.level : 'project' in u ? levelOf(project(u.project).unlock) : 0);
+  /** The level from which an item can be had: its crop, its animal, its recipe (machine included), its tree or the pond. */
   const itemLevel = new Map<string, number>();
+  for (const f of FISH) itemLevel.set(f.id, levelOf(placeable('fishingPond').unlock));
   for (const c of CROPS) itemLevel.set(c.id, levelOf(c.unlock));
   check('the crops are listed in the order they open', CROPS.every((c, i) => i === 0 || levelOf(CROPS[i - 1].unlock) <= levelOf(c.unlock)));
   for (const a of ANIMALS) itemLevel.set(a.product, Math.max(levelOf(a.unlock), levelOf(placeable(a.pen).unlock)));
@@ -502,10 +507,10 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
 {
   const farm = newFarm(now);
   farm.level = 6;
-  ensureCart(farm, now);
+  ensureGifts(farm, now);
   check('no market cart before its level', !farm.objects.some((o) => o.type === 'marketCart'));
   farm.level = 7;
-  ensureCart(farm, now);
+  ensureGifts(farm, now);
   check('the market cart parks on the farm at its level', farm.objects.filter((o) => o.type === 'marketCart').length === 1);
   const random = mulberry32(5);
   check('the cart brings an order of 6 to 9 items', refillCart(farm, now, random) && (() => {
@@ -934,7 +939,11 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   const nextAt15 = parcelOffers(farm).find((o) => !o.river);
   check('lot 1 ends at level 15, the next parcel waits for level 16 and costs a lot', at15 === 16 && nextAt15?.level === 16 && nextAt15.price >= 10_000, `${at15} parcelles, puis niv. ${nextAt15?.level} à ${nextAt15?.price}`);
   buyAll(30);
-  check('every parcel can be bought by level 30', farm.parcels.length === PARCEL_COUNT && farm.parcelsBought === PARCEL_STEPS.length, `${farm.parcels.length} / ${PARCEL_COUNT}`);
+  check('every parcel for sale can be bought by level 30; the great projects give the last ones', farm.parcels.length === PARCEL_COUNT - GIVEN_PARCELS && farm.parcelsBought === PARCEL_STEPS.length && parcelOffers(farm).length === 0, `${farm.parcels.length} / ${PARCEL_COUNT}`);
+  farm.landGifts = GIVEN_PARCELS;
+  const nutsBefore = farm.nuts;
+  buyAll(30);
+  check('the given parcels fill the map, free', farm.parcels.length === PARCEL_COUNT && farm.landGifts === 0 && farm.nuts === nutsBefore, `${farm.parcels.length} / ${PARCEL_COUNT}`);
   const [gx, gy] = gateTile(farm);
   check('the gate follows the farm to the south edge; the road still comes out of the forest', gx === 12 && gy === MAP_H && openBottom(farm) === MAP_H && roadEndRow(farm) === MAP_H + 6, `${gx},${gy}`);
   for (const o of [...farm.objects]) if (placeable(o.type).kind === 'obstacle') farm.objects.splice(farm.objects.indexOf(o), 1);
@@ -950,6 +959,7 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   // The barn sorted by kind (docs/ferme.md 28): every item in one group, what is known shown at 0.
   const late = newFarm(now);
   late.level = 30;
+  late.projectsDone.push(...PROJECTS.map((p) => p.id));
   late.stock = {};
   const groups = barnGroups(late);
   const shown = groups.flatMap((g) => g.items.map((i) => i.id));
@@ -1000,6 +1010,106 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   const oldSty = back.objects.find((o) => o.uid === sty.uid)!;
   const oldDone = collectPen(back, oldSty, now + 180 * MINUTE_MS);
   check('the pigs dig for 4 h 30, one truffle each; a meal started before keeps its old time', newTime && early === null && farm.stock.truffle === 3 && !!late && back.stock.truffle === 3 + (oldDone ? 3 : 0) && !!oldDone, `${farm.stock.truffle} puis ${back.stock.truffle}`);
+}
+
+{
+  // The great projects (docs/ferme.md 29): when they open, what they ask, what they give.
+  const nov = now;
+  const dec = Date.UTC(2026, 11, 12, 12);
+  const feb = Date.UTC(2027, 1, 10, 12);
+  const christmas = project('christmas');
+  check('the Christmas market is in season from 1 December to 6 January only', !inSeason(christmas, nov) && inSeason(christmas, dec) && inSeason(christmas, Date.UTC(2027, 0, 6, 12)) && !inSeason(christmas, Date.UTC(2027, 0, 8, 12)) && !inSeason(christmas, feb));
+  const farm = newFarm(now);
+  farm.projectsDone.push('bridge');
+  farm.level = 20;
+  farm.levelSeen = 20;
+  const notes = settle(farm, nov);
+  const opened = notes.flatMap((n) => (n.kind === 'project' ? [n.project.id] : []));
+  check('level 20 in November: the school opens, Christmas waits for its season', opened.join() === 'school' && isProjectOpen(farm, 'school') && !isProjectOpen(farm, 'christmas'), opened.join());
+  const again = settle(farm, dec).flatMap((n) => (n.kind === 'project' ? [n.project.id] : []));
+  check('in December the market opens, once', again.join() === 'christmas' && settle(farm, dec).every((n) => n.kind !== 'project'));
+  check('a project opened in its season stays open after it', (settle(farm, feb), isProjectOpen(farm, 'christmas')));
+  check('the hall and the lake wait for their level', !isProjectOpen(farm, 'hall') && !isProjectOpen(farm, 'lake') && ((farm.level = 28), settle(farm, feb), isProjectOpen(farm, 'hall') && isProjectOpen(farm, 'lake')));
+  const young = newFarm(now);
+  young.level = 11;
+  settle(young, dec);
+  check('no Christmas market before level 12', !isProjectOpen(young, 'christmas'));
+
+  // Every stage given and finished in turn: what the whole of each project pays.
+  const ids = ['christmas', 'school', 'hall', 'lake'] as const;
+  const stuck: string[] = [];
+  for (const id of ids) {
+    for (const stage of project(id).stages) {
+      for (const [item, n] of Object.entries(stage.items)) farm.stock[item as ItemId] = (farm.stock[item as ItemId] ?? 0) + (n ?? 0) + 3;
+      for (const item of Object.keys(stage.items)) giveToProject(farm, id, item as ItemId);
+      farm.nuts += stage.nuts;
+      if (!isStageFilled(farm, id) || !finishStage(farm, id)) stuck.push(`${id}: ${stage.text}`);
+    }
+  }
+  check('every stage of the four projects can be given and finished', stuck.length === 0 && ids.every((id) => farm.projectsDone.includes(id) && !isProjectOpen(farm, id)), stuck.join(' | '));
+  const land = PROJECTS.reduce((s, p) => s + p.stages.reduce((t, st) => t + (st.reward?.land ?? 0), 0), 0);
+  check('the projects give exactly the parcels the map keeps for them', land === GIVEN_PARCELS && farm.landGifts === GIVEN_PARCELS, `${land} / ${GIVEN_PARCELS}`);
+  check('the stages give their decorations and the Christmas sheep', farm.decorStore.christmasChalet === 1 && farm.decorStore.candyCane === 4 && farm.decorStore.schoolBell === 1 && farm.waitingBreeds.includes('christmasSheep'));
+  check('every item a project asks for exists and can be made by the level it opens', PROJECTS.every((p) => p.stages.every((s) => Object.keys(s.items).every((i) => ITEMS.some((it) => it.id === i)))));
+  check('the school done, the children add a 4th task of the day', dailyTaskCount(farm) === 4 && dailyTaskCount(newFarm(now)) === 3 && (() => {
+    farm.daily = undefined;
+    settle(farm, feb);
+    return farm.daily!.tasks.length === 4;
+  })(), `${farm.daily?.tasks.length}`);
+
+  // What the hall and the lake bring onto the farm.
+  farm.level = 30;
+  ensureGifts(farm, feb);
+  const hallCart = farm.objects.filter((o) => o.type === 'hallCart').length;
+  const ponds = farm.objects.filter((o) => o.type === 'fishingPond').length;
+  check('the hall\'s cart and the fishing pond stand on the farm, one each', hallCart === 1 && ponds === 1 && (ensureGifts(farm, feb), farm.objects.filter((o) => o.type === 'hallCart' || o.type === 'fishingPond').length === 2));
+  const random = mulberry32(29);
+  check('the hall\'s cart brings its own order, of 12 to 16 items, and a parcel', refillCart(farm, feb, random, 'hallCart') && (() => {
+    const o = farm.hallCart.order!;
+    const n = Object.values(o.items).reduce((s, k) => s + (k ?? 0), 0);
+    return n >= 12 && n <= 16 && Object.keys(o.items).length <= 4 && o.parcel === true;
+  })());
+  const hallOrder = farm.hallCart.order!;
+  for (const [id, n] of Object.entries(hallOrder.items)) farm.stock[id as ItemId] = n;
+  const mail = farm.mail.waiting;
+  const marketBefore = farm.cart.order;
+  check('the hall\'s cart pays, leaves, and leaves the market cart as it was', deliverCart(farm, feb, 'hallCart') !== null && farm.hallCart.order === null && farm.cart.order === marketBefore && farm.mail.waiting === mail + 1);
+
+  // Fishing.
+  farm.pond = { fish: 0, nextAt: feb };
+  check('a fish comes back every half hour, up to a full pond', refillPond(farm, feb + 3 * FISH_MINUTES * MINUTE_MS - 1) === 3 && refillPond(farm, feb + 100 * FISH_MINUTES * MINUTE_MS) === POND_SIZE - 3 && farm.pond.fish === POND_SIZE);
+  const fishRandom = mulberry32(30);
+  const nuts = farm.nuts;
+  let golden = 0;
+  for (let i = 0; i < 4000; i++) {
+    farm.pond.fish = 1;
+    const c = catchFish(farm, fishRandom)!;
+    if (c.fish.id === 'goldenFish') golden++;
+  }
+  const weights = FISH.reduce((s, f) => s + f.weight, 0);
+  const goldShare = FISH.find((f) => f.id === 'goldenFish')!.weight / weights;
+  check('fish go to the barn, the golden fish pays and swims back', (farm.stock.perch ?? 0) > (farm.stock.trout ?? 0) && (farm.stock.trout ?? 0) > (farm.stock.crayfish ?? 0) && golden > 0 && caught(farm, 'goldenFish') === golden && farm.nuts > nuts && !('goldenFish' in farm.stock), `${golden} poissons d'or sur 4000 (attendu ~${Math.round(4000 * goldShare)})`);
+  check('an empty pond gives nothing', ((farm.pond.fish = 0), catchFish(farm, fishRandom) === null));
+  check('orders ask for fish once the pond is there, never for the golden one', orderable(farm).includes('perch') && !orderable(farm).includes('goldenFish' as ItemId) && !orderable(newFarm(now)).includes('perch'));
+  check('a farm without a pond gets no fish', (() => {
+    const none = newFarm(now);
+    none.pond = { fish: 0, nextAt: now };
+    return refillPond(none, now + 10 * FISH_MINUTES * MINUTE_MS) === 0;
+  })());
+
+  // The new fields survive a save, and an old save without them loads with their defaults.
+  farm.landGifts = 2;
+  farm.pond = { fish: 5, nextAt: feb + 1000 };
+  saveFarm(farm);
+  const back = loadFarm()!;
+  check('the hall cart, the given parcels and the pond survive a save', back.landGifts === 2 && back.pond.fish === 5 && back.pond.nextAt === feb + 1000 && back.projectsDone.includes('lake') && back.decorStore.sleigh === 1);
+  const raw = JSON.parse(store.get('mini-jeux.save')!) as { games: { farm: Record<string, unknown> } };
+  delete raw.games.farm.hallCart;
+  delete raw.games.farm.landGifts;
+  delete raw.games.farm.pond;
+  store.set('mini-jeux.save', JSON.stringify(raw));
+  const oldBack = loadFarm()!;
+  check('a save from before the great projects loads with an empty hall cart, no given parcel and a full pond', !!oldBack && oldBack.landGifts === 0 && oldBack.hallCart.order === null && oldBack.pond.fish === POND_SIZE);
 }
 
 console.log(failures === 0 ? '\nTout est bon.' : `\n${failures} vérification(s) en échec.`);

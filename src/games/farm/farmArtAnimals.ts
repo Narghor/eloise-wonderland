@@ -720,8 +720,12 @@ const SHEEP_HEAD = [
 const SHEEP: Palette = { L: '#ffffff', w: '#f3ece0', s: '#d9cdb9', F: '#c4a59b', a: '#9c7e76', n: '#866a64', k: EYE, e: SHINE, p: CHEEK };
 const BLACK_SHEEP: Palette = { L: '#8a7f8c', w: '#665c6a', s: '#4c4352', F: '#4a3f46', a: '#2c2428', n: '#2c2428', k: '#1a1216', e: SHINE, p: '#c98a96' };
 
-function sheep(frame: 0 | 1, pal: Palette): Sprite {
-  const head = frame ? sleepy(SHEEP_HEAD, 3, 'F') : SHEEP_HEAD;
+/** The Christmas sheep: a red hat pulled down on its wool, white brim and pompom, a red scarf (docs/ferme.md 29). */
+const CHRISTMAS_HEAD = ['WRRRR..', '.WWWWW.', ...SHEEP_HEAD.slice(2, 5), '.pFFFp.', '.RFnFR.'];
+const CHRISTMAS_SHEEP: Palette = { ...SHEEP, R: '#e0475b', W: '#ffffff' };
+
+function sheep(frame: 0 | 1, pal: Palette, face: readonly string[] = SHEEP_HEAD): Sprite {
+  const head = frame ? sleepy(face, 3, 'F') : face;
   return layered(17, 11, pal, [[0, 1, SHEEP_BODY], [10, frame ? 3 : 0, head]], (P) => legs(P, [5, 10], [3, 8], 9, 10, 1, pal.n, pal.a, pal.n));
 }
 
@@ -970,6 +974,7 @@ export function breedArt(id: BreedId, frame: 0 | 1): Sprite {
     case 'goldenHen': return hen(frame, GOLDEN_HEN);
     case 'pinkCow': return cow(frame, PINK_COW);
     case 'blackSheep': return sheep(frame, BLACK_SHEEP);
+    case 'christmasSheep': return sheep(frame, CHRISTMAS_SHEEP, CHRISTMAS_HEAD);
     case 'spottedPig': return pig(frame, SPOTTED_PIG);
     case 'queenBee': return bee(frame, true);
     case 'snowGoat': return goat(frame, SNOW_GOAT);

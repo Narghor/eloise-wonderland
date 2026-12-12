@@ -1,4 +1,4 @@
-import { atLevel, type BuildingId, type DecorId, type ItemId, type JoinFamily, type MachineId, type ObstacleId, type PenId, type PlaceableId, type TreeId, type Unlock } from './types';
+import { atLevel, type BuildingId, type CartId, type DecorId, type ItemId, type JoinFamily, type MachineId, type ObstacleId, type PenId, type PlaceableId, type ProjectDecorId, type ProjectId, type TreeId, type Unlock } from './types';
 
 // -----------------------------------------------
 // EVERYTHING THAT STANDS ON THE MAP (docs/ferme.md 4.2)
@@ -6,7 +6,7 @@ import { atLevel, type BuildingId, type DecorId, type ItemId, type JoinFamily, t
 // Fields, pens, machines, trees, decorations and the wild share one shape and one code to be bought, placed,
 // moved, turned and stored. `size` is the size seen from the front; a quarter turn swaps it.
 
-export type PlaceableKind = 'field' | 'pen' | 'machine' | 'tree' | 'deco' | 'obstacle' | 'mailbox' | 'cart';
+export type PlaceableKind = 'field' | 'pen' | 'machine' | 'tree' | 'deco' | 'obstacle' | 'mailbox' | 'cart' | 'pond';
 
 export interface Placeable {
   id: PlaceableId;
@@ -47,6 +47,8 @@ const tree = (id: TreeId, name: string, level: number, price: number, maxCount: 
 const deco = (id: DecorId, name: string, size: [number, number], price: number, level: number, flat = false): Placeable => ({ id, name, kind: 'deco', size, price, unlock: atLevel(level), ...(flat ? { flat } : {}) });
 const showpiece = (id: DecorId, name: string, size: [number, number], price: number, level: number): Placeable => ({ ...deco(id, name, size, price, level), maxCount: 1, showpiece: true });
 const treasure = (id: DecorId, name: string, size: [number, number], price: number): Placeable => ({ id, name, kind: 'deco', size, price, unlock: atLevel(1), treasure: true });
+/** A decoration its great project gives; sold like any other once the project is done. */
+const projectDecor = (id: ProjectDecorId, name: string, size: [number, number], price: number, project: ProjectId): Placeable => ({ id, name, kind: 'deco', size, price, unlock: { project } });
 const wild = (id: ObstacleId, name: string, size: [number, number]): Placeable => ({ id, name, kind: 'obstacle', size, price: 0, unlock: atLevel(1) });
 
 export const PLACEABLES: readonly Placeable[] = [
@@ -171,7 +173,22 @@ export const PLACEABLES: readonly Placeable[] = [
   machine('omelettery', 'Omeletterie', 6, 150),
   // The wool's workshop (docs/ferme.md 28).
   machine('feltWorks', 'Feutrerie', 8, 300),
+  // The great projects (docs/ferme.md 29): the hall's own cart and the lake's fishing pond are given, like the market cart.
+  { id: 'hallCart', name: 'Charrette de la halle', kind: 'cart', size: [2, 1], price: 0, unlock: { project: 'hall' }, maxCount: 1 },
+  { id: 'fishingPond', name: 'Étang de pêche', kind: 'pond', size: [3, 3], price: 0, unlock: { project: 'lake' }, maxCount: 1 },
+  projectDecor('candyCane', 'Sucre d’orge géant', [1, 1], 60, 'christmas'),
+  projectDecor('snowman', 'Bonhomme de neige', [1, 1], 250, 'christmas'),
+  projectDecor('christmasTree', 'Sapin de Noël', [1, 1], 800, 'christmas'),
+  projectDecor('sleigh', 'Traîneau', [2, 1], 1500, 'christmas'),
+  projectDecor('christmasChalet', 'Chalet de Noël', [2, 2], 4000, 'christmas'),
+  projectDecor('schoolBell', 'Cloche de l’école', [1, 1], 2500, 'school'),
 ];
+
+/** The carts, in the order they open. */
+export const CART_IDS: readonly CartId[] = ['marketCart', 'hallCart'];
+
+/** Given to the farm as soon as they open, parked or dug on their own (farmMap.ensureGifts). */
+export const GIFT_IDS = ['marketCart', 'hallCart', 'fishingPond'] as const;
 
 export const PLACEABLE_IDS = PLACEABLES.map((p) => p.id);
 

@@ -97,6 +97,13 @@ export const ITEMS: readonly Item[] = [
   { id: 'feltSlippers', name: 'Chaussons en feutre', plural: 'Chaussons en feutre', value: 108 },
   { id: 'feltSheep', name: 'Mouton en feutre', plural: 'Moutons en feutre', value: 144 },
   { id: 'woolRug', name: 'Tapis de laine', plural: 'Tapis de laine', value: 216 },
+  // The lake's fish and what they cook into (docs/ferme.md 29).
+  { id: 'perch', name: 'Perche', plural: 'Perches', value: 25 },
+  { id: 'trout', name: 'Truite', plural: 'Truites', value: 55 },
+  { id: 'crayfish', name: 'Écrevisse', plural: 'Écrevisses', value: 85 },
+  { id: 'fishPie', name: 'Tourte au poisson', plural: 'Tourtes au poisson', value: 118 },
+  { id: 'troutGalette', name: 'Galette à la truite', plural: 'Galettes à la truite', value: 124 },
+  { id: 'crayfishOmelette', name: 'Omelette aux écrevisses', plural: 'Omelettes aux écrevisses', value: 140 },
 ];
 
 export const ITEM_IDS = ITEMS.map((i) => i.id);

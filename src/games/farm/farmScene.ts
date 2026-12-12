@@ -18,6 +18,7 @@ import {
   joinedSprite,
   fernSprite,
   fieldSprite,
+  fishIcon,
   glowsOf,
   treeSprite,
   heartSprite,
@@ -44,7 +45,7 @@ import { FarmStrollers } from './farmStrollers';
 import { FarmVillage } from './farmVillage';
 import { fieldState, hungryAnimals, penAnimal, pendingJobs, readyOn } from './farmProduction';
 import { have } from './farmProgress';
-import type { FarmSave, PlacedObject, Rotation } from './farmSave';
+import { cartOf, type FarmSave, type PlacedObject, type Rotation } from './farmSave';
 import { mulberry32 } from '../../random';
 
 // -----------------------------------------------
@@ -1118,9 +1119,10 @@ export class FarmScene {
   private readyIcon(o: PlacedObject, clock: number): { icon: Sprite; alpha: number } | null {
     if (o.type === 'field') return null;
     if (o.type === 'mailbox') return this.save.mail.waiting > 0 ? { icon: uiIcon('gift'), alpha: 1 } : null;
-    if (o.type === 'marketCart') {
+    if (o.type === 'fishingPond') return this.save.pond.fish > 0 ? { icon: fishIcon('perch'), alpha: 1 } : null;
+    if (o.type === 'marketCart' || o.type === 'hallCart') {
       // The cart's order: plain when it can be delivered, faded while goods are missing.
-      const order = this.save.cart.order;
+      const order = cartOf(this.save, o.type).order;
       if (!order) return null;
       const complete = Object.entries(order.items).every(([id, n]) => have(this.save, id as ItemId) >= (n ?? 0));
       return { icon: uiIcon('orders'), alpha: complete ? 1 : 0.6 };

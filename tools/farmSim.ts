@@ -21,10 +21,11 @@ import { XP_TABLE as DATA_XP_TABLE, levelReward as dataLevelReward, orderSlots }
 import { FEEDS, RECIPES as DATA_RECIPES, queueSlotPrice } from '../src/games/farm/data/machines';
 import { DECOR, COPY_LEVELS, PLACEABLES, TREE_YIELDS, copyLevel, placeable, type Placeable } from '../src/games/farm/data/placeables';
 import { CHARM_STEPS, charmOf, charmStep, totalCharm } from '../src/games/farm/data/charm';
-import { project } from '../src/games/farm/data/projects';
-import type { BreedId, BuildingId, ItemId, PlaceableId, Rarity, TreeId, Unlock } from '../src/games/farm/data/types';
+import { PROJECTS, inSeason } from '../src/games/farm/data/projects';
+import { FISH, FISH_MINUTES, POND_SIZE } from '../src/games/farm/data/fish';
+import type { BreedId, BuildingId, CartId, ItemId, PlaceableId, ProjectId, Rarity, Reward, TreeId, Unlock } from '../src/games/farm/data/types';
 import {
-  CART_BACK_MINUTES, CART_NUTS, CART_PARCEL_CHANCE, CART_SENT_AWAY_MINUTES, CART_XP, ORDER_NUTS, ORDER_WEIGHTS, ORDER_XP, SPECIAL_CHANCE, SPECIAL_LEVEL, orderBasket,
+  CARTS, CART_SENT_AWAY_MINUTES, ORDER_NUTS, averageOrderNuts, ORDER_WEIGHTS, ORDER_XP, SPECIAL_CHANCE, SPECIAL_LEVEL, orderBasket,
 } from '../src/games/farm/farmOrders';
 import { BREEDS, MAILBOX_SIZE, PITY, PRIZES, RARITIES, TREASURES, breed, treasureOf, type Prize } from '../src/games/farm/data/parcels';
 import { DECOR_STYLES, STYLES, decorStyle, isTreasureStyle, stylePrice } from '../src/games/farm/data/styles';
@@ -101,10 +102,10 @@ const MACHINES: Machine[] = PLACEABLES.filter((p) => p.kind === 'machine' && kee
   id: p.id, level: levelOf(p.unlock), price: p.price, copyLevels: COPY_LEVELS.map((_, i) => copyLevel(p, i + 1)!),
 }));
 
-interface Recipe { id: string; machine: string; level: number; minutes: number; inputs: Record<string, number>; count: number; value: number; xp: number; feed?: boolean }
+interface Recipe { id: string; machine: string; level: number; project?: ProjectId; minutes: number; inputs: Record<string, number>; count: number; value: number; xp: number; feed?: boolean }
 
 const RECIPES: Recipe[] = DATA_RECIPES.filter((r) => keep28(r.item)).map((r) => ({
-  id: r.item, machine: r.machine, level: levelOf(r.unlock), minutes: r.minutes, inputs: r.inputs as Record<string, number>,
+  id: r.item, machine: r.machine, level: levelOf(r.unlock), project: 'project' in r.unlock ? r.unlock.project : undefined, minutes: r.minutes, inputs: r.inputs as Record<string, number>,
   count: r.count, value: valueOf(r.item), xp: r.xp, feed: FEEDS.includes(r.item),
 }));
 /** Every shop style on every kind of building (a style is bought per building kind). */
@@ -151,11 +152,16 @@ const OBSTACLE_KINDS: Obstacle[] = DATA_OBSTACLES.map((o) => ({ cost: o.cost, xp
 /** Buyable parcels of lot 1 (the river bank opens with the bridge, not counted here). */
 const PARCELS = BEFORE_28 ? PARCEL_STEPS.slice(0, 10) : PARCEL_STEPS;
 
-const bridge = project('bridge');
-const BRIDGE = {
-  level: levelOf(bridge.unlock),
-  stages: bridge.stages.map((s) => ({ items: s.items as Record<string, number>, coins: s.nuts, xp: s.xp })),
-};
+/** Day 0 of the simulation is the day Eloise started (15/11/2026), so the Christmas market opens in its season. */
+const START_MS = Date.UTC(2026, 10, 15, 12);
+const dateOf = (t: number) => START_MS + t * 60_000;
+/** The great projects (docs/ferme.md 29), given greedily from the barn like the bridge always was. */
+const SIM_PROJECTS = PROJECTS.map((p) => ({
+  id: p.id, data: p, level: levelOf(p.unlock),
+  stages: p.stages.map((s) => ({ items: s.items as Record<string, number>, coins: s.nuts, xp: s.xp, reward: s.reward })),
+}));
+const CART_IDS: CartId[] = ['marketCart', 'hallCart'];
+const FISH_WEIGHT = FISH.reduce((s, f) => s + f.weight, 0);
 
 /**
  * XP to go from level L to L+1 (index L - 1), the game's own table.
@@ -258,19 +264,31 @@ class Farm {
   }
   hazels: number[] = [];
   fruitTrees: { tree: FruitTree; readyAt: number }[] = [];
-  /** The market cart's order, and when it comes back once served or sent away. */
-  cart: { items: Record<string, number>; value: number; since: number; parcel: boolean } | null = null;
-  cartNextAt = 0;
+  /** Each cart's order, and when it comes back once served or sent away. */
+  carts: Record<CartId, { order: { items: Record<string, number>; value: number; since: number; parcel: boolean } | null; nextAt: number }> = {
+    marketCart: { order: null, nextAt: 0 },
+    hallCart: { order: null, nextAt: 0 },
+  };
   orders: Order[] = [];
   nextOrderAt: number[] = [];
   obstacles: Obstacle[] = [];
   parcelsBought = 0;
-  bridgeStage = 0;
-  bridgePaid: Record<string, number> = {};
+  projectOpen = new Set<ProjectId>();
+  projectStage: Partial<Record<ProjectId, number>> = {};
+  projectPaid: Partial<Record<ProjectId, Record<string, number>>> = {};
+  projectDoneAt: Partial<Record<ProjectId, number>> = {};
+  /** Parcels given by the projects: claimed at once (they are free). */
+  landGifts = 0;
+  pond = { fish: POND_SIZE, nextAt: -1 };
   boosters = { fertilizer: 0, wateringCan: 0, hourglass: 0 };
   used = { fertilizer: 0, wateringCan: 0, hourglass: 0 };
   levelAt: number[] = [0, 0];
-  bridgeDoneAt = -1;
+  get bridgeDoneAt(): number {
+    return this.projectDoneAt.bridge ?? -1;
+  }
+  done(id: ProjectId): boolean {
+    return this.projectDoneAt[id] !== undefined;
+  }
   /** Gaston's parcels: waiting in the mailbox, next round, plain ones in a row. */
   mail = { waiting: 1, nextAt: charmStep(0).step.parcelMinutes, sinceRare: 0, opened: 0 };
   /** Charm of the decorations on the map (bought ones and placed treasures), and the tiles they take. */
@@ -304,7 +322,7 @@ class Farm {
 
   /** Land owned, in tiles (the river bank left out). */
   ownedTiles(): number {
-    return 144 + 36 * this.parcelsBought;
+    return 144 + 36 * (this.parcelsBought + this.landGifts);
   }
 
   /** Tiles taken by decorations may not pass this share of the land: the farm itself needs room. */
@@ -567,7 +585,7 @@ class Farm {
     return CROPS.filter((c) => c.level <= this.level);
   }
   recipes(): Recipe[] {
-    return RECIPES.filter((r) => r.level <= this.level && this.machines.has(`${r.machine}#1`));
+    return RECIPES.filter((r) => (r.project ? this.done(r.project) : r.level <= this.level) && this.machines.has(`${r.machine}#1`));
   }
   animalCount(id: string): number {
     return this.pens.get(id)?.length ?? 0;
@@ -578,9 +596,12 @@ class Farm {
     const want = new Map<string, number>();
     const need = (id: string, n: number) => want.set(id, (want.get(id) ?? 0) + n);
     for (const order of this.orders) for (const [id, n] of Object.entries(order.items)) need(id, n);
-    if (this.cart) for (const [id, n] of Object.entries(this.cart.items)) need(id, n);
-    const stage = BRIDGE.stages[this.bridgeStage];
-    if (stage && this.level >= BRIDGE.level) for (const [id, n] of Object.entries(stage.items)) need(id, n - (this.bridgePaid[id] ?? 0));
+    for (const id of CART_IDS) for (const [item, n] of Object.entries(this.carts[id].order?.items ?? {})) need(item, n);
+    for (const p of SIM_PROJECTS) {
+      const stage = p.stages[this.projectStage[p.id] ?? 0];
+      if (!stage || !this.projectOpen.has(p.id) || this.done(p.id)) continue;
+      for (const [id, n] of Object.entries(stage.items)) need(id, n - (this.projectPaid[p.id]?.[id] ?? 0));
+    }
     for (const a of ANIMALS) {
       const count = this.animalCount(a.id);
       if (count > 0) need(a.feed, count * 2);
@@ -642,6 +663,7 @@ class Farm {
     for (const a of ANIMALS) if (this.animalCount(a.id) > 0) list.push({ id: a.product, value: a.value });
     // Fruit from the trees owned, like the game's orderable().
     for (const t of FRUIT_TREES) if (this.fruitTrees.some((f) => f.tree === t)) list.push({ id: t.item, value: valueOf(t.item as ItemId) });
+    if (this.done('lake')) for (const f of FISH) if (!f.orderPercent) list.push({ id: f.id, value: valueOf(f.id as ItemId) });
     return list;
   }
 
@@ -671,15 +693,21 @@ class Farm {
     for (let i = 0; i < due.length; i++) this.orders.push(this.rollOrder(now));
   }
 
-  /** The market cart: rolled like the game's (3 kinds, 6 to 9 items), served as soon as the barn holds it, sent away after a day. */
-  serveCart(now: number): void {
-    if (this.level < CART_LEVEL) return;
-    if (!this.cart && now >= this.cartNextAt) {
+  /** The carts: rolled like the game's (CARTS), served as soon as the barn holds it, sent away after a day. */
+  serveCarts(now: number): void {
+    if (this.level >= CART_LEVEL) this.serveCart(now, 'marketCart');
+    if (this.done('hall')) this.serveCart(now, 'hallCart');
+  }
+
+  serveCart(now: number, id: CartId): void {
+    const rule = CARTS[id];
+    const cart = this.carts[id];
+    if (!cart.order && now >= cart.nextAt) {
       const pool = this.orderable();
-      const kinds = Math.min(3, pool.length);
+      const kinds = Math.min(rule.kinds, pool.length);
       const picked = new Set<number>();
       while (picked.size < kinds) picked.add(drawIndex(pool, this.random));
-      const total = 6 + Math.floor(this.random() * 4);
+      const total = rule.goods[0] + Math.floor(this.random() * (rule.goods[1] - rule.goods[0] + 1));
       const items: Record<string, number> = {};
       let value = 0;
       [...picked].forEach((i, k) => {
@@ -688,23 +716,25 @@ class Farm {
         this.stats.note(`asked ${pool[i].id}`, 0);
         value += qty * pool[i].value;
       });
-      this.cart = { items, value, since: now, parcel: this.random() < CART_PARCEL_CHANCE };
+      cart.order = { items, value, since: now, parcel: this.random() < rule.parcelChance };
     }
-    if (!this.cart) return;
-    if (this.canPay(this.cart.items)) {
-      this.pay(this.cart.items, 'commandes');
+    const order = cart.order;
+    if (!order) return;
+    const source = id === 'hallCart' ? 'halle' : 'charrette';
+    if (this.canPay(order.items)) {
+      this.pay(order.items, 'commandes');
       const bonus = 1 + charmStep(this.charm).step.orderBonusPercent / 100;
-      this.earn(Math.round(this.cart.value * CART_NUTS * bonus), 'charrette');
-      this.gainXp(Math.max(1, Math.round(this.cart.value * CART_XP)), now, 'charrette');
-      if (this.cart.parcel) this.mail.waiting++;
-      this.stats.note('cart served', now - this.cart.since);
+      this.earn(Math.round(order.value * rule.nuts * bonus), source);
+      this.gainXp(Math.max(1, Math.round(order.value * rule.xp)), now, source);
+      if (order.parcel) this.mail.waiting++;
+      this.stats.note('cart served', now - order.since);
       this.count('order', 1);
-      this.cart = null;
-      this.cartNextAt = now + CART_BACK_MINUTES;
-    } else if (now - this.cart.since > MIN_PER_DAY) {
+      cart.order = null;
+      cart.nextAt = now + rule.backMinutes;
+    } else if (now - order.since > MIN_PER_DAY) {
       this.stats.note('cart sent away', MIN_PER_DAY);
-      this.cart = null;
-      this.cartNextAt = now + CART_SENT_AWAY_MINUTES;
+      cart.order = null;
+      cart.nextAt = now + CART_SENT_AWAY_MINUTES;
     }
   }
   // -----------------------------------------------
@@ -716,8 +746,8 @@ class Farm {
     this.collect(now);
     this.refillOrders(now);
     this.serveOrders(now);
-    this.serveCart(now);
-    this.feedBridge(now);
+    this.serveCarts(now);
+    this.feedProjects(now);
     this.buy(now);
     this.feedAnimals(now);
     this.queueMachines(now);
@@ -801,24 +831,69 @@ class Farm {
     }
   }
 
-  feedBridge(now: number): void {
-    const stage = BRIDGE.stages[this.bridgeStage];
-    if (!stage || this.level < BRIDGE.level) return;
-    for (const [id, n] of Object.entries(stage.items)) {
-      const give = Math.min(this.has(id), n - (this.bridgePaid[id] ?? 0));
-      if (give > 0) {
-        this.stock[id] -= give;
-        this.flowNote(id, 'recettes', give);
-        this.bridgePaid[id] = (this.bridgePaid[id] ?? 0) + give;
+  /** Every open project takes what the barn holds for its stage; a full stage is paid as soon as the purse allows. */
+  feedProjects(now: number): void {
+    for (const p of SIM_PROJECTS) {
+      if (this.done(p.id)) continue;
+      if (!this.projectOpen.has(p.id)) {
+        if (this.level < p.level || !inSeason(p.data, dateOf(now))) continue;
+        this.projectOpen.add(p.id);
+      }
+      const n = this.projectStage[p.id] ?? 0;
+      const stage = p.stages[n];
+      const paid = (this.projectPaid[p.id] ??= {});
+      for (const [id, k] of Object.entries(stage.items)) {
+        const give = Math.min(this.has(id), k - (paid[id] ?? 0));
+        if (give > 0) {
+          this.stock[id] -= give;
+          this.flowNote(id, 'projets', give);
+          paid[id] = (paid[id] ?? 0) + give;
+        }
+      }
+      const itemsDone = Object.entries(stage.items).every(([id, k]) => (paid[id] ?? 0) >= k);
+      if (itemsDone && this.coins >= stage.coins) {
+        this.coins -= stage.coins;
+        this.count('projects', stage.coins);
+        this.gainXp(stage.xp, now, p.id === 'bridge' ? 'pont' : 'projets');
+        this.claim(stage.reward, now);
+        this.projectStage[p.id] = n + 1;
+        this.projectPaid[p.id] = {};
+        if (n + 1 === p.stages.length) this.projectDoneAt[p.id] = now;
       }
     }
-    const itemsDone = Object.entries(stage.items).every(([id, n]) => (this.bridgePaid[id] ?? 0) >= n);
-    if (itemsDone && this.coins >= stage.coins) {
-      this.coins -= stage.coins;
-      this.gainXp(stage.xp, now, 'pont');
-      this.bridgeStage++;
-      this.bridgePaid = {};
-      if (this.bridgeStage === BRIDGE.stages.length) this.bridgeDoneAt = now;
+  }
+
+  /** A stage's reward: parcels to the mailbox, free land cleared like a bought one, decorations placed for their charm. */
+  claim(reward: Reward | undefined, now: number): void {
+    if (!reward) return;
+    this.mail.waiting += reward.parcels ?? 0;
+    for (let i = 0; i < (reward.land ?? 0); i++) {
+      this.landGifts++;
+      for (let k = 0; k < OBSTACLES_PER_PARCEL; k++) this.obstacles.push(this.rollObstacle());
+    }
+    this.boosters.fertilizer += reward.boosters?.fertilizer ?? 0;
+    this.boosters.wateringCan += reward.boosters?.wateringCan ?? 0;
+    this.boosters.hourglass += reward.boosters?.hourglass ?? 0;
+    for (const [id, k] of Object.entries(reward.decor ?? {})) for (let i = 0; i < (k ?? 0); i++) this.placeDecor(placeable(id as PlaceableId), now);
+  }
+
+  /** At each visit, once the lake is done: every fish in the pond is caught (a missed one stays and is caught next). */
+  goFishing(now: number): void {
+    if (!this.done('lake')) return;
+    const pond = this.pond;
+    if (pond.nextAt < 0) pond.nextAt = now;
+    while (pond.fish < POND_SIZE && now >= pond.nextAt) {
+      pond.fish++;
+      pond.nextAt += FISH_MINUTES;
+    }
+    if (pond.fish >= POND_SIZE) pond.nextAt = now + FISH_MINUTES;
+    for (; pond.fish > 0; pond.fish--) {
+      let roll = this.random() * FISH_WEIGHT;
+      const fish = FISH.find((f) => (roll -= f.weight) < 0) ?? FISH[0];
+      if (fish.orderPercent) this.earn(Math.round((averageOrderNuts(this.level) * fish.orderPercent) / 100), 'peche');
+      else this.stock[fish.id] = this.has(fish.id) + 1;
+      this.gainXp(fish.xp, now, 'peche');
+      this.count('fish', 1);
     }
   }
 
@@ -1034,6 +1109,7 @@ function play(profile: Profile, seed: number): Farm {
     visits.forEach(([start, length], i) => {
       const begin = day * MIN_PER_DAY + start;
       farm.openMail(begin);
+      farm.goFishing(begin);
       const end = begin + length;
       const next = i + 1 < visits.length ? day * MIN_PER_DAY + visits[i + 1][0] : (day + 1) * MIN_PER_DAY + visits[0][0];
       for (let t = begin; t < end; t++) {
@@ -1042,15 +1118,16 @@ function play(profile: Profile, seed: number): Farm {
       }
       farm.playMinutes += length;
     });
-    // The 3 small daily tasks, done over the day.
-    farm.earn(DAILY.tasks * DAILY.coins(farm.level) + DAILY.chestCoins(farm.level), 'taches');
-    farm.gainXp(DAILY.tasks * DAILY.xp(farm.level), (day + 1) * MIN_PER_DAY - 1, 'taches');
+    // The 3 small daily tasks, done over the day; a 4th once the school is repaired.
+    const tasks = DAILY.tasks + (farm.done('school') ? 1 : 0);
+    farm.earn(tasks * DAILY.coins(farm.level) + DAILY.chestCoins(farm.level), 'taches');
+    farm.gainXp(tasks * DAILY.xp(farm.level), (day + 1) * MIN_PER_DAY - 1, 'taches');
     farm.boosters.hourglass += DAILY.chestHourglass;
     farm.mail.waiting += dailyChestReward(farm.level).parcels ?? 0;
-    farm.boosters.fertilizer += DAILY.tasks;
+    farm.boosters.fertilizer += tasks;
     if (day + 1 === ELOISE_DAY) farm.snapshot = farm.describe(day + 1);
     const albumDone = !process.env.ALBUM || SIM_TREASURES.every((t) => farm.album[t.id] !== undefined);
-    if (farm.level >= MAX_LEVEL && farm.bridgeDoneAt >= 0 && albumDone && !process.env.PLAY_ON) break;
+    if (farm.level >= MAX_LEVEL && SIM_PROJECTS.every((p) => farm.done(p.id)) && albumDone && !process.env.PLAY_ON) break;
   }
   farm.endAt = Math.min(DAYS * MIN_PER_DAY, farm.levelAt[MAX_LEVEL] ?? Infinity);
   return farm;
@@ -1073,6 +1150,7 @@ for (const profile of PICKED) {
   const steps = CHARM_STEPS.slice(1).map((s, i) => `${s.min} ${when(farm.charmAt[i + 1]).trim()}`).join(' · ');
   const deco = farm.decor ? `, deco : ${farm.decorBought} achats, ${Math.round(farm.decorSpent)} Eloisettes` : '';
   console.log(`    charme ${Math.round(farm.charm)} a la fin ; paliers : ${steps}${deco}`);
+  console.log(`    grands projets : ${SIM_PROJECTS.filter((p) => p.id !== 'bridge').map((p) => `${p.id} ${farm.projectStage[p.id] ?? 0}/${p.stages.length} ${when(farm.projectDoneAt[p.id]).trim()}`).join(' · ')} ; terrains offerts ${farm.landGifts} ; poissons ${farm.tally.fish ?? 0} ; Eloisettes donnees aux projets ${Math.round(farm.tally.projects ?? 0)}`);
   if (PARCELS.length > 10) console.log(`    terrains du sud : ${PARCELS.slice(10).map((p, i) => `${p.price / 1000}k ${when(farm.parcelAt[11 + i]).trim()}`).join(' · ')}`);
   console.log(`    grandes pieces : ${DECOR.filter((p) => p.showpiece).map((p) => `${p.id} ${when(farm.showpieceAt[p.id]).trim()}`).join(' · ')}`);
   const stylesBy = (l: number) => Math.max(0, ...farm.stylesAt.slice(0, l + 1).filter((n) => n !== undefined));

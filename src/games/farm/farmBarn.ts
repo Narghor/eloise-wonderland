@@ -1,5 +1,6 @@
 import { ANIMALS } from './data/animals';
 import { CROPS } from './data/crops';
+import { FISH } from './data/fish';
 import { ITEMS } from './data/items';
 import { RECIPES } from './data/machines';
 import { PLACEABLES, TREE_YIELDS, placeable } from './data/placeables';
@@ -33,6 +34,7 @@ function lines(): { title: string; lines: Line[] }[] {
     { title: 'Cultures', lines: CROPS.map((c) => ({ id: c.id, unlock: c.unlock })) },
     { title: 'Fruits', lines: fruit },
     { title: 'Produits des animaux', lines: ANIMALS.map((a) => ({ id: a.product, unlock: a.unlock })) },
+    { title: 'Pêche', lines: FISH.filter((f) => !f.orderPercent).map((f) => ({ id: f.id as ItemId, unlock: placeable('fishingPond').unlock })) },
     ...machines.map((m) => ({
       title: m.name,
       lines: RECIPES.filter((r) => r.machine === (m.id as MachineId))
@@ -62,6 +64,7 @@ export function whereFrom(id: ItemId): string {
   if (animal) return `Vient des ${animal.plural.toLowerCase()}.`;
   const tree = (Object.keys(TREE_YIELDS) as TreeId[]).find((t) => { const g = TREE_YIELDS[t].gives; return 'item' in g && g.item === id; });
   if (tree) return `Se cueille sur le ${placeable(tree).name}.`;
+  if (FISH.some((f) => f.id === id)) return 'Se pêche à l’étang.';
   const recipe = RECIPES.find((r) => r.item === id);
   if (recipe) {
     const name = placeable(recipe.machine).name;

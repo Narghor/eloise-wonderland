@@ -5,9 +5,10 @@ import { FEEDS, RECIPES } from './data/machines';
 import { orderSlots } from './data/levels';
 import { PERSON_IDS } from './data/people';
 import { TREE_YIELDS } from './data/placeables';
-import type { ItemId, TreeId } from './data/types';
+import { FISH } from './data/fish';
+import type { CartId, ItemId, TreeId } from './data/types';
 import { MINUTE_MS } from './farmTime';
-import type { CartOrder, FarmSave, Order } from './farmSave';
+import { cartOf, type CartOrder, type FarmSave, type Order } from './farmSave';
 import { charm, earn, emit, gainXp, hasItems, isUnlocked, ownCount, pay, takeItems } from './farmProgress';
 import { charmStep } from './data/charm';
 
@@ -47,6 +48,8 @@ export function orderable(save: FarmSave): ItemId[] {
   for (const a of ANIMALS) if (ownCount(save, a.id) > 0) list.push(a.product);
   // Fruit from the trees on the farm (the hazel gives Eloisettes, nothing to ask).
   for (const [tree, y] of Object.entries(TREE_YIELDS)) if ('item' in y.gives && ownCount(save, tree as TreeId) > 0) list.push(y.gives.item);
+  // Fish once there is a pond to catch them (the golden one never reaches the barn).
+  if (ownCount(save, 'fishingPond') > 0) for (const f of FISH) if (!f.orderPercent) list.push(f.id as ItemId);
   return list;
 }
 
@@ -136,47 +139,68 @@ export function deliverableCount(save: FarmSave): number {
 }
 
 // -----------------------------------------------
-// THE MARKET CART (docs/ferme.md 18): one big order of several kinds, better paid, back a few hours after
+// THE CARTS (docs/ferme.md 18 and 29): one big order of several kinds, better paid, back a few hours after
 // -----------------------------------------------
 
-/** The cart pays this many times the value of its items (the board: ORDER_NUTS), and this share in XP. */
-export const CART_NUTS = 2.2;
-export const CART_XP = 0.45;
-export const CART_PARCEL_CHANCE = 0.35;
-/** Hours before the cart comes back once served; minutes once sent away without its goods. */
-export const CART_BACK_MINUTES = 180;
+export interface CartRule {
+  /** Kinds of goods asked, and how many goods in all. */
+  kinds: number;
+  goods: [number, number];
+  /** It pays this many times the value of its items (the board: ORDER_NUTS), and this share in XP. */
+  nuts: number;
+  xp: number;
+  parcelChance: number;
+  /** Minutes before it comes back once served. */
+  backMinutes: number;
+}
+
+export const CARTS: Record<CartId, CartRule> = {
+  marketCart: { kinds: 3, goods: [6, 9], nuts: 2.2, xp: 0.45, parcelChance: 0.35, backMinutes: 180 },
+  // The hall's: a bigger load, longer away, always with a parcel; little XP, so the levels keep their pace.
+  hallCart: { kinds: 4, goods: [12, 16], nuts: 2.4, xp: 0.25, parcelChance: 1, backMinutes: 360 },
+};
+
+export const CART_NUTS = CARTS.marketCart.nuts;
+export const CART_XP = CARTS.marketCart.xp;
+export const CART_PARCEL_CHANCE = CARTS.marketCart.parcelChance;
+export const CART_BACK_MINUTES = CARTS.marketCart.backMinutes;
+/** Minutes before a cart sent away without its goods comes back with another order. */
 export const CART_SENT_AWAY_MINUTES = 60;
 
-/** The cart's order, rolled when it is on the farm, unlocked, and its wait is over. Returns true when one came. */
-export function refillCart(save: FarmSave, now: number, random: () => number = Math.random): boolean {
-  if (save.cart.order || now < save.cart.nextAt || ownCount(save, 'marketCart') === 0) return false;
-  save.cart.order = rollCart(save, random);
+/** A cart's order, rolled when it is on the farm and its wait is over. Returns true when one came. */
+export function refillCart(save: FarmSave, now: number, random: () => number = Math.random, id: CartId = 'marketCart'): boolean {
+  const cart = cartOf(save, id);
+  if (cart.order || now < cart.nextAt || ownCount(save, id) === 0) return false;
+  cart.order = rollCart(save, random, id);
   return true;
 }
 
-/** Three kinds (fewer early on), 6 to 9 items in all, worth about three board orders. */
-export function rollCart(save: FarmSave, random: () => number): CartOrder {
+/** Several kinds (fewer early on), the market's worth about three board orders, the hall's about six. */
+export function rollCart(save: FarmSave, random: () => number, id: CartId = 'marketCart'): CartOrder {
+  const rule = CARTS[id];
   const pool = orderable(save);
-  const kinds = Math.min(3, pool.length);
+  const kinds = Math.min(rule.kinds, pool.length);
   const picked = new Set<ItemId>();
   while (picked.size < kinds) picked.add(drawItem(pool, random));
-  const total = 6 + Math.floor(random() * 4);
+  const total = rule.goods[0] + Math.floor(random() * (rule.goods[1] - rule.goods[0] + 1));
   const items: Partial<Record<ItemId, number>> = {};
   [...picked].forEach((id, i) => (items[id] = Math.floor(total / kinds) + (i < total % kinds ? 1 : 0)));
   const value = Object.entries(items).reduce((s, [id, n]) => s + item(id as ItemId).value * (n ?? 0), 0);
   return {
     items,
-    nuts: Math.round(value * CART_NUTS * (1 + charmStep(charm(save)).step.orderBonusPercent / 100)),
-    xp: Math.max(1, Math.round(value * CART_XP)),
-    parcel: random() < CART_PARCEL_CHANCE,
+    nuts: Math.round(value * rule.nuts * (1 + charmStep(charm(save)).step.orderBonusPercent / 100)),
+    xp: Math.max(1, Math.round(value * rule.xp)),
+    parcel: random() < rule.parcelChance,
   };
 }
 
-export function deliverCart(save: FarmSave, now: number): CartOrder | null {
-  const order = save.cart.order;
+export function deliverCart(save: FarmSave, now: number, id: CartId = 'marketCart'): CartOrder | null {
+  const cart = cartOf(save, id);
+  const order = cart.order;
   if (!order || !hasItems(save, order.items)) return null;
   takeItems(save, order.items);
-  save.cart = { order: null, nextAt: now + CART_BACK_MINUTES * MINUTE_MS };
+  cart.order = null;
+  cart.nextAt = now + CARTS[id].backMinutes * MINUTE_MS;
   for (const [itemId, n] of Object.entries(order.items)) emit(save, { type: 'deliver', target: itemId, count: n ?? 0 });
   emit(save, { type: 'order', target: 'cart', count: 1 });
   earn(save, order.nuts);
@@ -185,9 +209,11 @@ export function deliverCart(save: FarmSave, now: number): CartOrder | null {
   return order;
 }
 
-/** Sends the cart away empty: another order comes an hour later. */
-export function sendCartAway(save: FarmSave, now: number): boolean {
-  if (!save.cart.order) return false;
-  save.cart = { order: null, nextAt: now + CART_SENT_AWAY_MINUTES * MINUTE_MS };
+/** Sends a cart away empty: another order comes an hour later. */
+export function sendCartAway(save: FarmSave, now: number, id: CartId = 'marketCart'): boolean {
+  const cart = cartOf(save, id);
+  if (!cart.order) return false;
+  cart.order = null;
+  cart.nextAt = now + CART_SENT_AWAY_MINUTES * MINUTE_MS;
   return true;
 }

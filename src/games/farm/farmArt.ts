@@ -1,4 +1,4 @@
-import type { AnimalId, BoosterId, BreedId, CropId, ItemId, ObjectStyleId, PersonId, PlaceableId, Rarity, SkinId, StyleId, TreeId } from './data/types';
+import type { AnimalId, BoosterId, BreedId, CropId, FishId, ItemId, ProjectDecorId, ObjectStyleId, PersonId, PlaceableId, Rarity, SkinId, StyleId, TreeId } from './data/types';
 import { DECOR_STYLES, isDecorStyle, style } from './data/styles';
 import { decorStyleGlows, decorStyledSprite, styledSprite } from './farmArtStyles';
 import { LOT3_SYMMETRIC, WALL_SEAT, isLot3Decor, lot3Decor, lot3Glows, moonGate, perchedTorch, stoneWall, type Lot3Decor } from './farmArtLot3';
@@ -11,6 +11,7 @@ import {
   ROOF_PINK, BARN_RED, MILL_CAP, COOKIE, cookieDisc, IRON, IRON_LIGHT, RIDGES, SKIN, ROSE, ROSE_DARK, ROSE_LIGHT, SPARKLE, WATER_MIST, twinkle, pathTile,
 } from './farmPaint';
 import type { Sprite, View, FieldStage, Painter, PixelMap } from './farmPaint';
+import { FISH_SHADOW_ROWS, GOLDEN_FISH_MAP, PROJECT_SYMMETRIC, bobberSprite, fishingPond, isProjectDecor, projectDecor, projectGlows } from './farmArtProjects';
 import { LOT2_CROP_PAINT, LOT2_ITEM_MAPS, type Lot2Crop, type Lot2Item } from './farmArtItems';
 import { FELT_WORKS_CHIMNEY, LOT2_CHIMNEYS, OMELETTERY_CHIMNEY, feltWorks, lot2Machine, omelettery } from './farmArtMachines';
 import { LOT2_PEN_AREAS, animalArt, breedArt, lot2Pen, type Lot2Pen } from './farmArtAnimals';
@@ -1228,8 +1229,8 @@ function flowerBed(id: keyof typeof FLOWER_COLORS): Sprite {
   });
 }
 
-/** The market cart (2 x 1): a plank cart under a green and white canopy, crates of produce, one big wheel. */
-function marketCart(view: View): Sprite {
+/** A market cart (2 x 1): a plank cart under a striped canopy (green, red for the hall's), crates of produce, one big wheel. */
+function marketCart(view: View, [stripe, top]: readonly [string, string] = ['#5aa54a', '#7cc456']): Sprite {
   const produce = (P: Painter, x: number, y: number) => {
     // Three crates: apples, carrots, cabbages.
     for (const [dx, a, b] of [[0, C.red, '#ff8a96'], [6, C.orange, '#ffb27c'], [12, C.leaf, C.leafLight]] as const) {
@@ -1243,11 +1244,11 @@ function marketCart(view: View): Sprite {
   };
   const canopy = (P: Painter, x: number, w: number) => {
     for (let i = 0; i < w; i += 2) {
-      const col = i % 4 === 0 ? '#5aa54a' : C.white;
+      const col = i % 4 === 0 ? stripe : C.white;
       P.rect(x + i, 0, Math.min(2, w - i), 3, col);
       P.px(x + i + 1, 3, col);
     }
-    P.rect(x, 0, w, 1, '#7cc456');
+    P.rect(x, 0, w, 1, top);
   };
   if (view === 'face') {
     return sprite(30, 22, (P) => {
@@ -1485,6 +1486,7 @@ export function glowsOf(id: PlaceableId, view: View, wearing?: ObjectStyleId): G
 function ownGlows(id: PlaceableId, view: View): Glow[] {
   if (id === 'lantern') return [{ x: 6, y: 5, r: 26 }];
   if (isLot3Decor(id)) return lot3Glows(id, view);
+  if (isProjectDecor(id)) return projectGlows(id);
   return isGardenDecor(id) ? gardenGlows(id, view) : [];
 }
 
@@ -1492,6 +1494,7 @@ function ownGlows(id: PlaceableId, view: View): Glow[] {
 function drawnView(id: PlaceableId, view: View): View {
   if (isGardenDecor(id)) return GARDEN_SYMMETRIC.has(id) ? 'face' : view;
   if (isLot3Decor(id)) return LOT3_SYMMETRIC.has(id) ? 'face' : view;
+  if (isProjectDecor(id)) return PROJECT_SYMMETRIC.has(id) ? 'face' : view;
   return SYMMETRIC.has(id as ObjectId) ? 'face' : view;
 }
 
@@ -2183,6 +2186,25 @@ export function heartSprite(): Sprite {
 // ANY OBJECT
 // -----------------------------------------------
 
+/** What bit: an item of the barn, or the golden fish that goes back to the water. */
+export function fishIcon(id: FishId): Sprite {
+  return id === 'goldenFish' ? cached('golden-fish', () => mapSprite(GOLDEN_FISH_MAP.rows, GOLDEN_FISH_MAP.pal)) : itemIcon(id);
+}
+
+export function fishShadowSprite(): Sprite {
+  return cached('fish-shadow', () => {
+    const s = canvas(12, 5);
+    const g = s.getContext('2d')!;
+    g.fillStyle = '#2f6b9c';
+    FISH_SHADOW_ROWS.forEach((row, y) => [...row].forEach((ch, x) => ch === 'a' && g.fillRect(x, y, 1, 1)));
+    return s;
+  });
+}
+
+export function floatSprite(): Sprite {
+  return cached('fishing-float', bobberSprite);
+}
+
 /** How a building style is shown on its own (parcel, album): the bakery wearing it. */
 export function styleShowcase(id: StyleId): Sprite {
   return objectSprite('bakery', 'face', id);
@@ -2200,11 +2222,15 @@ export function objectSprite(id: ObjectId, view: View, wearing?: ObjectStyleId):
     const v: View = LOT3_SYMMETRIC.has(id) ? 'face' : view;
     return cached(`obj-${id}-${v}`, () => lot3Decor(id, v));
   }
+  if (isProjectDecor(id)) {
+    const v: View = PROJECT_SYMMETRIC.has(id) ? 'face' : view;
+    return cached(`obj-${id}-${v}`, () => projectDecor(id, v));
+  }
   if (isGardenDecor(id)) {
     const v: View = GARDEN_SYMMETRIC.has(id) ? 'face' : view;
     return cached(`obj-${id}-${v}`, () => gardenDecor(id, v));
   }
-  const own: Exclude<ObjectId, GardenDecor | GardenPath | Lot3Decor | 'stoneWall'> = id;
+  const own: Exclude<ObjectId, GardenDecor | GardenPath | Lot3Decor | ProjectDecorId | 'stoneWall'> = id;
   const v: View = SYMMETRIC.has(own) ? 'face' : view;
   return cached(`obj-${own}-${v}`, () => {
     switch (own) {
@@ -2261,6 +2287,8 @@ export function objectSprite(id: ObjectId, view: View, wearing?: ObjectStyleId):
       case 'fountain': return fountain();
       case 'mailbox': return mailbox(v, false);
       case 'marketCart': return marketCart(v);
+      case 'hallCart': return marketCart(v, ['#d9534f', '#ee8b90']);
+      case 'fishingPond': return fishingPond();
       default: {
         const unknown: never = own;
         throw new Error(`no drawing for ${String(unknown)}`);
@@ -2272,7 +2300,7 @@ export function objectSprite(id: ObjectId, view: View, wearing?: ObjectStyleId):
 /** Seen the same from every side: one drawing for both views. */
 const SYMMETRIC = new Set<ObjectId>([
   'fence', 'fenceGate', 'hedge', 'flowerPot', 'flowersPink', 'flowersYellow', 'flowersWhite', 'pathStone', 'pathDirt', 'scarecrow', 'lantern', 'appleTree', 'pond',
-  'bush', 'stump', 'rock', 'bigRock', 'teaTable', 'fountain',
+  'bush', 'stump', 'rock', 'bigRock', 'teaTable', 'fountain', 'fishingPond',
 ]);
 
 // -----------------------------------------------
@@ -2926,6 +2954,13 @@ export function artBoard(): HTMLElement {
     [heartSprite(), 'cœur'],
   ], 4);
   section('Animaux (repos / geste)', (['chicken', 'cow', 'sheep', 'pig', 'bee', 'goat', 'duck', 'rabbit'] as const).flatMap((id): [Sprite, string][] => [[animalSprite(id, 0), id], [animalSprite(id, 1), `${id} 1`]]), 4);
+  section('Grands projets', [
+    ...(['candyCane', 'snowman', 'christmasTree', 'sleigh', 'christmasChalet', 'schoolBell', 'fishingPond', 'hallCart'] as const).map((id): [Sprite, string] => [objectSprite(id, 'face'), id]),
+    [objectSprite('sleigh', 'profile'), 'traîneau profil'], [objectSprite('hallCart', 'profile'), 'charrette profil'],
+    [breedSprite('christmasSheep', 0), 'mouton de Noël'], [breedSprite('christmasSheep', 1), 'geste'],
+    ...(['perch', 'trout', 'crayfish', 'goldenFish'] as const).map((id): [Sprite, string] => [fishIcon(id), id]),
+    ...(['fishPie', 'troutGalette', 'crayfishOmelette'] as const).map((id): [Sprite, string] => [itemIcon(id), id]), [floatSprite(), 'bouchon'],
+  ], 4);
   section('Races rares', (['redHen', 'goldenHen', 'pinkCow', 'blackSheep', 'spottedPig', 'queenBee', 'snowGoat', 'mandarinDuck', 'lopRabbit'] as const).flatMap((b): [Sprite, string][] => [[breedSprite(b, 0), b], [breedSprite(b, 1), `${b} 1`]]), 4);
   section('Produits', BOARD_ITEMS.map((id): [Sprite, string] => [itemIcon(id), id]));
   section('Boosters', BOARD_BOOSTERS.map((id): [Sprite, string] => [boosterIcon(id), id]));

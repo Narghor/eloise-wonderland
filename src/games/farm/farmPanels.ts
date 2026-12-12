@@ -4,16 +4,18 @@ import { BREED_IDS, PITY, TREASURES, breed, rarityName } from './data/parcels';
 import { hasRareLooks, placeableBreeds, waitingBreedHint } from './farmParcels';
 import { BOOSTERS, booster } from './data/boosters';
 import { CROPS, crop } from './data/crops';
-import { DAILY_TASKS, dailyChestReward, dailyTaskReward } from './data/daily';
+import { dailyChestReward, dailyTaskReward } from './data/daily';
 import { item, itemCount } from './data/items';
 import { MEDALS, MEDAL_TIERS } from './data/medals';
 import { PLACEABLES, TREE_YIELDS, copyLevel, hasCopies, isTree, placeable, type Placeable } from './data/placeables';
-import { PROJECTS } from './data/projects';
+import { PROJECTS, inSeason, type Project } from './data/projects';
+import { FISH_MINUTES, POND_SIZE } from './data/fish';
 import { QUESTS } from './data/quests';
 import { obstacle } from './data/land';
 import { orderLine, person } from './data/people';
 import { charmOf, charmStep } from './data/charm';
-import type { BoosterId, BreedId, CropId, DecorId, DecorStyleId, ItemId, ObstacleId, PenId, PlaceableId, Reward, StyleId, TreeId } from './data/types';
+import type { BoosterId, BreedId, CartId, CropId, DecorId, DecorStyleId, ItemId, ObstacleId, PenId, PlaceableId, ProjectId, Reward, StyleId, TreeId } from './data/types';
+import { cartOf } from './farmSave';
 import { DECOR_STYLE_IDS, STYLE_IDS, decorStyle, style } from './data/styles';
 import { STYLE_HOW } from './farmStylePicker';
 import { animalSprite, boosterIcon, breedSprite, faceSprite, parcelSprite, fieldSprite, treeSprite, itemIcon, objectSprite, spriteImage, styleShowcase, uiIcon, type Sprite } from './farmArt';
@@ -44,6 +46,7 @@ import {
   isChestReady,
   isQuestReady,
   isStageFilled,
+  isProjectOpen,
   isUnlocked,
   objectiveProgress,
   openQuests,
@@ -75,8 +78,8 @@ export interface FarmUi {
   collect(object: PlacedObject): void;
   queue(machine: PlacedObject, itemId: ItemId): void;
   feed(pen: PlacedObject): void;
-  deliverCart(): void;
-  sendCartAway(): void;
+  deliverCart(id: CartId): void;
+  sendCartAway(id: CartId): void;
   buyAnimal(pen: PlacedObject): void;
   clear(object: PlacedObject): void;
   buyParcel(parcel: number): void;
@@ -86,8 +89,8 @@ export interface FarmUi {
   refuse(orderId: number): void;
   claimQuest(id: string): void;
   openChest(): void;
-  give(itemId: ItemId): void;
-  finishStage(): void;
+  give(project: ProjectId, itemId: ItemId): void;
+  finishStage(project: ProjectId): void;
   sell(itemId: ItemId, count: number): void;
   buyBooster(id: BoosterId): void;
   placeBreed(id: BreedId): void;
@@ -148,6 +151,8 @@ export function rewardLine(reward: Reward): HTMLElement[] {
   if (reward.xp) parts.push(el('span', {}, img(uiIcon('star')), `${reward.xp} XP`));
   for (const [id, n] of Object.entries(reward.boosters ?? {})) parts.push(el('span', {}, img(boosterIcon(id as BoosterId)), `${n} ${(n ?? 0) > 1 ? booster(id as BoosterId).plural : booster(id as BoosterId).name}`));
   for (const [id, n] of Object.entries(reward.decor ?? {})) parts.push(el('span', {}, `${n} × ${placeable(id as DecorId).name}`));
+  if (reward.land) parts.push(el('span', {}, img(uiIcon('lock'), 1), reward.land > 1 ? `${reward.land} terrains offerts` : '1 terrain offert'));
+  for (const id of reward.breeds ?? []) parts.push(el('span', {}, img(breedSprite(id, 0), 1), breed(id).name));
   if (reward.parcels) parts.push(el('span', {}, img(parcelSprite(null), 1), reward.parcels > 1 ? `${reward.parcels} colis` : '1 colis'));
   return parts;
 }
@@ -366,31 +371,49 @@ export function mailboxBubble(ui: FarmUi): Node[] {
   ];
 }
 
-/** The market cart: its big order line by line, or when it comes back. */
-export function cartBubble(ui: FarmUi): Node[] {
-  const order = ui.save.cart.order;
-  const title = el('h3', { text: 'La charrette du marché' });
-  if (!order) return [title, el('p', {}, 'Elle est au marché. Elle revient ', timeLeft(ui.save.cart.nextAt, ui.now()), ' avec une grosse commande.')];
+/** A cart: its big order line by line, or when it comes back. */
+export function cartBubble(ui: FarmUi, id: CartId): Node[] {
+  const hall = id === 'hallCart';
+  const cart = cartOf(ui.save, id);
+  const order = cart.order;
+  const title = el('h3', { text: hall ? 'La charrette de la halle' : 'La charrette du marché' });
+  if (!order) return [title, el('p', {}, `Elle est ${hall ? 'à la halle' : 'au marché'}. Elle revient `, timeLeft(cart.nextAt, ui.now()), ' avec une grosse commande.')];
   const wanted = Object.entries(order.items) as [ItemId, number][];
   const lines = wanted.map(([id, n]) => line(itemIcon(id), itemCount(id, n), `${Math.min(have(ui.save, id), n)} / ${n}`, have(ui.save, id) >= n ? 'ok' : 'missing'));
   const ready = wanted.every(([id, n]) => have(ui.save, id) >= n);
   return [
     title,
-    el('p', { text: 'Une grosse commande pour le marché du bourg, mieux payée que le tableau. Elle n’expire jamais.' }),
+    el('p', { text: hall ? 'Une très grosse commande pour les marchands de la halle, avec toujours un colis. Elle n’expire jamais.' : 'Une grosse commande pour le marché du bourg, mieux payée que le tableau. Elle n’expire jamais.' }),
     el('div', { class: 'farm-lines' }, ...lines),
     el('p', { class: 'farm-note', text: `Paie ${order.nuts} Éloisettes et ${order.xp} XP${order.parcel ? ', plus un colis de Gaston' : ''}.` }),
     el(
       'div',
       { class: 'farm-row' },
-      button(['Livrer'], () => ui.deliverCart(), { disabled: !ready }),
-      button(['Renvoyer'], () => ui.sendCartAway(), { ghost: true }),
+      button(['Livrer'], () => ui.deliverCart(id), { disabled: !ready }),
+      button(['Renvoyer'], () => ui.sendCartAway(id), { ghost: true }),
     ),
+  ];
+}
+
+/** The fishing pond, empty for now: when the next fish comes back, and the fishing book. */
+export function pondBubble(ui: FarmUi): Node[] {
+  const pond = ui.save.pond;
+  return [
+    el('h3', { text: 'L’étang de pêche' }),
+    el('p', {}, `Plus de poisson pour l’instant. Le prochain revient `, timeLeft(pond.nextAt, ui.now()), `, puis un toutes les ${FISH_MINUTES} minutes, jusqu’à ${POND_SIZE}.`),
   ];
 }
 
 export function parcelBubble(ui: FarmUi, offer: ParcelOffer): Node[] {
   const tooLow = ui.save.level < offer.level;
   const short = ui.save.nuts < offer.price;
+  if (offer.gift) {
+    return [
+      el('h3', { text: 'Un terrain offert !' }),
+      el('p', { text: `Le village te l’offre pour tes grands projets. ${ui.save.landGifts > 1 ? `Encore ${ui.save.landGifts - 1} autre${ui.save.landGifts > 2 ? 's' : ''} à prendre ensuite. ` : ''}Il est en friche, comme les autres.` }),
+      button(['Le prendre'], () => ui.buyParcel(offer.parcel), { wide: true }),
+    ];
+  }
   return [
     el('h3', { text: offer.river ? 'Un terrain de la rive' : 'Terrain à vendre' }),
     el('p', { text: tooLow ? `Il s’achète à partir du niveau ${offer.level}.` : 'Il est en friche : il faudra le dégager, mais chaque obstacle rapporte de l’XP.' }),
@@ -422,7 +445,7 @@ export function sheetContent(ui: FarmUi, id: SheetId, tab?: string): SheetConten
     const storyNews = openQuests(ui.save).some((q) => isQuestReady(ui.save, q));
     return {
       title: 'Quêtes',
-      tabs: [['story', 'Histoire', storyNews], ['daily', 'Tâches du jour', isChestReady(ui.save)], ['album', 'Album'], ['project', 'Grand projet'], ['medals', 'Médailles']],
+      tabs: [['story', 'Histoire', storyNews], ['daily', 'Tâches du jour', isChestReady(ui.save)], ['project', 'Grands projets', projectNews(ui.save)], ['album', 'Album'], ['medals', 'Médailles']],
       tab: t,
       body: t === 'album' ? albumSheet(ui) : t === 'daily' ? dailySheet(ui) : t === 'project' ? projectSheet(ui) : t === 'medals' ? medalsSheet(ui) : storySheet(ui),
     };
@@ -564,7 +587,7 @@ function dailySheet(ui: FarmUi): Node[] {
     el(
       'div',
       { class: `farm-card${chestReady ? ' is-ready' : ''}` },
-      el('div', { class: 'farm-who' }, img(uiIcon('chest'), 3), daily.chestOpened ? 'Coffre ouvert. À demain !' : `Le coffre s’ouvre quand les ${daily.tasks.length < DAILY_TASKS ? daily.tasks.length : DAILY_TASKS} tâches sont faites.`),
+      el('div', { class: 'farm-who' }, img(uiIcon('chest'), 3), daily.chestOpened ? 'Coffre ouvert. À demain !' : `Le coffre s’ouvre quand les ${daily.tasks.length} tâches sont faites.`),
       el('div', { class: 'farm-pay' }, 'Dedans :', ...rewardLine(dailyChestReward(save.level))),
       ...(chestReady ? [button(['Ouvrir le coffre'], () => ui.openChest(), { wide: true })] : []),
     ),
@@ -572,14 +595,24 @@ function dailySheet(ui: FarmUi): Node[] {
   ];
 }
 
+/** A stage filled and paid for: something to do in the projects' tab. */
+export function projectNews(save: FarmSave): boolean {
+  return PROJECTS.some((p) => isProjectOpen(save, p.id) && isStageFilled(save, p.id) && save.nuts >= (p.stages[projectState(save, p.id).stage]?.nuts ?? 0));
+}
+
+/** Open projects first, then the ones to come (a seasonal one only in its season), the finished ones last. */
 function projectSheet(ui: FarmUi): Node[] {
   const save = ui.save;
-  return PROJECTS.map((p) => {
+  const rank = (p: Project) => (isProjectOpen(save, p.id) ? 0 : save.projectsDone.includes(p.id) ? 2 : 1);
+  const shown = PROJECTS.filter((p) => rank(p) !== 1 || !p.season || inSeason(p, ui.now())).sort((a, b) => rank(a) - rank(b));
+  const cards = shown.map((p) => {
     const header = el('div', { class: 'farm-who' }, face(p.who), el('span', {}, p.name, el('small', { text: `avec ${person(p.who).name}, ${person(p.who).role}` })));
-    if (!isUnlocked(save, p.unlock)) return el('div', { class: 'farm-card is-locked' }, header, el('p', { class: 'farm-quote', text: p.intro }), el('p', { class: 'farm-note', text: `S’ouvre ${unlockText(p.unlock)}.` }));
+    const opens = el('p', { class: 'farm-project-gift', text: `À la clé : ${p.opens}.` });
+    if (!isProjectOpen(save, p.id) && !save.projectsDone.includes(p.id)) return el('div', { class: 'farm-card is-locked' }, header, el('p', { class: 'farm-quote', text: p.intro }), opens, el('p', { class: 'farm-note', text: `S’ouvre ${unlockText(p.unlock)}.` }));
+    const finished = save.projectsDone.includes(p.id);
     const state = projectState(save, p.id);
-    const bar = el('div', { class: 'farm-progress' }, el('i', { style: `width:${(100 * state.stage) / p.stages.length}%` }));
-    if (state.stage >= p.stages.length) return el('div', { class: 'farm-card is-ready' }, header, bar, el('p', { class: 'farm-quote', text: p.done }));
+    const bar = el('div', { class: 'farm-progress' }, el('i', { style: `width:${finished ? 100 : (100 * state.stage) / p.stages.length}%` }));
+    if (finished || state.stage >= p.stages.length) return el('div', { class: 'farm-card' }, header, bar, el('p', { class: 'farm-quote', text: p.done }));
     const stage = p.stages[state.stage];
     const items = Object.entries(stage.items).map(([id, n]) => {
       const given = state.given[id as ItemId] ?? 0;
@@ -590,22 +623,28 @@ function projectSheet(ui: FarmUi): Node[] {
         { class: `farm-line${done ? ' is-ok' : ''}` },
         img(itemIcon(id as ItemId)),
         `${item(id as ItemId).plural} : ${given} / ${n}`,
-        el('span', { class: 'farm-end' }, done ? '✓' : button([`Donner (${Math.min(have(save, id as ItemId), (n ?? 0) - given)})`], () => ui.give(id as ItemId), { ghost: true, disabled: !canGive })),
+        el('span', { class: 'farm-end' }, done ? '✓' : button([`Donner (${Math.min(have(save, id as ItemId), (n ?? 0) - given)})`], () => ui.give(p.id, id as ItemId), { ghost: true, disabled: !canGive })),
       );
     });
     const filled = isStageFilled(save, p.id);
     return el(
       'div',
-      { class: 'farm-card' },
+      { class: `farm-card${filled && save.nuts >= stage.nuts ? ' is-ready' : ''}` },
       header,
       el('p', { class: 'farm-quote', text: p.intro }),
+      opens,
       bar,
       el('b', { text: `Étape ${state.stage + 1} / ${p.stages.length} : ${stage.text}` }),
       el('div', { class: 'farm-lines' }, ...items),
-      el('div', { class: 'farm-pay' }, 'Pour finir l’étape :', ...(stage.nuts > 0 ? [price(stage.nuts, save.nuts < stage.nuts)] : [el('span', { text: 'rien de plus' })]), '· gagne', el('span', {}, img(uiIcon('star')), `${stage.xp} XP`)),
-      button(['Finir l’étape'], () => ui.finishStage(), { disabled: !filled || save.nuts < stage.nuts, wide: true }),
+      el('div', { class: 'farm-pay' }, 'Pour finir l’étape :', ...(stage.nuts > 0 ? [price(stage.nuts, save.nuts < stage.nuts)] : [el('span', { text: 'rien de plus' })])),
+      el('div', { class: 'farm-pay' }, 'Gagne :', ...rewardLine({ ...stage.reward, xp: stage.xp })),
+      button(['Finir l’étape'], () => ui.finishStage(p.id), { disabled: !filled || save.nuts < stage.nuts, wide: true }),
     );
   });
+  return [
+    el('p', { class: 'farm-note', text: 'Les grands projets prennent plusieurs jours : donne ce que tu as quand tu veux, rien ne se perd. Chacun ouvre quelque chose pour ta ferme.' }),
+    ...cards,
+  ];
 }
 
 /** Every treasure of the parcels: found ones in colour, the others as a dark silhouette to chase. */

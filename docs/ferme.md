@@ -1714,3 +1714,89 @@ quelque chose, ce qu'on n'a pas voulu (le ressenti du ramassage).
 accro j54,3 → j55,0 (+ 1,3 %), posée j197,8 → j193,2 (- 2,3 %, à la limite, le bruit est de ± 1,5 %). Pas de nouvel
 ajustement de la table d'XP. farm-check : **150** (le cochon de 4 h 30, et le repas commencé avant qui garde son heure).
 Simulateur : `ANIMAL_TRY="pig:270:7"` essaie un autre temps et une autre XP pour un animal sans toucher au jeu.
+
+## 29. Le marché de Noël et les grands projets (demande de Flo du 12/12, CODÉ le 12/12, non commité, pas joué sur téléphone)
+
+Eloise est **niv. 20 au 28e jour** (12/12/2026), exactement le rythme Accro++ du simulateur (niv. 20 à j27,6). Flo :
+« il faut rajouter du contenu impérativement », « viser un jeu très long sur plusieurs mois et l'année prochaine »,
+et « bien penser à la place disponible » (aux dernières mises à jour elle avait manqué de place). Plan en trois
+livraisons, durée **longue** choisie par Flo : (1) avant Noël, le marché de Noël et trois grands projets ; (2) les
+niv. 31-40 ; (3) les niv. 41-50 (Accro++ niv. 50 vers début mai). Ce chapitre est la livraison 1.
+
+### Les projets (data/projects.ts)
+
+Un projet = des étapes ; on donne les objets quand on veut, les Éloisettes et l'XP à la fin de chaque étape, et
+**chaque étape a maintenant sa récompense** (`ProjectStage.reward`, payée par `pay`). Champs neufs : `opens` (ce que
+le projet ouvre, dit dès le premier jour, « À la clé : … ») et `season` (`MM-DD`, passe le nouvel an). Un projet
+s'ouvre à son niveau (et dans sa saison) avec un dialogue de son villageois (`settle` → notice `project`) ; **ouvert,
+il reste ouvert jusqu'au bout**, saison finie ou pas : rien ne se perd. Onglet Quêtes « Grands projets » (pastille
+quand une étape peut être finie) : les ouverts d'abord, puis ceux à venir (un saisonnier seulement dans sa saison),
+les finis en dernier.
+
+| projet | qui | ouvre à | étapes | Éloisettes | XP | ce qu'il donne |
+|---|---|---|---|---|---|---|
+| Le marché de Noël | Mme Pivoine | niv. 12, du 01/12 au 06/01 | 6 | 67 000 | 8 000 | 8 décos de Noël (sucres d’orge, bonhomme de neige, sapin, traîneau, chalet), le **Mouton de Noël** (race légendaire, hors album), 1 terrain, 6 colis |
+| L'école du village | Capucine | niv. 20 | 5 | 150 000 | 14 200 | 2 terrains, la Cloche de l'école, **une 4e tâche du jour**, 6 colis, boosters |
+| La vieille halle | Léon | niv. 24 | 5 | 300 000 | 23 200 | 2 terrains, **la charrette de la halle**, 9 colis, sabliers |
+| Le lac oublié | Basile | niv. 28 | 5 | 530 000 | 31 800 | 3 terrains, **l'étang de pêche** et 3 recettes, 12 colis, arrosoirs |
+
+Les étapes mangent d'abord ce qui s'entasse dans sa grange (œufs : 120 + 250 + 400 + 500, truffes, laine), puis des
+produits finis de tous les niveaux. Au total ~1,05 million d'Éloisettes (Accro++ en avait ~50 000 par jour sans
+emploi une fois tout acheté).
+
+### La place : 8 terrains offerts
+
+La carte passe de 24 × 36 à **24 × 48** (`MAP_H`) : deux rangées de 4 parcelles de plus au sud, **données par les
+projets** (`Reward.land`, `GIVEN_PARCELS = 8`, `save.landGifts`). Tant qu'un terrain est dû, toute parcelle voisine
+de la ferme (hors rive) est proposée **gratuite** (« Terrain offert ») au lieu de son prix ; elle se défriche comme une
+autre. Les 18 parcelles à acheter restent les mêmes, aux mêmes niveaux. Numéros des parcelles inchangés (indice =
+py × 4 + px) : les sauvegardes se lisent telles quelles. Le décor des rangées existantes ne bouge pas (il ne dépend pas
+de la hauteur de la carte).
+
+### La charrette de la halle (farmOrders.ts, `CARTS`)
+
+Deuxième charrette, rouge, posée près du portail quand la halle est finie (`ensureGifts`, qui pose aussi l'étang) :
+4 sortes, 12 à 16 objets, paie 2,4 × la valeur (2,2 pour celle du marché), **toujours un colis**, peu d'XP (0,25 de
+la valeur au lieu de 0,45, pour ne pas accélérer les niveaux), revient au bout de 6 h. Les fonctions de charrette
+prennent l'id (`marketCart` par défaut) ; `save.hallCart`.
+
+### La pêche (data/fish.ts, farmFishing.ts, farmFishingCard.ts)
+
+L'étang (3 × 3, cadeau du lac) se remplit d'**un poisson par demi-heure, jusqu'à 8** (`save.pond`). Le toucher ouvre
+la pêche : « Lancer la ligne », le bouchon flotte, une ombre approche, mordille, puis **ça mord** pendant 1,1 s :
+toucher l'eau à ce moment attrape le poisson. Trop tôt ou trop tard, le poisson **reste dans l'étang** (rien de
+perdu, pour une enfant). Perche (52 %, 4 XP), truite (30 %, 7 XP), écrevisse (14 %, 10 XP) vont à la grange ; le
+**poisson d'or** (4 %, 25 XP) repart à l'eau et laisse 3 commandes moyennes d'Éloisettes, avec des confettis. Un
+carnet de pêche compte les prises. Les commandes demandent les poissons une fois l'étang posé (jamais le poisson d'or).
+Recettes : tourte au poisson (Fournil), galette à la truite (Crêperie), omelette aux écrevisses (Omeletterie).
+
+### MESURE (simulateur, graines 1 à 4)
+
+Le simulateur joue maintenant tous les projets (jour 0 = 15/11/2026, le marché ne s'ouvre qu'en saison), la
+charrette de la halle, la pêche à chaque visite, la 4e tâche, les terrains offerts.
+
+- **Rythme inchangé jusqu'au niv. 30** : Accro++ j47,5 à j48,5 (j47,5 avant). Les projets donnent 11 % de l'XP avant
+  le niv. 30, mais ils mangent des produits et des Éloisettes que les commandes auraient pris : ça s'équilibre. Autres
+  profils (graine 1) : régulière j111,3, accro j56,0, posée j194,8, dans le bruit d'avant.
+- **Accro++** : marché de Noël fini j24 à j30, école j37 à j40, halle j48 à j56, lac j64 à j66 ; ~38 poissons par jour
+  ensuite.
+
+### Des niveaux 20 à 30 une fois et demie plus longs (demande de Flo du 12/12 : « une progression plus lente jusqu'au lvl 30 »)
+
+Essais (Accro++, graines 1 et 2, XP des niv. 20 à 29 multipliée) : × 1,5 → niv. 30 à j57,5 ; × 1,8 → j63,5 ;
+× 2,1 → j70 ; × 2,4 → j75,5. × 2,1 d'abord codé, puis écarté par Flo (« +50 % d'XP c'est beaucoup non ? ») : un
+niveau tous les 4 jours au lieu de 2, elle l'aurait senti comme un frein. **Retenu : × 1,5**, soit **31 200 XP au
+niv. 20, puis + 900 par niveau** (39 300 au niv. 29, `data/levels.ts`) : un niveau tous les 3 jours. La table des
+niv. 31+ (livraison 2) devra partir en douceur d'environ 40 000 XP. Les niveaux 1 à 19 ne changent pas (Eloise les a passés). Une partie en cours n'a rien à migrer : l'XP
+déjà gagnée dans le niveau reste, la barre a seulement un plus grand total. Les autres profils ralentissent d'autant
+entre 20 et 30 ; on chiffre pour Accro++.
+
+**MESURE** (Accro++, graines 1 à 4) : niv. 25 à j43,6-45,0, **niv. 30 à j56,9-58,8** (j47,5 avant) ; marché fini
+j24-30, école j37-43, halle j51,5-53,3, lac j67,9-70,3.
+
+**Calendrier d'Eloise** (jour 1 = 15/11 ; le marché et l'école s'ouvrent pour elle le 12/12) : marché fini vers le
+20-24/12, école vers Noël, niv. 25 vers le 28/12, halle vers le 4-6/01, **niv. 30 vers le 10-12/01**, lac vers le
+21-23/01. La livraison 2 (niv. 31-40) doit être en ligne **début janvier** (au plus tard le 8).
+
+farm-check : **172** (saison du marché, ouverture des projets, chaque étape des quatre projets, terrains offerts,
+charrette de la halle, étang, poisson d'or, 4e tâche, sauvegarde et vieille sauvegarde).

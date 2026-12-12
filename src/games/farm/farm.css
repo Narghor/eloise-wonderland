@@ -1662,3 +1662,147 @@
 .farm-item.is-empty img {
   filter: grayscale(1);
 }
+
+/* ----------------------------------------------- */
+/* THE FISHING POND (docs/ferme.md 29)             */
+/* ----------------------------------------------- */
+
+.farm-cast {
+  font: 600 13.5px/1 var(--ui-font);
+  border-radius: 8px;
+  padding: 11px 12px;
+  width: 100%;
+  cursor: pointer;
+  background: #3f8fc4;
+  color: #fff;
+  border: 2px solid var(--ui-border);
+  box-shadow: 0 2px 0 rgb(60 35 20 / 0.45);
+}
+
+.farm-fish-water {
+  position: relative;
+  width: 100%;
+  height: 180px;
+  border: 2px solid var(--ui-border);
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 40% 35%, #8ccbf0, #5c9fd6 55%, #3f78ad);
+  overflow: hidden;
+  cursor: pointer;
+  touch-action: manipulation;
+  padding: 0;
+}
+
+.farm-fish-float {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  transform: translate(-50%, 0);
+  animation: farm-float 1.6s ease-in-out infinite;
+}
+
+.farm-fish-shadow {
+  position: absolute;
+  left: 8%;
+  top: 70%;
+  opacity: 0;
+  transition: left 1.8s ease-out, top 1.8s ease-out, opacity 0.8s;
+}
+
+.farm-fish-water.is-coming .farm-fish-shadow {
+  left: 36%;
+  top: 56%;
+  opacity: 0.55;
+}
+
+.farm-fish-water.is-nibble .farm-fish-float {
+  animation: farm-nibble 0.35s ease-in-out 2;
+}
+
+.farm-fish-water.is-bite .farm-fish-float {
+  animation: none;
+  transform: translate(-50%, 14px);
+  opacity: 0.75;
+}
+
+.farm-fish-ring {
+  position: absolute;
+  left: 50%;
+  top: calc(42% + 34px);
+  width: 30px;
+  height: 10px;
+  margin-left: -15px;
+  border: 2px solid rgb(255 255 255 / 0.8);
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.farm-fish-water.is-bite .farm-fish-ring {
+  animation: farm-ring 0.55s ease-out infinite;
+}
+
+.farm-fish-water.is-gone .farm-fish-shadow {
+  left: 90%;
+  top: 85%;
+  opacity: 0;
+  transition-duration: 0.6s;
+}
+
+@keyframes farm-float {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, 3px); }
+}
+
+@keyframes farm-nibble {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, 6px); }
+}
+
+@keyframes farm-ring {
+  from { transform: scale(0.6); opacity: 0.9; }
+  to { transform: scale(2.2); opacity: 0; }
+}
+
+.farm-fish-catch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 110px;
+  padding: 14px;
+  --rarity: #5c9fd6;
+}
+
+/* The fish in front of its rays, popping like a parcel's prize. */
+.farm-fish-catch img {
+  position: relative;
+  animation: farm-prize 0.45s cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+
+.farm-fish-catch.is-golden {
+  --rarity: #f2b632;
+}
+
+.farm-fish-book {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  width: 100%;
+}
+
+.farm-fish-book .is-missing img {
+  opacity: 0.5;
+}
+
+.farm-project-gift {
+  font-size: 12.5px;
+  color: var(--ui-good);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .farm-fish-float,
+  .farm-fish-water.is-nibble .farm-fish-float,
+  .farm-fish-water.is-bite .farm-fish-ring,
+  .farm-fish-catch img {
+    animation: none;
+  }
+}

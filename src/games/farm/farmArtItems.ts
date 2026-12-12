@@ -1,4 +1,5 @@
 import { C, COOKIE, OUTLINE, RIDGES, type Painter, type PixelMap } from './farmPaint';
+import { LAKE_ITEM_MAPS, type LakeItem } from './farmArtProjects';
 
 // -----------------------------------------------
 // LOT 2 CROPS AND ITEM ICONS (docs/ferme.md 18)
@@ -9,6 +10,7 @@ export type Lot2Crop = 'beet' | 'blueberry' | 'lavender';
 
 export type Lot2Item =
   | Lot2Crop
+  | LakeItem
   | 'sheepFeed' | 'pigFeed' | 'beeFeed' | 'goatFeed' | 'duckFeed' | 'rabbitFeed'
   | 'wool' | 'truffle' | 'honey' | 'goatMilk' | 'feather' | 'angora'
   | 'sugar' | 'carrotJuice' | 'tomatoJuice' | 'strawberryJuice' | 'strawberryJam' | 'blueberryJam'
@@ -145,6 +147,7 @@ function foldedCrepe(topping: [number, number, string][], pal: Record<string, st
 }
 
 export const LOT2_ITEM_MAPS: Record<Lot2Item, PixelMap> = {
+  ...LAKE_ITEM_MAPS,
   // Crops
   beet: {
     rows: ['.l..a..l.', '..l.a.l..', '...aaa...', '...sss...', '.cdcccce.', '.cdcccce.', '..cccee..', '...cee...', '....e....'],

@@ -2,7 +2,8 @@ import { mulberry32 } from '../../random';
 import { PEN_CAPACITY } from './data/animals';
 import { STARTING_FIELDS, fieldPrice, maxFields } from './data/crops';
 import { STARTING_QUEUE } from './data/machines';
-import { COPY_LEVELS, DECOR, PLACEABLES, TREE_YIELDS, copyLevel, hasCopies, placeable, type Placeable } from './data/placeables';
+import { POND_SIZE } from './data/fish';
+import { COPY_LEVELS, DECOR, GIFT_IDS, PLACEABLES, TREE_YIELDS, copyLevel, hasCopies, placeable, type Placeable } from './data/placeables';
 import type { TreasureId } from './data/parcels';
 import {
   MAP_H,
@@ -136,8 +137,9 @@ export function capOf(save: FarmSave, p: Placeable): number {
  * the treasures already found, then the showpieces open and the next one; never the whole list of locked cards.
  */
 export function decorShopList(save: FarmSave): { decor: Placeable[]; showpieces: Placeable[] } {
-  const levelOf = (p: Placeable) => ('level' in p.unlock ? p.unlock.level : 1);
-  const open = (p: Placeable) => isUnlocked(save, p.unlock);
+  // What a project gives is not announced by a level; a piece already given is shown, or it could not be placed.
+  const levelOf = (p: Placeable) => ('level' in p.unlock ? p.unlock.level : Infinity);
+  const open = (p: Placeable) => isUnlocked(save, p.unlock) || (save.decorStore[p.id as DecorId] ?? 0) > 0;
   const byLevel = (a: Placeable, b: Placeable) => levelOf(a) - levelOf(b);
   const plain = DECOR.filter((p) => !p.showpiece).sort(byLevel);
   const nextLevel = Math.min(...plain.filter((p) => !open(p)).map(levelOf));
@@ -350,9 +352,14 @@ export interface ParcelOffer {
   /** Level needed, 0 when none. */
   level: number;
   river: boolean;
+  /** Offered by a great project (docs/ferme.md 29): free, at any level. */
+  gift: boolean;
 }
 
-/** The parcels next to the farm, with their price; the river bank only once its project is done. */
+/**
+ * The parcels next to the farm, with their price; the river bank only once its project is done. While a project's
+ * gift waits, the others are free: the price ladder stays where it is.
+ */
 export function parcelOffers(save: FarmSave): ParcelOffer[] {
   const offers: ParcelOffer[] = [];
   const step = PARCEL_STEPS[save.parcelsBought];
@@ -360,8 +367,9 @@ export function parcelOffers(save: FarmSave): ParcelOffer[] {
   for (let parcel = 0; parcel < PARCEL_COUNT; parcel++) {
     if (save.parcels.includes(parcel) || !isNextToFarm(save, parcel)) continue;
     const river = RIVER_PARCELS.includes(parcel);
-    if (river && riverOpen) offers.push({ parcel, price: RIVER_PARCEL_PRICE, level: 0, river });
-    else if (!river && step) offers.push({ parcel, price: step.price, level: step.level, river });
+    if (river && riverOpen) offers.push({ parcel, price: RIVER_PARCEL_PRICE, level: 0, river, gift: false });
+    else if (!river && save.landGifts > 0) offers.push({ parcel, price: 0, level: 0, river, gift: true });
+    else if (!river && step) offers.push({ parcel, price: step.price, level: step.level, river, gift: false });
   }
   return offers;
 }
@@ -380,7 +388,8 @@ export function buyParcel(save: FarmSave, parcel: number): boolean {
   const offer = parcelOffers(save).find((o) => o.parcel === parcel);
   if (!offer || save.level < offer.level || !spend(save, offer.price)) return false;
   save.parcels.push(parcel);
-  if (!offer.river) save.parcelsBought++;
+  if (offer.gift) save.landGifts--;
+  else if (!offer.river) save.parcelsBought++;
   emit(save, { type: 'buy', target: offer.river ? 'river' : 'parcel', count: 1 });
   scatterObstacles(save, [parcel], OBSTACLES_PER_PARCEL, 1000 + parcel, () => false);
   return true;
@@ -424,6 +433,9 @@ export function newFarm(now: number): FarmSave {
     lastSkins: {},
     boughtStyles: {},
     cart: { order: null, nextAt: 0 },
+    hallCart: { order: null, nextAt: 0 },
+    landGifts: 0,
+    pond: { fish: POND_SIZE, nextAt: 0 },
   };
   const fieldsAt: [number, number][] = [[10, 10], [11, 10], [12, 10], [10, 11], [11, 11], [12, 11]];
   for (const [x, y] of fieldsAt) {
@@ -464,12 +476,18 @@ export function ensureMailbox(save: FarmSave): void {
   if (spot) newObject(save, 'mailbox', spot[0], spot[1], 0, 0);
 }
 
-/** From its level, the market cart parks inside the farm near the gate, or just outside it when the farm is full. */
-export function ensureCart(save: FarmSave, now: number): void {
-  if (!isUnlocked(save, placeable('marketCart').unlock) || save.objects.some((o) => o.type === 'marketCart')) return;
-  const [gx, gy] = gateTile(save);
-  const spot = freeSpotNear(save, gx + 1, gy - 2, 2, 1) ?? gateSpot(save, 2, 1);
-  if (spot) newObject(save, 'marketCart', spot[0], spot[1], 0, now);
+/**
+ * What opens is given at once: the market cart from its level, the hall's cart and the fishing pond from their project.
+ * Each stands inside the farm near the gate, or just outside it when the farm is full; they are moved like the rest.
+ */
+export function ensureGifts(save: FarmSave, now: number): void {
+  for (const id of GIFT_IDS) {
+    if (!isUnlocked(save, placeable(id).unlock) || save.objects.some((o) => o.type === id)) continue;
+    const [w, h] = placeable(id).size;
+    const [gx, gy] = gateTile(save);
+    const spot = freeSpotNear(save, gx + 1, gy - 2, w, h) ?? gateSpot(save, w, h);
+    if (spot) newObject(save, id, spot[0], spot[1], 0, now);
+  }
 }
 
 /**

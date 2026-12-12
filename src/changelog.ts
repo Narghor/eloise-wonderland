@@ -18,6 +18,16 @@ interface Update {
 
 const UPDATES: Update[] = [
   {
+    id: '2026-12-12-ferme-grands-projets',
+    date: '12 décembre',
+    news: [
+      '🎄 Ferme : Mme Pivoine prépare le marché de Noël du village, du 1er décembre au 6 janvier ! Aide-la en six étapes et gagne des décos de Noël (sucres d’orge, bonhomme de neige, sapin, traîneau, chalet) et le Mouton de Noël, avec son bonnet. Une fois commencé, il t’attend jusqu’à ce que tout soit prêt.',
+      '🏫 Trois grands projets pour le village : l’école (niveau 20), qui t’offre une 4e tâche du jour, la vieille halle (niveau 24), qui t’envoie sa propre charrette avec un colis à chaque fois, et le lac oublié (niveau 28), qui te creuse un étang de pêche. Chaque étape a sa récompense, et les projets t’offrent 8 terrains de plus au sud de la ferme : de la place pour toutes tes décos !',
+      '🎣 À l’étang, lance ta ligne et touche l’eau quand ça mord : perche, truite, écrevisse… et peut-être le poisson d’or, qui laisse plein d’Éloisettes. Trois nouvelles recettes de poisson, et un carnet de pêche à remplir.',
+      '⭐ Les niveaux 20 à 30 demandent un peu plus d’XP : il y a tant à faire entre deux niveaux !',
+    ],
+  },
+  {
     id: '2026-12-06-ruche-pile-posee',
     date: '6 décembre',
     news: [

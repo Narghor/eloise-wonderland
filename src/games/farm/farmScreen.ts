@@ -14,7 +14,9 @@ import { breed } from './data/parcels';
 import { person } from './data/people';
 import { placeable } from './data/placeables';
 import { project } from './data/projects';
-import type { BoosterId, BreedId, CropId, ItemId, PlaceableId } from './data/types';
+import type { BoosterId, BreedId, CartId, CropId, ItemId, PlaceableId, ProjectId } from './data/types';
+import { CART_IDS } from './data/placeables';
+import { refillPond } from './farmFishing';
 import { boosterIcon, itemIcon, uiIcon } from './farmArt';
 import { buyBooster, fertilize, hurry, water } from './farmBoosters';
 import { FarmDialogs } from './farmDialogs';
@@ -23,7 +25,7 @@ import { FarmFeedback } from './farmFeedback';
 import { FarmGateCall, type Band } from './farmGateCall';
 import { FARM_HELP } from './farmHelp';
 import { FarmHud, type SheetId } from './farmHud';
-import { buyParcel, clearObstacle, ensureCart, ensureMailbox, newFarm, parcelOffers } from './farmMap';
+import { buyParcel, clearObstacle, ensureGifts, ensureMailbox, newFarm, parcelOffers } from './farmMap';
 import { FarmMusic, musicVolume } from './farmMusic';
 import { deliver, deliverCart, refillCart, refillOrders, refuse, sendCartAway } from './farmOrders';
 import {
@@ -31,6 +33,7 @@ import {
   machineBubble,
   mailboxBubble,
   cartBubble,
+  pondBubble,
   obstacleBubble,
   offerOf,
   parcelBubble,
@@ -91,12 +94,13 @@ export function renderFarm(root: HTMLElement): () => void {
   const saved = loadFarm();
   const save = saved ?? newFarm(now);
   ensureMailbox(save);
-  ensureCart(save, now);
+  ensureGifts(save, now);
   const away = saved && now - saved.lastVisit > WELCOME_AFTER_MS;
   const news = away ? awayNews(save, saved.lastVisit, now) : null;
   const parcels = deliverMail(save, now);
   const orders = refillOrders(save, now);
-  refillCart(save, now);
+  for (const id of CART_IDS) refillCart(save, now, Math.random, id);
+  refillPond(save, now);
   const newDay = !!saved?.daily && saved.daily.day !== todayKey(new Date(now));
   const screen = new FarmScreen(root, save);
   // The first time, the help comes first, in the farm's own look; Marthe's first quest follows it.
@@ -222,9 +226,10 @@ class FarmScreen implements FarmUi {
     const now = Date.now();
     refillOrders(this.save, now);
     const notices = settle(this.save, now);
-    // A level just reached may bring the market cart.
-    ensureCart(this.save, now);
-    refillCart(this.save, now);
+    // A level or a project just reached may bring a cart or the fishing pond.
+    ensureGifts(this.save, now);
+    for (const id of CART_IDS) refillCart(this.save, now, Math.random, id);
+    refillPond(this.save, now);
     this.save.lastVisit = now;
     saveFarm(this.save);
     const land = `${this.save.parcels.join(',')}|${this.save.projectsDone.join(',')}|${this.save.parcelsBought}|${this.save.level}`;
@@ -271,10 +276,12 @@ class FarmScreen implements FarmUi {
       saveFarm(this.save);
       if (this.sheet?.id === 'orders') this.renderSheet();
     }
-    if (refillCart(this.save, now)) {
+    for (const id of CART_IDS) {
+      if (!refillCart(this.save, now, Math.random, id)) continue;
       saveFarm(this.save);
-      this.toast('La charrette du marché est de retour, avec une grosse commande !');
+      this.toast(id === 'hallCart' ? 'La charrette de la halle est là, avec une très grosse commande !' : 'La charrette du marché est de retour, avec une grosse commande !');
     }
+    if (refillPond(this.save, now) > 0) saveFarm(this.save);
     this.hud.refresh(this.save);
     const target = this.bubble?.target;
     if (target && 'uid' in target && target.type === 'field') {
@@ -293,6 +300,7 @@ class FarmScreen implements FarmUi {
       if (n.kind === 'task') this.toast(`Tâche du jour faite : ${n.text} ✓`);
       else if (n.kind === 'medal') this.toast(`Médaille ${['de bronze', 'd’argent', 'd’or'][n.tier]} : ${n.name} !`);
       else if (n.kind === 'level') this.dialogs.level(n);
+      else if (n.kind === 'project') this.dialogs.say(n.project.who, n.project.name, `${n.project.intro} À la clé : ${n.project.opens}. Tout est dans Quêtes, onglet Grands projets.`, 'On s’y met !');
       else this.dialogs.say(n.quest.who, n.quest.title, n.quest.intro, 'D’accord !');
     }
   }
@@ -363,6 +371,10 @@ class FarmScreen implements FarmUi {
       return this.openBubble(target);
     }
     if (kind === 'mailbox') return this.save.mail.waiting > 0 ? this.dialogs.parcels() : this.openBubble(target);
+    if (kind === 'pond') {
+      this.closeBubble();
+      return this.save.pond.fish > 0 ? this.dialogs.fishing() : this.openBubble(target);
+    }
     if (kind === 'pen') {
       this.scene.cheer(target);
       if (readyAnimals(target, now) > 0) return this.collect(target);
@@ -409,7 +421,8 @@ class FarmScreen implements FarmUi {
     if (kind === 'tree') return treeBubble(this, target);
     if (kind === 'obstacle') return obstacleBubble(this, target);
     if (kind === 'mailbox') return mailboxBubble(this);
-    if (kind === 'cart') return cartBubble(this);
+    if (kind === 'cart') return cartBubble(this, target.type as CartId);
+    if (kind === 'pond') return pondBubble(this);
     return null;
   }
 
@@ -668,10 +681,11 @@ class FarmScreen implements FarmUi {
   }
 
   buyParcel(parcel: number): void {
+    const gift = this.save.landGifts > 0;
     if (!buyParcel(this.save, parcel)) return;
     playFanfare();
     this.closeBubble();
-    this.toast('Nouveau terrain ! Dégage la friche pour y construire.');
+    this.toast(gift ? 'Terrain offert ! Dégage la friche pour y construire.' : 'Nouveau terrain ! Dégage la friche pour y construire.');
     this.commit();
   }
 
@@ -710,20 +724,20 @@ class FarmScreen implements FarmUi {
     ]);
   }
 
-  deliverCart(): void {
-    const order = deliverCart(this.save, Date.now());
+  deliverCart(id: CartId): void {
+    const order = deliverCart(this.save, Date.now(), id);
     if (!order) return;
     playCoinLand('small');
     this.closeBubble();
     this.feedback.rainNuts(Math.min(12, 4 + Math.floor(order.nuts / 30)));
-    this.toast(`La charrette repart au marché : +${order.nuts} Éloisettes, +${order.xp} XP${order.parcel ? ', et un colis !' : ''}`);
+    this.toast(`La charrette repart ${id === 'hallCart' ? 'à la halle' : 'au marché'} : +${order.nuts} Éloisettes, +${order.xp} XP${order.parcel ? ', et un colis !' : ''}`);
     this.commit();
   }
 
-  sendCartAway(): void {
+  sendCartAway(id: CartId): void {
     this.dialogs.choose('Renvoyer la charrette ?', 'Elle repart sans rien et revient dans une heure avec une autre commande.', [
       { label: 'La renvoyer', act: () => this.act(() => {
-        sendCartAway(this.save, Date.now());
+        sendCartAway(this.save, Date.now(), id);
         this.closeBubble();
       }) },
       { label: 'Garder', act: () => {}, ghost: true },
@@ -744,19 +758,23 @@ class FarmScreen implements FarmUi {
     this.commit();
   }
 
-  give(id: ItemId): void {
-    const n = giveToProject(this.save, 'bridge', id);
+  give(projectId: ProjectId, id: ItemId): void {
+    const n = giveToProject(this.save, projectId, id);
     if (n === 0) return;
     playThunk();
     this.toast(`Donné : ${itemCount(id, n)}`);
     this.commit();
   }
 
-  finishStage(): void {
-    if (!finishStage(this.save, 'bridge')) return;
+  finishStage(id: ProjectId): void {
+    const p = project(id);
+    const stage = p.stages[this.save.projects[id]?.stage ?? 0];
+    if (!stage || !finishStage(this.save, id)) return;
     playFanfare();
-    if (this.save.projectsDone.includes('bridge')) this.dialogs.say('basile', project('bridge').name, project('bridge').done, 'Allons voir !');
-    else this.toast('Étape terminée ! Basile prépare la suivante.');
+    const gifts = [el('div', { class: 'farm-pay' }, ...rewardLine({ ...stage.reward, xp: stage.xp }))];
+    if (this.save.projectsDone.includes(id)) this.dialogs.say(p.who, p.name, p.done, 'Allons voir !', gifts);
+    else this.dialogs.say(p.who, stage.text, `Étape terminée ! ${person(p.who).name} prépare la suivante.`, 'Merci !', gifts);
+    if (stage.reward?.land) this.toast('Un terrain offert t’attend : touche son panneau au bord de la ferme.');
     this.commit();
   }
 

@@ -25,7 +25,12 @@ export type ItemId =
   // Uses for the eggs and the truffles (docs/ferme.md 28).
   | 'omelette' | 'meringue' | 'truffleOmelette' | 'truffleCheese'
   // A use for the wool (docs/ferme.md 28).
-  | 'feltSlippers' | 'feltSheep' | 'woolRug';
+  | 'feltSlippers' | 'feltSheep' | 'woolRug'
+  // Caught in the lake's pond, and what they cook into (docs/ferme.md 29).
+  | 'perch' | 'trout' | 'crayfish' | 'fishPie' | 'troutGalette' | 'crayfishOmelette';
+
+/** What bites at the pond; the golden fish is let go for Eloisettes, it never reaches the barn. */
+export type FishId = 'perch' | 'trout' | 'crayfish' | 'goldenFish';
 
 export type CropId = 'wheat' | 'corn' | 'carrot' | 'tomato' | 'strawberry' | 'sunflower' | 'pumpkin' | 'cotton' | 'beet' | 'blueberry' | 'lavender';
 
@@ -56,7 +61,11 @@ export type DecorId =
   // Lot 3 (docs/ferme.md 27): now, then the late game.
   | 'torch' | 'steppingStones' | 'stoneWall' | 'topiaryBall' | 'hopscotch' | 'fireflyJar' | 'sundial' | 'wickerSet' | 'sandbox'
   | 'topiaryRabbit' | 'paperLanterns' | 'columnUrn' | 'doeStatue' | 'slide' | 'topiaryHeart' | 'toolShed' | 'tipi'
-  | 'moonGate' | 'rockery' | 'roulotte' | 'carriage';
+  | 'moonGate' | 'rockery' | 'roulotte' | 'carriage'
+  // Given by the great projects, then sold once theirs is done (docs/ferme.md 29).
+  | ProjectDecorId;
+
+export type ProjectDecorId = 'candyCane' | 'snowman' | 'christmasTree' | 'sleigh' | 'christmasChalet' | 'schoolBell';
 
 /** Pieces that join their neighbours of the same family: a fence and its gate, a hedge, each kind of path, a wall. */
 export type JoinFamily = 'fence' | 'hedge' | 'pathDirt' | 'pathStone' | 'pathFlag' | 'pathGravel' | 'pathPlank' | 'wall';
@@ -77,13 +86,18 @@ export type DecorStyleId =
 export type ObjectStyleId = StyleId | DecorStyleId;
 export type ObstacleId = 'bush' | 'stump' | 'rock' | 'bigRock';
 
+/** The carts that bring big orders: the market's from level 7, the hall's once the hall is restored (docs/ferme.md 29). */
+export type CartId = 'marketCart' | 'hallCart';
+
 /** Everything that stands on the map. The mailbox is Gaston's: one per farm, given, moved like the rest. */
-export type PlaceableId = 'field' | MachineId | PenId | TreeId | DecorId | ObstacleId | 'mailbox' | 'marketCart';
+export type PlaceableId = 'field' | MachineId | PenId | TreeId | DecorId | ObstacleId | 'mailbox' | CartId | 'fishingPond';
 
 /** Rare animals, found in parcels: they live in their kind's pen and sometimes give one product more. */
 export type BreedId =
   | 'redHen' | 'goldenHen' | 'pinkCow'
-  | 'blackSheep' | 'spottedPig' | 'queenBee' | 'snowGoat' | 'mandarinDuck' | 'lopRabbit';
+  | 'blackSheep' | 'spottedPig' | 'queenBee' | 'snowGoat' | 'mandarinDuck' | 'lopRabbit'
+  // Given by the Christmas market (docs/ferme.md 29).
+  | 'christmasSheep';
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 
@@ -92,7 +106,7 @@ export type BoosterId = 'fertilizer' | 'wateringCan' | 'hourglass' | 'helpingHan
 export type PersonId = 'marthe' | 'leon' | 'rosalie' | 'basile' | 'jules' | 'capucine' | 'gaston' | 'pivoine';
 
 export type QuestId = string;
-export type ProjectId = 'bridge';
+export type ProjectId = 'bridge' | 'christmas' | 'school' | 'hall' | 'lake';
 
 /** What opens a content line: the one rule read by `isUnlocked`. */
 export type Unlock = { level: number } | { quest: QuestId } | { project: ProjectId };
@@ -107,6 +121,10 @@ export interface Reward {
   decor?: Partial<Record<DecorId, number>>;
   /** Gaston's parcels, straight to the mailbox. */
   parcels?: number;
+  /** Pieces of land given: each makes the next parcel next to the farm free, whatever its level (docs/ferme.md 29). */
+  land?: number;
+  /** Rare animals, waiting to be worn or settled like the parcels' ones. */
+  breeds?: BreedId[];
 }
 
 /**

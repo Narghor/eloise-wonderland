@@ -16,7 +16,10 @@ import type { Reward } from './types';
  */
 export const XP_TABLE: readonly number[] = [
   15, 30, 50, 80, 400, 1100, 1620, 2280, 3200, 2690, 5110, 6540, 7950, 9380,
-  ...Array.from({ length: 15 }, (_, i) => 17800 + 600 * i),
+  ...Array.from({ length: 5 }, (_, i) => 17800 + 600 * i),
+  // Levels 20 to 29 half as long again (docs/ferme.md 29): Eloise reached level 20 on day 28; a level every 3 days
+  // instead of 2, level 30 around day 57 instead of 47.
+  ...Array.from({ length: 10 }, (_, i) => 31200 + 900 * i),
 ];
 
 export const MAX_LEVEL = XP_TABLE.length + 1;

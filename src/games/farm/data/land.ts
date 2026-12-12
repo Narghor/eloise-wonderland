@@ -5,10 +5,11 @@ import type { BoosterId, ObstacleId, ProjectId } from './types';
 // -----------------------------------------------
 // A grid of MAP_W x MAP_H tiles, cut in parcels of PARCEL tiles. Parcel index = py * PARCELS_W + px.
 // Lot 1 was 24 x 24 (rows 0 to 23); two rows of parcels were added south of it on 05/12 (docs/ferme.md 28): the
-// indexes of the first sixteen parcels did not change, so old saves read as they are.
+// indexes of the first sixteen parcels did not change, so old saves read as they are. Two more rows came on 12/12
+// (docs/ferme.md 29): those eight are never sold, the great projects give them (Reward.land).
 
 export const MAP_W = 24;
-export const MAP_H = 36;
+export const MAP_H = 48;
 export const PARCEL = 6;
 export const PARCELS_W = MAP_W / PARCEL;
 export const PARCELS_H = MAP_H / PARCEL;
@@ -18,6 +19,9 @@ export const PARCEL_COUNT = PARCELS_W * PARCELS_H;
  * (farmMap.isOpenLand), so a small farm still sits in its clearing.
  */
 export const OPEN_ROWS = 24;
+
+/** How many pieces of land the great projects give in all: with the ladder's and the bank's, they fill the map. */
+export const GIVEN_PARCELS = 8;
 
 /** The four parcels of the centre, owned from the start (12 x 12 tiles). */
 export const STARTING_PARCELS: readonly number[] = [5, 6, 9, 10];

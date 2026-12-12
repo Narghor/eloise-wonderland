@@ -9,7 +9,7 @@ import { RECIPES } from './data/machines';
 import { MEDALS, medalReward } from './data/medals';
 import { totalCharm } from './data/charm';
 import { COPY_LEVELS, PLACEABLES, copyLevel, hasCopies, placeable } from './data/placeables';
-import { PROJECTS, project } from './data/projects';
+import { PROJECTS, inSeason, project, type Project } from './data/projects';
 import { FAMILY_NAMES, SKINS } from './data/skins';
 import { PARCEL_STEPS } from './data/land';
 import { MAX_OPEN_QUESTS, QUESTS, quest, type Quest } from './data/quests';
@@ -98,6 +98,8 @@ export function takeItems(save: FarmSave, items: Partial<Record<ItemId, number>>
 export function pay(save: FarmSave, reward: Reward): void {
   if (reward.nuts) earn(save, reward.nuts);
   if (reward.parcels) save.mail.waiting += reward.parcels;
+  if (reward.land) save.landGifts += reward.land;
+  if (reward.breeds) save.waitingBreeds.push(...reward.breeds);
   for (const [id, n] of Object.entries(reward.boosters ?? {})) save.boosters[id as keyof typeof save.boosters] += n ?? 0;
   for (const [id, n] of Object.entries(reward.decor ?? {})) save.decorStore[id as keyof typeof save.decorStore] = (save.decorStore[id as keyof typeof save.decorStore] ?? 0) + (n ?? 0);
   if (reward.xp) gainXp(save, reward.xp);
@@ -172,6 +174,21 @@ export function claimQuest(save: FarmSave, id: QuestId): Quest | null {
 // GREAT PROJECTS
 // -----------------------------------------------
 
+/**
+ * Opens the projects whose level is reached; one with a season opens only during it, then stays until it is done
+ * (nothing is ever missed once it is started). Returns the ones just opened.
+ */
+function openProjects(save: FarmSave, now: number): Project[] {
+  const opened = PROJECTS.filter((p) => !save.projects[p.id] && !save.projectsDone.includes(p.id) && isUnlocked(save, p.unlock) && inSeason(p, now));
+  for (const p of opened) save.projects[p.id] = { stage: 0, given: {} };
+  return opened;
+}
+
+/** Whether a project takes goods now. */
+export function isProjectOpen(save: FarmSave, id: ProjectId): boolean {
+  return !!save.projects[id] && !save.projectsDone.includes(id) && isUnlocked(save, project(id).unlock);
+}
+
 export function projectState(save: FarmSave, id: ProjectId): { stage: number; given: Partial<Record<ItemId, number>> } {
   return save.projects[id] ?? { stage: 0, given: {} };
 }
@@ -181,7 +198,7 @@ export function giveToProject(save: FarmSave, id: ProjectId, itemId: ItemId): nu
   const p = project(id);
   const state = projectState(save, id);
   const stage = p.stages[state.stage];
-  if (!stage || !isUnlocked(save, p.unlock)) return 0;
+  if (!stage || !isProjectOpen(save, id)) return 0;
   const missing = (stage.items[itemId] ?? 0) - (state.given[itemId] ?? 0);
   const give = Math.min(missing, have(save, itemId));
   if (give <= 0) return 0;
@@ -206,7 +223,7 @@ export function finishStage(save: FarmSave, id: ProjectId): boolean {
   save.projects[id] = { stage: state.stage + 1, given: {} };
   emit(save, { type: 'project', target: id, count: 1 });
   if (state.stage + 1 === p.stages.length) save.projectsDone.push(id);
-  gainXp(save, stage.xp);
+  pay(save, { ...stage.reward, xp: stage.xp });
   return true;
 }
 
@@ -221,7 +238,7 @@ function ensureDaily(save: FarmSave, now: number): void {
     (t) => save.level >= t.level && (!t.needs || ownCount(save, t.needs) > 0) && (!t.needsObstacles || obstaclesLeft(save) >= t.needsObstacles),
   );
   const random = mulberry32(hash(day));
-  const picked = [...eligible].sort(() => random() - 0.5).slice(0, DAILY_TASKS);
+  const picked = [...eligible].sort(() => random() - 0.5).slice(0, dailyTaskCount(save));
   save.daily = {
     day,
     chestOpened: false,
@@ -230,6 +247,11 @@ function ensureDaily(save: FarmSave, now: number): void {
       return { template: t.id, key: t.key, count, text: t.text(count), start: counter(save, t.key), paid: false };
     }),
   };
+}
+
+/** Three tasks a day, one more from the children once their school is repaired (docs/ferme.md 29). */
+export function dailyTaskCount(save: FarmSave): number {
+  return DAILY_TASKS + (save.projectsDone.includes('school') ? 1 : 0);
 }
 
 export function taskProgress(save: FarmSave, task: { key: string; count: number; start: number }): number {
@@ -260,6 +282,7 @@ function hash(text: string): number {
 export type Notice =
   | { kind: 'level'; level: number; reward: Reward; unlocks: string[] }
   | { kind: 'quest'; quest: Quest }
+  | { kind: 'project'; project: Project }
   | { kind: 'task'; text: string; reward: Reward }
   | { kind: 'medal'; name: string; tier: number; text: string; reward: Reward };
 
@@ -287,6 +310,7 @@ export function settle(save: FarmSave, now: number): Notice[] {
     save.levelSeen++;
     notices.push({ kind: 'level', level: save.levelSeen, reward: levelReward(save.levelSeen), unlocks: unlocksAt(save.levelSeen) });
   }
+  for (const p of openProjects(save, now)) notices.push({ kind: 'project', project: p });
   for (const q of openNextQuests(save)) notices.push({ kind: 'quest', quest: q });
   return notices;
 }
@@ -306,7 +330,7 @@ export function unlocksAt(level: number): string[] {
     ...RECIPES.filter((r) => at(r.unlock) && !PLACEABLES.some((p) => p.id === r.machine && at(p.unlock))).map((r) => `Recette : ${item(r.item).name}`),
     ...PLACEABLES.filter((p) => p.kind === 'deco' && !p.treasure && !p.retired && at(p.unlock)).map((p) => `Déco : ${p.name}`),
     ...SKINS.filter((s) => at(s.unlock)).map((s) => `Style de ${FAMILY_NAMES[s.family]} : ${s.name}`),
-    ...PROJECTS.filter((p) => at(p.unlock)).map((p) => `Grand projet : ${p.name}`),
+    ...PROJECTS.filter((p) => at(p.unlock) && !p.season).map((p) => `Grand projet : ${p.name}`),
     // The land grows with the levels too (docs/ferme.md 28: the south's eight parcels, from level 16).
     ...PARCEL_STEPS.filter((s) => s.level === level).map((s) => `Terrain : un de plus à vendre, ${s.price.toLocaleString('fr-FR')} Éloisettes, sur son panneau`),
   ];
