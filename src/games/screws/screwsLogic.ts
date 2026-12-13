@@ -14,6 +14,8 @@ import { mulberry32, shuffled } from '../../random';
 // GRAVITY (levels made from 2026-12-05): a plate held by its last screw swings down around it,
 // until its centre hangs under the screw or its edge rests on the frame. It may then uncover
 // screws, or cover others, until it falls.
+// FREE HANG (levels made from 2026-12-13): the frame no longer stops it: it swings all the way
+// down, its centre right under the screw, and what goes past the board hides behind its edge.
 
 export const BOARD_WIDTH = 300;
 export const BOARD_HEIGHT = 320;
@@ -53,6 +55,8 @@ export interface ScrewsLevel {
   reserve: number;
   /** Plates held by one screw swing down (levels made before it have none: their saved taps replay the same). */
   gravity?: boolean;
+  /** Such a plate hangs straight down, never stopped by the frame (older levels keep their frame: saved taps replay the same). */
+  freeHang?: boolean;
   /** Fewest screws in the reserve at once that the generator found: stars never ask for less. */
   bestPeak?: number;
 }
@@ -111,15 +115,15 @@ function swung(plate: Plate, px: number, py: number, turn: number): Plate {
 
 /**
  * How far a plate held by one screw at (px, py) turns, in degrees: until its centre hangs right under
- * the screw, or less if its edge would leave the board (it rests against the frame).
+ * the screw; on a level without `freeHang`, less if its edge would leave the board (it rests against the frame).
  */
-export function hangTurn(plate: Plate, px: number, py: number): number {
+export function hangTurn(level: ScrewsLevel, plate: Plate, px: number, py: number): number {
   const dx = plate.x - px;
   const dy = plate.y - py;
   if (Math.hypot(dx, dy) < 4) return 0;
   let turn = 90 - (Math.atan2(dy, dx) * 180) / Math.PI;
   turn = ((turn + 540) % 360) - 180;
-  if (fitsBoard(swung(plate, px, py, turn), 0)) return turn;
+  if (level.freeHang || fitsBoard(swung(plate, px, py, turn), 0)) return turn;
   let low = 0;
   let high = 1;
   for (let k = 0; k < 12; k++) {
@@ -142,7 +146,7 @@ function poseFor(level: ScrewsLevel, p: number, left: number, isLeft: (screw: nu
   let pose = poses.get(pivot);
   if (!pose) {
     const { x, y } = level.screws[pivot];
-    pose = swung(plate, x, y, hangTurn(plate, x, y));
+    pose = swung(plate, x, y, hangTurn(level, plate, x, y));
     poses.set(pivot, pose);
   }
   return pose;
@@ -274,7 +278,7 @@ export function takeScrew(level: ScrewsLevel, state: ScrewsState, screw: number)
   if (left === 0) events.push({ kind: 'plateFalls', plate });
   else if (left === 1 && level.gravity) {
     const pivot = level.screws.findIndex((s, i) => s.plate === plate && state.place[i] === 'board');
-    const turn = hangTurn(level.plates[plate], level.screws[pivot].x, level.screws[pivot].y);
+    const turn = hangTurn(level, level.plates[plate], level.screws[pivot].x, level.screws[pivot].y);
     if (Math.abs(turn) > 0.5) events.push({ kind: 'plateSwings', plate, turn });
   }
   if (slot >= 0) closeFullBoxes(level, state, events);
@@ -369,7 +373,7 @@ function removalOrder(plates: Plate[], spots: Omit<Screw, 'color'>[], random: ()
   const left = plates.map((_, p) => spots.filter((s) => s.plate === p).length);
   const gone = spots.map(() => false);
   const order: number[] = [];
-  const shape: ScrewsLevel = { plates, screws: spots.map((s) => ({ ...s, color: 0 })), boxes: [], reserve: 0, gravity: true };
+  const shape: ScrewsLevel = { plates, screws: spots.map((s) => ({ ...s, color: 0 })), boxes: [], reserve: 0, gravity: true, freeHang: true };
   while (order.length < spots.length) {
     const free = spots
       .map((_, i) => i)
@@ -500,6 +504,7 @@ export function generateScrews(tier: ScrewsTier, seed: number): ScrewsLevel {
         boxes,
         reserve: tier.reserve,
         gravity: true,
+        freeHang: true,
       };
       // The removal order must win: that is the level's answer.
       let step = 0;
@@ -530,6 +535,7 @@ export function isScrewsLevel(value: unknown): value is ScrewsLevel {
     level.boxes.every(Number.isInteger) &&
     Number.isInteger(level.reserve) &&
     (level.gravity === undefined || typeof level.gravity === 'boolean') &&
+    (level.freeHang === undefined || typeof level.freeHang === 'boolean') &&
     (level.bestPeak === undefined || Number.isInteger(level.bestPeak))
   );
 }

@@ -18,6 +18,14 @@ interface Update {
 
 const UPDATES: Update[] = [
   {
+    id: '2026-12-13-style-ferme-gravite-vis',
+    date: '13 décembre',
+    news: [
+      '🖌️ Ferme : le bouton Style refonctionne ! Touche un bâtiment ou une déco dans Aménager pour changer son style.',
+      '🔩 Vis à vis : la gravité est plus juste. Une plaque tenue par une seule vis bascule jusqu’en bas et pend tout droit sous sa vis : elle peut libérer des vis… ou en cacher d’autres. Une plaque sans vis tombe jusqu’en bas du plateau.',
+    ],
+  },
+  {
     id: '2026-12-12-ferme-niveau-50',
     date: '12 décembre (suite)',
     news: [

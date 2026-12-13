@@ -2,8 +2,9 @@ import { el } from '../../dom';
 import { playCoinLand, playPop } from '../casino/fx/sound';
 import { rarityName, TREASURES } from './data/parcels';
 import { isBuilding, placeable } from './data/placeables';
+import { PROJECTS, type Project } from './data/projects';
 import { decorStyle, isDecorStyle, style, stylePrice } from './data/styles';
-import type { BuildingId, DecorStyleId, ObjectStyleId } from './data/types';
+import type { BuildingId, DecorStyleId, ObjectStyleId, StyleId } from './data/types';
 import { objectSprite, spriteImage, uiIcon } from './farmArt';
 import { unlockText } from './farmProgress';
 import type { FarmSave, PlacedObject } from './farmSave';
@@ -32,6 +33,17 @@ function shopUnlock(id: ObjectStyleId): string | null {
   if (isDecorStyle(id)) return null;
   const unlock = style(id).unlock;
   return unlock ? unlockText(unlock) : null;
+}
+
+/** The great project that gives a style instead of the parcels (the castle's Royal); undefined for the parcels' ones. */
+function givingProject(id: ObjectStyleId): Project | undefined {
+  return PROJECTS.find((p) => p.stages.some((s) => s.reward?.styles?.includes(id as StyleId)));
+}
+
+/** Where a style not owned yet comes from, under its tile: its rarity in the parcels, or a great project. */
+function sourceName(id: ObjectStyleId): string {
+  const treasure = TREASURES.find((t) => t.id === id);
+  return treasure ? rarityName(treasure.rarity) : 'Grand projet';
 }
 
 /**
@@ -72,7 +84,7 @@ function tile(save: FarmSave, object: PlacedObject, id: Choice, isChosen: boolea
   const type = object.type as Dressed;
   const worn = object.style ?? null;
   const refusal = id === null ? null : styleRefusal(save, type, id);
-  const status = id === worn ? 'Porté' : id === null ? '' : refusal === null ? 'À toi' : refusal === 'notBought' ? null : refusal === 'locked' ? shopUnlock(id) : rarityName(TREASURES.find((t) => t.id === id)!.rarity);
+  const status = id === worn ? 'Porté' : id === null ? '' : refusal === null ? 'À toi' : refusal === 'notBought' ? null : refusal === 'locked' ? shopUnlock(id) : sourceName(id);
   const sprite = objectSprite(type, 'face', id ?? undefined);
   const button = el(
     'button',
@@ -104,7 +116,10 @@ function actionButton(save: FarmSave, object: PlacedObject, chosen: Choice, chan
     });
   }
   if (refusal === 'locked') return make(`En vente au ${shopUnlock(chosen!)}`);
-  if (refusal === 'missing' || chosen === null || isDecorStyle(chosen)) return make('À trouver dans les colis de Gaston');
+  if (refusal === 'missing' || chosen === null || isDecorStyle(chosen)) {
+    const project = chosen === null ? undefined : givingProject(chosen);
+    return make(project ? `Offert par le projet « ${project.name} »` : 'À trouver dans les colis de Gaston');
+  }
   const building = object.type as BuildingId;
   const cost = stylePrice(building);
   if (save.nuts < cost) return make(`Il te manque ${cost - save.nuts} Éloisettes`);

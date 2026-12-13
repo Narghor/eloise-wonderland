@@ -130,7 +130,14 @@ export class ScrewsGame {
 
   private build(): void {
     const level = this.board.level;
+    // What hangs or falls past the board hides behind its edge.
+    const clip = svg('clipPath', { id: 'screws-board-clip' });
+    clip.append(svg('rect', { x: -2, y: -6, width: BOARD_WIDTH + 4, height: BOARD_HEIGHT + 10, rx: 18 }));
+    const defs = svg('defs');
+    defs.append(clip);
+    this.boardLayer.setAttribute('clip-path', 'url(#screws-board-clip)');
     this.view.append(
+      defs,
       svg('rect', { class: 'screws-backdrop', x: BOARD_X - 2, y: BOARD_Y - 6, width: BOARD_WIDTH + 4, height: BOARD_HEIGHT + 10, rx: 18 }),
       this.boxLayer,
       this.reserveLayer,
@@ -159,7 +166,7 @@ export class ScrewsGame {
       this.swings.push('');
       if (this.state.plateScrews[p] === 1 && level.gravity) {
         const pivot = level.screws.findIndex((screw, i) => screw.plate === p && this.state.place[i] === 'board');
-        if (pivot >= 0) this.swing(p, hangTurn(plate, level.screws[pivot].x, level.screws[pivot].y));
+        if (pivot >= 0) this.swing(p, hangTurn(level, plate, level.screws[pivot].x, level.screws[pivot].y));
       }
       this.boardLayer.append(group, svg('g', { 'data-plate': p }));
     });
@@ -391,16 +398,18 @@ export class ScrewsGame {
     return { x: inView.e, y: inView.f };
   }
 
+  /** A plate without screws falls straight down, faster and faster, and leaves the board by its bottom edge. */
   private drop(plate: number): Promise<void> {
     const group = this.plates[plate];
     const centre = this.board.level.plates[plate];
     const side = centre.x < BOARD_WIDTH / 2 ? -1 : 1;
+    // Far enough for the whole plate to be under the board, wherever it was.
+    const fall = BOARD_HEIGHT + 300;
     window.setTimeout(playThunk, 120);
     return wait(140)
       .then(() =>
-        tween(820, (_, t) => {
-          group.setAttribute('transform', `translate(${side * 34 * t} ${520 * t * t}) rotate(${side * 38 * t} ${centre.x} ${centre.y}) ${this.swings[plate]}`);
-          group.style.opacity = String(1 - t * t);
+        tween(900, (_, t) => {
+          group.setAttribute('transform', `translate(${side * 14 * t} ${fall * t * t}) rotate(${side * 22 * t} ${centre.x} ${centre.y}) ${this.swings[plate]}`);
         }, (t) => t),
       )
       .then(() => {
