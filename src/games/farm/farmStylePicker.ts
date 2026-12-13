@@ -51,7 +51,12 @@ function sourceName(id: ObjectStyleId): string {
  */
 export function styleCard(save: FarmSave, object: PlacedObject, changed: () => void): HTMLElement {
   const box = el('div', { class: 'farm-dialog-box farm-box farm-style-picker' });
-  const render = (chosen: Choice) => box.replaceChildren(...cardContent(save, object, chosen, render, changed));
+  const render = (chosen: Choice) => {
+    // The tiles are drawn again at each choice: they stay where she had scrolled them.
+    const scrolled = box.querySelector('.farm-style-tiles')?.scrollTop ?? 0;
+    box.replaceChildren(...cardContent(save, object, chosen, render, changed));
+    box.querySelector('.farm-style-tiles')!.scrollTop = scrolled;
+  };
   render(object.style ?? null);
   return box;
 }

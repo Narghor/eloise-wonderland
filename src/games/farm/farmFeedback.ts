@@ -115,14 +115,16 @@ export class FarmFeedback {
 export function confetti(host: HTMLElement, count: number): void {
   if (prefersReducedMotion()) return;
   const colours = ['#f48fb1', '#ffd84a', '#7cc456', '#6a9fd8', '#b9a2ff', '#ff9f5a'];
+  const layer = el('div', { class: 'farm-confetti-layer', 'aria-hidden': 'true' });
   for (let i = 0; i < count; i++) {
-    const bit = el('i', { class: 'farm-confetti', 'aria-hidden': 'true' });
+    const bit = el('i', { class: 'farm-confetti' });
     bit.style.left = `${Math.random() * 100}%`;
     bit.style.background = colours[i % colours.length];
     bit.style.animationDelay = `${Math.random() * 300}ms`;
     bit.style.setProperty('--drift', `${(Math.random() - 0.5) * 80}px`);
     bit.style.setProperty('--spin', `${Math.round((Math.random() - 0.5) * 720)}deg`);
-    host.append(bit);
-    window.setTimeout(() => bit.remove(), 2000);
+    layer.append(bit);
   }
+  host.append(layer);
+  window.setTimeout(() => layer.remove(), 2000);
 }

@@ -1251,10 +1251,12 @@
   touch-action: pan-y;
 }
 
+/* A card taller than the screen scrolls: its buttons must stay within reach, they are the only way out. */
 .farm-dialog-box {
+  position: relative;
   width: min(360px, 100%);
   max-height: 85%;
-  overflow-y: auto;
+  overflow: hidden auto;
   padding: 16px;
   border-radius: 12px;
   display: grid;
@@ -1399,9 +1401,12 @@
   to { transform: translate(var(--drift), 420px) rotate(var(--spin)); opacity: 0; }
 }
 
-.farm-dialog-box {
-  position: relative;
+/* The bits fall in a layer of their own, so that they never make their card scroll. */
+.farm-confetti-layer {
+  position: absolute;
+  inset: 0;
   overflow: hidden;
+  pointer-events: none;
 }
 
 /* ----------------------------------------------- */
@@ -1618,9 +1623,17 @@
   font-size: 14px;
 }
 
-/* The style of a building (farmStylePicker.ts): the building big, then one small tile per style. */
+/* The style of a building (farmStylePicker.ts): the building big, then one small tile per style. Only the tiles
+   scroll: the building and the buttons stay in sight, however many styles there are. */
 .farm-style-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: 10px;
+}
+
+.farm-style-picker > * {
+  flex: none;
 }
 
 .farm-style-preview {
@@ -1629,11 +1642,22 @@
   place-items: end center;
 }
 
-.farm-style-tiles {
+.farm-style-picker > .farm-style-tiles {
+  flex: 0 1 auto;
+  min-height: 90px;
+  overflow: hidden auto;
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
   gap: 5px;
+}
+
+/* A phone on its side: the tiles already show each style, they get the room. */
+@media (max-height: 480px) {
+  .farm-style-preview,
+  .farm-style-picker .farm-note {
+    display: none;
+  }
 }
 
 .farm-style-tile {
