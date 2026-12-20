@@ -1,4 +1,5 @@
 import type { Difficulty } from '../difficulty';
+import { isDayKey } from '../daily/daily';
 import { EMPTY_CELL, modelSize, type PixelModel } from './pixelModel';
 
 // -----------------------------------------------
@@ -20,6 +21,8 @@ export interface PixelPicture {
   mistakes?: number;
   /** 0-3, set once the picture is fully coloured. */
   stars?: number;
+  /** Day of the daily challenge this picture is, until it is coloured. */
+  challenge?: string;
 }
 
 export const OUTSIDE = '.';
@@ -101,7 +104,8 @@ export function isPixelPicture(value: unknown): value is PixelPicture {
     isRows(pixels, (char) => char === OUTSIDE || Number(char) < palette.length) &&
     isRows(painted, (char) => isPaintedChar(char, palette.length)) &&
     optionalCount(candidate.mistakes) &&
-    optionalCount(candidate.stars)
+    optionalCount(candidate.stars) &&
+    (candidate.challenge === undefined || isDayKey(candidate.challenge))
   );
 }
 

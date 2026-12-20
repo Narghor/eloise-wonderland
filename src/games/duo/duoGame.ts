@@ -73,7 +73,7 @@ export class DuoGame {
     else this.buildLegend();
     const help = duoHelp(this.pet);
     this.screen.append(
-      topBar(`Grille n°${duo.number} · ${difficultyName(duo.difficulty)}`, helpSlot(help, this.livesEl)),
+      topBar(`Grille n°${duo.number} · ${duo.challenge ? 'Défi du jour' : difficultyName(duo.difficulty)}`, helpSlot(help, this.livesEl)),
       el('div', { class: 'duo-board-wrap' }, el('div', { class: 'duo-frame' }, this.board)),
       this.controls,
     );
@@ -480,7 +480,7 @@ export class DuoGame {
         { class: 'duo-end-panel' },
         el('p', { class: 'duo-stars', text: '★'.repeat(stars) + '☆'.repeat(3 - stars) }),
         el('p', { class: 'duo-end', text: this.duo.mistakes === 0 ? `Bravo, Eloise et ${this.pet} sont bien rangés, sans une erreur !` : `Bravo, Eloise et ${this.pet} sont bien rangés !` }),
-        levelReward(stars, difficulty),
+        levelReward(stars, difficulty, this.duo.challenge),
         el('div', { class: 'button-row' }, next, el('a', { class: 'button button-secondary', href: '#/duo' }, 'Menu')),
       ),
     );

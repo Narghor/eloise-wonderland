@@ -1,5 +1,6 @@
 import { readGame, writeGame } from '../../save';
 import { isDifficulty, type Difficulty } from '../../difficulty';
+import { isDayKey } from '../../daily/daily';
 import { BUS_SKINS, isBusSkin, type BusSkin } from './busArt';
 import { EMPTY, ROAD, buildPicture, cutRoad, type BusLevel, type BusPicture, type FlowState, type QueuedBus, type RoadBus } from './busLogic';
 import { busModel } from './busPatterns';
@@ -33,6 +34,8 @@ export interface CurrentRide {
   state: SavedState;
   /** Traffic jams so far (lives lost). */
   jams: number;
+  /** Day of the daily challenge this level is. */
+  challenge?: string;
 }
 
 export interface BusSave {
@@ -164,6 +167,7 @@ function isCurrent(value: unknown): value is CurrentRide {
     isCount(ride.number) &&
     isDifficulty(ride.difficulty) &&
     isCount(ride.jams) &&
+    (ride.challenge === undefined || isDayKey(ride.challenge)) &&
     typeof state.cells === 'string' &&
     state.cells.length === picture.cells.length &&
     [...state.cells].every((char) => char === '.' || char === '#' || (char.charCodeAt(0) - 48 >= 0 && char.charCodeAt(0) - 48 < colors)) &&

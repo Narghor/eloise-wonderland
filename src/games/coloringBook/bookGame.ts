@@ -123,7 +123,7 @@ export class BookPage {
       el(
         'div',
         { class: 'book-page' },
-        topBar(drawing.name, helpSlot(BOOK_HELP), BACK_BOOK),
+        topBar(page.challenge ? 'Défi du jour' : drawing.name, helpSlot(BOOK_HELP), BACK_BOOK),
         this.stage,
         this.footer,
       ),
@@ -500,7 +500,7 @@ export class BookPage {
     this.footer.replaceChildren(
       el('p', { class: 'book-stars', text: '★'.repeat(stars) + '☆'.repeat(3 - stars) }),
       el('p', { class: 'book-result', text: `Colorié à ${percent(score.filled)}, dépassé ${percent(score.overflow)}.` }),
-      levelReward(stars, this.page.difficulty),
+      levelReward(stars, this.page.difficulty, this.page.challenge),
       this.endButtons(),
     );
   }

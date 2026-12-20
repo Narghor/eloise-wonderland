@@ -1,6 +1,7 @@
 import './yarn.css';
 import { el, topBar } from '../../dom';
-import { difficultyName, difficultyPicker } from '../../difficulty';
+import { difficultyName, difficultyPicker, type Difficulty } from '../../difficulty';
+import { CHALLENGE_DIFFICULTY } from '../../daily/daily';
 import { navigate } from '../../navigation';
 import { newSeed } from '../../random';
 import { YarnGame } from './yarnGame';
@@ -22,8 +23,8 @@ export function renderYarn(root: HTMLElement, params: string[]): () => void {
   return () => {};
 }
 
-function startBasket(save: YarnSave): void {
-  const difficulty = save.difficulty;
+function startBasket(save: YarnSave, challenge?: string): void {
+  const difficulty: Difficulty = challenge ? CHALLENGE_DIFFICULTY : save.difficulty;
   const level = generateYarn(YARN_TIERS[difficulty], newSeed());
   save.current = {
     number: save.basketsDone + 1,
@@ -31,9 +32,16 @@ function startBasket(save: YarnSave): void {
     level,
     balls: level.start.map((point) => ({ ...point })),
     seconds: 0,
+    challenge,
   };
   saveYarn(save);
   navigate(PLAY_ROUTE);
+}
+
+export function startYarnChallenge(day: string): void {
+  const save = loadYarn();
+  if (save.current && !confirm('Le défi remplace ta pelote en cours. On y va ?')) return;
+  startBasket(save, day);
 }
 
 function renderMenu(root: HTMLElement, save: YarnSave): void {

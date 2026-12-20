@@ -103,7 +103,7 @@ export class YarnGame {
       el(
         'div',
         { class: 'yarn-screen yarn-play' },
-        topBar(`Panier n°${basket.number} · ${difficultyName(basket.difficulty)}`, helpSlot(YARN_HELP)),
+        topBar(`Panier n°${basket.number} · ${basket.challenge ? 'Défi du jour' : difficultyName(basket.difficulty)}`, helpSlot(YARN_HELP)),
         el('div', { class: 'yarn-hud' }, this.knotCount, this.timeEl),
         el('div', { class: 'yarn-stage' }, this.board),
         this.controls,
@@ -415,7 +415,7 @@ export class YarnGame {
     this.over = true;
     const balls = this.colors.length;
     const stars = starsFor(this.basket.seconds, balls);
-    const difficulty = this.basket.difficulty;
+    const { difficulty, challenge } = this.basket;
     this.save.basketsDone++;
     this.save.bestStars[difficulty] = Math.max(this.save.bestStars[difficulty], stars);
     this.save.current = null;
@@ -438,7 +438,7 @@ export class YarnGame {
         { class: 'yarn-end-panel' },
         el('p', { class: 'yarn-stars', text: '★'.repeat(stars) + '☆'.repeat(3 - stars) }),
         el('p', { class: 'yarn-end', text: `Tout est démêlé en ${clock(this.basket.seconds)} !` }),
-        levelReward(stars, difficulty),
+        levelReward(stars, difficulty, challenge),
         el('div', { class: 'button-row' }, next, el('a', { class: 'button button-secondary', href: '#/pelotes' }, 'Menu')),
       ),
     );

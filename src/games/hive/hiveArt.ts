@@ -14,14 +14,17 @@ export const TILE_COLORS: readonly { top: string; side: string }[] = [
   { top: '#b8e35a', side: '#7fa82c' },
   { top: '#6f7ee8', side: '#4350b0' },
   { top: '#b48a68', side: '#7f5b3f' },
+  // Colours 11 to 14 come only as the hive goes on (a new one every 40 piles).
+  { top: '#4fd6d0', side: '#24a19b' },
+  { top: '#d8455c', side: '#9e2639' },
+  { top: '#a3adbd', side: '#6f7a8c' },
+  { top: '#3f8f5a', side: '#25603a' },
 ];
 
 export const CELL_RIM = '#ecc35a';
 export const CELL_FACE = '#fbe1a0';
 export const CELL_HEART = '#f8d98a';
 export const CELL_LIT = '#fff3c9';
-export const HONEY = '#f2a93b';
-export const HONEY_DARK = '#c97d16';
 
 /** Home and menu icon: a small pile of hexagonal tiles on a honeycomb. */
 export function hiveIcon(): string {

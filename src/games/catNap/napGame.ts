@@ -69,7 +69,7 @@ export class NapGame {
       el(
         'div',
         { class: 'nap-screen' },
-        topBar(`Salon n°${nap.number} · ${difficultyName(nap.difficulty)}`, helpSlot(NAP_HELP, this.livesEl)),
+        topBar(`Salon n°${nap.number} · ${nap.challenge ? 'Défi du jour' : difficultyName(nap.difficulty)}`, helpSlot(NAP_HELP, this.livesEl)),
         el('div', { class: 'nap-board-wrap' }, el('div', { class: 'nap-frame' }, this.board)),
         this.controls,
         el('p', { class: 'hint-mouse', text: 'Clic droit : poser une croix.' }),
@@ -350,12 +350,12 @@ export class NapGame {
     this.over = true;
     this.board.classList.add('is-solved');
     const stars = starsForMistakes(this.nap.mistakes);
-    const difficulty = this.nap.difficulty;
+    const { difficulty, challenge } = this.nap;
     this.save.roomsDone++;
     this.save.bestStars[difficulty] = Math.max(this.save.bestStars[difficulty], stars);
     this.save.current = null;
     saveNap(this.save);
-    const reward = levelReward(stars, difficulty);
+    const reward = levelReward(stars, difficulty, challenge);
     const next = el('button', { class: 'button', type: 'button' }, 'Salon suivant');
     next.addEventListener('click', () => this.actions.nextRoom());
     this.controls.replaceChildren(

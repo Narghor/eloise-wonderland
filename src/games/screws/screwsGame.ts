@@ -95,7 +95,7 @@ export class ScrewsGame {
       el(
         'div',
         { class: 'screws-screen screws-play' },
-        topBar(`Niveau ${board.number} · ${difficultyName(board.difficulty)}`, helpSlot(SCREWS_HELP)),
+        topBar(`Niveau ${board.number} · ${board.challenge ? 'Défi du jour' : difficultyName(board.difficulty)}`, helpSlot(SCREWS_HELP)),
         el('div', { class: 'screws-hud' }, this.boxCount, this.reserveCount, this.starCount),
         el('div', { class: 'screws-stage' }, this.view),
         this.controls,
@@ -476,7 +476,7 @@ export class ScrewsGame {
         { class: 'screws-end-panel' },
         el('p', { class: 'screws-stars', text: '★'.repeat(stars) + '☆'.repeat(3 - stars) }),
         el('p', { class: 'screws-end', text: this.state.peak === 0 ? 'Tout est dévissé, sans toucher à la réserve !' : 'Tout est dévissé !' }),
-        levelReward(stars, difficulty),
+        levelReward(stars, difficulty, this.board.challenge),
         el('div', { class: 'button-row' }, next, el('a', { class: 'button button-secondary', href: '#/vis' }, 'Menu')),
       ),
     );

@@ -36,7 +36,7 @@ import { grantCasinoGifts } from './games/casino/casinoScreen';
 import { loadFarm } from './games/farm/farmSave';
 import { readyCount } from './games/farm/farmProduction';
 import { spriteImage, uiIcon } from './games/farm/farmArt';
-import { challengeGameOn, loadDaily, streak, todayKey, type ChallengeGame } from './daily/daily';
+import { CHALLENGE_GAME_NAMES, challengeGameOn, loadDaily, streak, todayKey, type ChallengeGame } from './daily/daily';
 
 // -----------------------------------------------
 // THE GAMES, BY FAMILY
@@ -54,7 +54,11 @@ interface GameEntry {
   unit: [string, string];
 }
 
-const GAMES: Record<ChallengeGame, GameEntry> = {
+/** The games with a tile of the common kind (the others draw their own tile, see leadingTiles). */
+type ClassicGame = Exclude<ChallengeGame, LeadingGame>;
+type LeadingGame = 'catNap' | 'bus' | 'ducks' | 'yarn' | 'screws' | 'islands' | 'duo' | 'garden' | 'pixel' | 'coloringBook' | 'origami';
+
+const GAMES: Record<ClassicGame, GameEntry> = {
   picross: { id: 'picross', href: '#/picross', name: 'Picross', iconClass: '', saveId: 'picross', doneField: 'solvedBySize', unit: ['grille', 'grilles'] },
   potions: { id: 'potions', href: '#/fioles', name: 'Fioles', iconClass: 'is-potions', saveId: 'potions', doneField: 'done', unit: ['niveau', 'niveaux'] },
   mahjong: { id: 'mahjong', href: '#/mahjong', name: 'Mahjong', iconClass: 'is-mahjong', saveId: 'mahjong', doneField: 'gamesWon', unit: ['partie', 'parties'] },
@@ -62,7 +66,6 @@ const GAMES: Record<ChallengeGame, GameEntry> = {
   pastry: { id: 'pastry', href: '#/patisserie', name: 'Pâtisserie', iconClass: 'is-pastry', saveId: 'pastry', doneField: 'cakesDone', unit: ['gâteau', 'gâteaux'] },
   glass: { id: 'glass', href: '#/vitrail', name: 'Vitraux', iconClass: 'is-glass', saveId: 'stainedGlass', doneField: 'windowsDone', unit: ['vitrail', 'vitraux'] },
   bouquet: { id: 'bouquet', href: '#/bouquet', name: 'Bouquets', iconClass: 'is-bouquet', saveId: 'bouquet', doneField: 'ordersDone', unit: ['bouquet', 'bouquets'] },
-  vegetables: { id: 'vegetables', href: '#/potager', name: 'Potager', iconClass: 'is-vegetables', saveId: 'vegetables', doneField: 'seasonsDone', unit: ['saison', 'saisons'] },
   sand: { id: 'sand', href: '#/sable', name: 'Bouteilles de sable', iconClass: 'is-sand', saveId: 'sand', doneField: 'modelsDone', unit: ['bouteille', 'bouteilles'] },
   bracelets: { id: 'bracelets', href: '#/bracelets', name: 'Bracelets', iconClass: 'is-bracelets', saveId: 'bracelets', doneField: 'braceletsDone', unit: ['bracelet', 'bracelets'] },
   embroidery: { id: 'embroidery', href: '#/broderie', name: 'Broderie', iconClass: 'is-embroidery', saveId: 'embroidery', doneField: 'piecesDone', unit: ['ouvrage', 'ouvrages'] },
@@ -73,8 +76,8 @@ const GAMES: Record<ChallengeGame, GameEntry> = {
   tea: { id: 'tea', href: '#/salon', name: 'Salon de thé', iconClass: 'is-tea', saveId: 'tea', doneField: 'servicesDone', unit: ['service', 'services'] },
 };
 
-const SECTIONS: { title: string; games: ChallengeGame[] }[] = [
-  { title: 'Réflexion', games: ['picross', 'potions', 'mahjong', 'box', 'pastry', 'glass', 'bouquet', 'vegetables'] },
+const SECTIONS: { title: string; games: ClassicGame[] }[] = [
+  { title: 'Réflexion', games: ['picross', 'potions', 'mahjong', 'box', 'pastry', 'glass', 'bouquet'] },
   { title: 'Création', games: ['sand', 'bracelets', 'embroidery', 'mosaic', 'beads'] },
   { title: 'Adresse et rapidité', games: ['bubbles', 'icing'] },
 ];
@@ -280,8 +283,9 @@ function hiveTile(): HTMLElement {
   const icon = el('span', { class: 'game-card-icon is-hive', 'aria-hidden': 'true' });
   icon.innerHTML = hiveIcon();
   let progress = 'À découvrir';
-  if (hive.current) progress = `Ruche n°${hive.current.number} en cours`;
-  else if (hive.hivesDone > 0) progress = hive.hivesDone === 1 ? '1 ruche' : `${hive.hivesDone} ruches`;
+  const best = Math.max(0, ...Object.values(hive.records));
+  if (hive.current) progress = `En cours · ${hive.current.score} tuiles`;
+  else if (best > 0) progress = `Record : ${best} tuiles`;
   return tile('#/ruche', icon, 'La Ruche', progress);
 }
 
@@ -421,7 +425,7 @@ function dailyCard(): HTMLElement {
   const today = todayKey();
   const stars = save.days[today];
   const run = streak(save, today);
-  const game = GAMES[challengeGameOn(today)];
+  const id = challengeGameOn(today);
   const done = stars !== undefined;
   return el(
     'a',
@@ -430,16 +434,36 @@ function dailyCard(): HTMLElement {
       'span',
       { class: 'daily-hero-text' },
       el('span', { class: 'daily-hero-label', text: done ? 'Défi du jour réussi !' : 'Défi du jour' }),
-      el('strong', { text: game.name }),
+      el('strong', { text: CHALLENGE_GAME_NAMES[id] }),
       el('span', { class: 'daily-hero-hint', text: done ? `${'★'.repeat(stars)} · reviens demain` : 'Une partie pour gagner des pièces' }),
     ),
     el(
       'span',
       { class: 'daily-hero-side' },
-      gameIcon(game),
+      challengeIcon(id),
       el('span', { class: 'streak-pill', text: run > 0 ? `🔥 ${run} jour${run > 1 ? 's' : ''}` : '🔥 0' }),
     ),
   );
+}
+
+/** The icon of the day's game: from the common table, or taken from the game's own tile. */
+function challengeIcon(id: ChallengeGame): HTMLElement {
+  if (id in GAMES) return gameIcon(GAMES[id as ClassicGame]);
+  const tiles: Record<LeadingGame, () => HTMLElement> = {
+    catNap: catNapTile,
+    bus: busTile,
+    ducks: ducksTile,
+    yarn: yarnTile,
+    screws: screwsTile,
+    islands: islandsTile,
+    duo: duoTile,
+    garden: gardenTile,
+    pixel: pixelArtTile,
+    coloringBook: coloringBookTile,
+    origami: origamiTile,
+  };
+  const icon = tiles[id as LeadingGame]().querySelector('.game-card-icon');
+  return icon instanceof HTMLElement ? icon : el('span', { class: 'game-card-icon', 'aria-hidden': 'true' });
 }
 
 function savePanel(): HTMLElement {

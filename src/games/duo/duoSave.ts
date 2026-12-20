@@ -1,5 +1,6 @@
 import { readGame, writeGame } from '../../save';
 import { isDifficulty, type Difficulty } from '../../difficulty';
+import { isDayKey } from '../../daily/daily';
 import { DUO_GEN, type DuoPuzzle, type Token } from './duoLogic';
 
 const GAME_ID = 'duo';
@@ -16,6 +17,8 @@ export interface CurrentDuo {
   placed: boolean[];
   /** Tokens refused since the grid (re)started. */
   mistakes: number;
+  /** Day of the daily challenge this grid is. */
+  challenge?: string;
 }
 
 /** How tokens are put: touching a cell turns it (default), or a pencil is picked first. */
@@ -57,7 +60,13 @@ function isCount(value: unknown): value is number {
 function isCurrent(value: unknown): value is CurrentDuo {
   if (!isGrid(value)) return false;
   const duo = value as unknown as Record<string, unknown>;
-  return isCount(duo.number) && isDifficulty(duo.difficulty) && isCount(duo.mistakes) && isFlags(duo.placed, value.size ** 2);
+  return (
+    isCount(duo.number) &&
+    isDifficulty(duo.difficulty) &&
+    isCount(duo.mistakes) &&
+    isFlags(duo.placed, value.size ** 2) &&
+    (duo.challenge === undefined || isDayKey(duo.challenge))
+  );
 }
 
 function isNext(value: unknown): value is DuoSave['next'] {

@@ -1,12 +1,13 @@
 import './bus.css';
 import { el, topBar } from '../../dom';
-import { difficultyName, difficultyPicker } from '../../difficulty';
+import { difficultyName, difficultyPicker, type Difficulty } from '../../difficulty';
+import { CHALLENGE_DIFFICULTY } from '../../daily/daily';
 import { navigate } from '../../navigation';
 import { newSeed } from '../../random';
 import { BusGame } from './busGame';
 import { BUS_TIERS, generateBus, startState } from './busLogic';
 import { BUS_SKINS, busIcon, depotBusSvg } from './busArt';
-import { activeSkin, levelOf, loadBus, saveBus, savedLevel, savedState, skinWon, type BusSave } from './busSave';
+import { activeSkin, levelOf, loadBus, saveBus, savedLevel, savedState, skinWon, type BusSave, type SavedLevel } from './busSave';
 import type { NextLevel, NextRequest } from './busWorker';
 
 const PLAY_ROUTE = '#/bus/jouer';
@@ -38,6 +39,8 @@ let worker: Worker | null = null;
 let preparingFor: number | null = null;
 /** A level asked for while the worker was still busy with it: started as soon as it is ready. */
 let whenReady: (() => void) | null = null;
+/** The wait for that level, cut short after WAIT_MS. */
+let waitTimer = 0;
 /** How long a level asked for waits for the worker before being made at once. */
 const WAIT_MS = 6000;
 
@@ -82,18 +85,23 @@ function startRide(save: BusSave, onWait?: () => void, patient = true): void {
       if (!location.hash.startsWith('#/bus')) return;
       startRide(live ?? save, undefined, wait);
     };
-    const timer = window.setTimeout(() => {
+    waitTimer = window.setTimeout(() => {
       whenReady = null;
       go(false);
     }, WAIT_MS);
     whenReady = () => {
-      window.clearTimeout(timer);
+      window.clearTimeout(waitTimer);
       go(false);
     };
     return;
   }
   const ready = save.next?.difficulty === difficulty ? save.next.level : null;
   save.next = null;
+  beginRide(save, difficulty, ready);
+}
+
+/** `ready`: a level made in advance, or null to make one at once. */
+function beginRide(save: BusSave, difficulty: Difficulty, ready: SavedLevel | null, challenge?: string): void {
   const made = ready ? null : generateBus(BUS_TIERS[difficulty], newSeed());
   const level = ready ? levelOf(ready) : made!.level;
   save.current = {
@@ -102,9 +110,24 @@ function startRide(save: BusSave, onWait?: () => void, patient = true): void {
     level: ready ?? savedLevel(made!.level, made!.scale),
     state: savedState(startState(level)),
     jams: 0,
+    challenge,
   };
   saveBus(save);
   navigate(PLAY_ROUTE);
+}
+
+export function startBusChallenge(day: string): void {
+  const save = loadBus();
+  if (save.current && !confirm('Le défi remplace ton niveau en cours. On y va ?')) return;
+  // A level still awaited from the menu must not replace the challenge when it comes.
+  window.clearTimeout(waitTimer);
+  whenReady = null;
+  // The worker now saves into this save, not into one the menu left behind.
+  live = save;
+  // A level made in advance at this difficulty is used; one made for another stays for later.
+  const ready = save.next?.difficulty === CHALLENGE_DIFFICULTY ? save.next.level : null;
+  if (ready) save.next = null;
+  beginRide(save, CHALLENGE_DIFFICULTY, ready, day);
 }
 
 function renderMenu(root: HTMLElement, save: BusSave): void {

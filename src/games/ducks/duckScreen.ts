@@ -1,10 +1,11 @@
 import './ducks.css';
 import { el, topBar } from '../../dom';
-import { difficultyName, difficultyPicker } from '../../difficulty';
+import { difficultyName, difficultyPicker, type Difficulty } from '../../difficulty';
+import { CHALLENGE_DIFFICULTY } from '../../daily/daily';
 import { navigate } from '../../navigation';
 import { newSeed } from '../../random';
 import { DuckGame } from './duckGame';
-import { DUCK_TIERS, generateDucks } from './duckLogic';
+import { DUCK_TIERS, generateDucks, type DuckLevel } from './duckLogic';
 import { duckIcon } from './duckArt';
 import { GONE } from './duckSlide';
 import { loadDucks, placesAfter, saveDucks, type DuckSave } from './duckSave';
@@ -36,6 +37,7 @@ let live: DuckSave | null = null;
 let worker: Worker | null = null;
 let preparingFor: number | null = null;
 let whenReady: (() => void) | null = null;
+let waitTimer = 0;
 const WAIT_MS = 25000;
 
 function prepareNext(save: DuckSave): void {
@@ -77,21 +79,76 @@ function startMeadow(save: DuckSave, onWait?: () => void, patient = true): void 
       if (!location.hash.startsWith('#/canetons')) return;
       startMeadow(live ?? save, undefined, false);
     };
-    const timer = window.setTimeout(() => {
+    waitTimer = window.setTimeout(() => {
       whenReady = null;
       go();
     }, WAIT_MS);
     whenReady = () => {
-      window.clearTimeout(timer);
+      window.clearTimeout(waitTimer);
       go();
     };
     return;
   }
   const level = save.next?.difficulty === difficulty ? save.next.level : generateDucks(DUCK_TIERS[difficulty], newSeed());
   save.next = null;
-  save.current = { number: save.meadowsDone + 1, difficulty, level, taps: [], takeBacks: 0 };
+  beginMeadow(save, difficulty, level);
+}
+
+function beginMeadow(save: DuckSave, difficulty: Difficulty, level: DuckLevel, challenge?: string): void {
+  save.current = { number: save.meadowsDone + 1, difficulty, level, taps: [], takeBacks: 0, challenge };
   saveDucks(save);
   navigate(PLAY_ROUTE);
+}
+
+// -----------------------------------------------
+// THE DAILY CHALLENGE
+// -----------------------------------------------
+// Its meadow is the one made in advance if that is at the challenge difficulty. Otherwise a worker
+// of its own makes one (a few seconds, said on screen), or the page does at once without workers.
+
+let challengeWorker: Worker | null = null;
+
+export function startDuckChallenge(day: string): void {
+  // Already being made: one tap is enough.
+  if (challengeWorker) return;
+  const save = loadDucks();
+  if (save.current && !confirm('Le défi remplace ton pré en cours. On y va ?')) return;
+  // A meadow still awaited from the menu must not replace the challenge when it comes.
+  window.clearTimeout(waitTimer);
+  whenReady = null;
+  // The background worker now saves into this save, not into one the menu left behind.
+  live = save;
+  if (save.next?.difficulty === CHALLENGE_DIFFICULTY) {
+    const level = save.next.level;
+    save.next = null;
+    beginMeadow(save, CHALLENGE_DIFFICULTY, level, day);
+    return;
+  }
+  const note = el('p', { class: 'ducks-wait', role: 'status', text: 'Je prépare un pré bien rusé…' });
+  // Gone elsewhere meanwhile: nothing to start.
+  const cancel = () => {
+    window.removeEventListener('hashchange', cancel);
+    challengeWorker?.terminate();
+    challengeWorker = null;
+    note.remove();
+  };
+  const begin = (level: DuckLevel) => {
+    cancel();
+    beginMeadow(live ?? save, CHALLENGE_DIFFICULTY, level, day);
+  };
+  const atOnce = () => begin(generateDucks(DUCK_TIERS[CHALLENGE_DIFFICULTY], newSeed()));
+  try {
+    challengeWorker = new Worker(new URL('./duckWorker.ts', import.meta.url), { type: 'module' });
+  } catch {
+    atOnce();
+    return;
+  }
+  challengeWorker.onmessage = (event: MessageEvent<NextMeadow>) => begin(event.data.level);
+  challengeWorker.onerror = atOnce;
+  window.addEventListener('hashchange', cancel);
+  document.body.append(note);
+  const request: NextRequest = { difficulty: CHALLENGE_DIFFICULTY, seed: newSeed() };
+  challengeWorker.postMessage(request);
 }
 
 function renderMenu(root: HTMLElement, save: DuckSave): void {

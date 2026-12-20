@@ -6,11 +6,12 @@ import { mulberry32 } from '../../random';
 // -----------------------------------------------
 // A hive of hexagonal cells. The player sets piles of coloured tiles on empty cells, one of the
 // three offered at a time; three new ones come once the three are used. Only the colour on top of a
-// pile counts: next to a pile with the same colour on top, the tiles of that colour jump onto the
-// pile just set, and so on in a chain. Ten tiles of one colour on top of a pile fly away.
-// Cells stuck with honey take nothing; ten tiles flying from a neighbour melt the honey.
-// The level is won when enough tiles flew away, lost when no cell is left for a pile.
-// The piles come from the level's seed and the number drawn so far: a level is the same every time.
+// pile counts: touching piles with the same colour on top gather onto one of them, and the piles left
+// behind show a new top, which may gather in turn. Once nothing gathers any more, ten tiles of one
+// colour on top of a pile fly away, and what they uncover may gather again.
+// No goal: the hive is played until no cell is left for a pile; the score is the tiles flown away.
+// The player picks the size of the hive and the number of colours (Eloise, 20/12).
+// The piles come from the hive's seed and the number drawn so far: a hive replays the same every time.
 
 export const CLEAR_AT = 10;
 export const OFFERED = 3;
@@ -20,45 +21,108 @@ export interface Cell {
   r: number;
 }
 
+/** A full hexagon of `radius`, every other cell of its rim taken out when `trimmed`. */
+interface HiveShape {
+  radius: number;
+  trimmed: boolean;
+}
+
+const SHAPES: readonly HiveShape[] = [
+  { radius: 2, trimmed: false },
+  { radius: 3, trimmed: true },
+  { radius: 3, trimmed: false },
+  { radius: 4, trimmed: true },
+  { radius: 4, trimmed: false },
+];
+
+/** Cells of each size, smallest first: 19, 28, 37, 49, 61. */
+export const HIVE_SIZES: readonly number[] = SHAPES.map(({ radius, trimmed }) => 3 * radius * (radius + 1) + 1 - (trimmed ? 3 * radius : 0));
+export const MIN_COLORS = 3;
+export const MAX_COLORS = 9;
+
+export interface HiveSettings {
+  /** Index in HIVE_SIZES. */
+  size: number;
+  colors: number;
+}
+
+export function isHiveSettings(value: unknown): value is HiveSettings {
+  if (typeof value !== 'object' || value === null) return false;
+  const { size, colors } = value as Record<string, unknown>;
+  return Number.isInteger(size) && (size as number) >= 0 && (size as number) < SHAPES.length && Number.isInteger(colors) && (colors as number) >= MIN_COLORS && (colors as number) <= MAX_COLORS;
+}
+
+export const settingsKey = (settings: HiveSettings): string => `${HIVE_SIZES[settings.size]}-${settings.colors}`;
+
+/**
+ * Ready-made settings (the player may also set both by hand). The careful player sets about 310,
+ * 190 and 100 piles before the hive is full (measured 20/12/2026, a new colour every 40 piles).
+ */
+export const HIVE_PRESETS: readonly { name: string; settings: HiveSettings }[] = [
+  { name: 'Facile', settings: { size: 2, colors: 6 } },
+  { name: 'Moyen', settings: { size: 1, colors: 7 } },
+  { name: 'Difficile', settings: { size: 0, colors: 7 } },
+];
+
+export function presetOf(settings: HiveSettings): string | null {
+  return HIVE_PRESETS.find((p) => p.settings.size === settings.size && p.settings.colors === settings.colors)?.name ?? null;
+}
+
+// -----------------------------------------------
+// COINS
+// -----------------------------------------------
+// Paid at the end, from the tiles flown, without a ceiling (Eloise, 20/12: a ceiling would make her
+// stop once reached). Flo asked that she cannot farm them (20/12): the rate is set on the most a pile
+// can bring, not on how the careful player does. A pile brings 3.3 tiles on average and no more can
+// fly away than come in, so even perfect play earns at most 1 coin for 9 piles on the easiest settings
+// (difficulty 0) up to 1 for 5 piles on the hardest (difficulty 4), the old hive's pace. A hard setting
+// pays nearly twice as much per tile, and playing well pays through a longer, fuller game.
+
+/** Tiles flown for one coin, by setting difficulty: 3.3 tiles a pile × 9, 8, 7, 6, 5 piles. */
+const TILES_PER_COIN: Record<Difficulty, number> = [30, 26, 23, 20, 16];
+
+/**
+ * How hard a setting is, from how long the careful player lasts (piles set, measured 20/12/2026: 400 or
+ * more, 250, 150, 80, fewer): the coin rate, the casino ticket and the farm booster. Smoothed so that a
+ * bigger hive or fewer colours is never harder.
+ */
+const SETTING_DIFFICULTY: readonly (readonly Difficulty[])[] = [
+  [1, 2, 3, 3, 3, 4, 4],
+  [1, 1, 2, 2, 2, 3, 4],
+  [0, 1, 1, 1, 1, 2, 3],
+  [0, 0, 0, 1, 1, 1, 2],
+  [0, 0, 0, 0, 0, 1, 1],
+];
+
+export const settingDifficulty = (settings: HiveSettings): Difficulty => SETTING_DIFFICULTY[settings.size][settings.colors - MIN_COLORS];
+export const tilesPerCoin = (settings: HiveSettings): number => TILES_PER_COIN[settingDifficulty(settings)];
+export const coinsFor = (settings: HiveSettings, tiles: number): number => Math.floor(tiles / tilesPerCoin(settings));
+
+/** A game this short drops neither the casino ticket nor the farm booster (a quick loss is not a level). */
+export const DROPS_FROM_PILES = 30;
+
 export interface HiveLevel {
   cells: Cell[];
-  /** Cells stuck with honey at the start. */
-  honey: number[];
   /** Piles already in the hive at the start, bottom tile first (empty: no pile). */
   start: number[][];
   colors: number;
   /** Chance that a band of a new pile takes a colour already on top in the hive. */
   helpful: number;
-  goal: number;
   seed: number;
-  /** Most piles set for 3 stars, then for 2. */
-  starMoves: [number, number];
 }
 
-export interface HiveTier {
-  radius: number;
-  /** Cells taken out of the full hexagon, for a less round shape. */
-  holes: number;
-  colors: number;
-  /** Middle of the helpfulness tried by the generator. */
-  helpful: number;
-  goal: number;
-  honey: number;
-  /** Share of games the careful player (greedyMove) should lose. */
-  greedyLoss: number;
-}
+/** The same for every size and colour count: the player's two settings make the difficulty. */
+const HELPFUL = 0.15;
 
-export const HIVE_TIERS: Record<Difficulty, HiveTier> = {
-  0: { radius: 2, holes: 0, colors: 3, helpful: 0.6, goal: 60, honey: 0, greedyLoss: 0 },
-  1: { radius: 2, holes: 0, colors: 4, helpful: 0.45, goal: 100, honey: 0, greedyLoss: 0 },
-  // Eloise found Moyen too easy (05/12): 8 colours, more honey, a higher goal.
-  // Rules 3 (06/12): tuned with the careful player who parts colours, as Eloise plays. With rules 2 it
-  // lost 0 %, 2 % and 19 % of Moyen, Difficile and Expert; with rules 3 and these tiers 5 %, 15 % and 35 %
-  // (Expert at 10 colours: 48 %).
-  2: { radius: 3, holes: 7, colors: 8, helpful: 0.12, goal: 170, honey: 4, greedyLoss: 0.05 },
-  3: { radius: 3, holes: 8, colors: 9, helpful: 0.1, goal: 200, honey: 5, greedyLoss: 0.15 },
-  4: { radius: 3, holes: 7, colors: 9, helpful: 0.05, goal: 260, honey: 7, greedyLoss: 0.35 },
-};
+/**
+ * The hive gets harder as it goes (Eloise chose it, 20/12): a new colour every NEW_COLOR_EVERY piles,
+ * up to ALL_COLORS. Without it, most settings never filled up (the careful player went past 600 piles).
+ */
+export const NEW_COLOR_EVERY = 40;
+export const ALL_COLORS = 14;
+
+/** Colours the `index`-th pile is drawn from. */
+export const colorsAt = (level: HiveLevel, index: number): number => Math.min(ALL_COLORS, level.colors + Math.floor(index / NEW_COLOR_EVERY));
 
 export const NEIGHBOUR_STEPS: readonly [number, number][] = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 
@@ -84,7 +148,6 @@ export function topRun(pile: number[]): number {
 
 export interface HiveState {
   piles: number[][];
-  honey: boolean[];
   offered: (number[] | null)[];
   /** Piles drawn so far: the next ones come from the seed and this count. */
   drawn: number;
@@ -94,11 +157,10 @@ export interface HiveState {
 
 export type HiveEvent =
   | { kind: 'move'; from: number; to: number; color: number; count: number }
-  | { kind: 'clear'; cell: number; color: number; count: number }
-  | { kind: 'melt'; cell: number };
+  | { kind: 'clear'; cell: number; color: number; count: number };
 
-/** The `index`-th pile of the level: 1 to 3 colour bands, 2 to 6 tiles, leaning to colours already on top in the hive. */
-export function drawPile(level: HiveLevel, index: number, piles: number[][]): number[] {
+/** The `index`-th pile of the hive: 1 to 3 colour bands, 2 to 6 tiles, leaning to colours already on top in the hive. */
+export function drawPile(level: HiveLevel, index: number, piles: number[][], colors = colorsAt(level, index)): number[] {
   const random = mulberry32((level.seed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0);
   const tops = piles.filter((pile) => pile.length > 0).map(topOf);
   const bands = random() < 0.45 ? 1 : random() < 0.75 ? 2 : 3;
@@ -108,9 +170,9 @@ export function drawPile(level: HiveLevel, index: number, piles: number[][]): nu
     let color: number;
     let guard = 0;
     do {
-      color = tops.length > 0 && random() < level.helpful ? tops[Math.floor(random() * tops.length)] : Math.floor(random() * level.colors);
+      color = tops.length > 0 && random() < level.helpful ? tops[Math.floor(random() * tops.length)] : Math.floor(random() * colors);
     } while (color === last && guard++ < 10);
-    if (color === last) color = (color + 1) % level.colors;
+    if (color === last) color = (color + 1) % colors;
     last = color;
     const size = 1 + Math.floor(random() * 3);
     for (let k = 0; k < size && pile.length < 6; k++) pile.push(color);
@@ -119,14 +181,7 @@ export function drawPile(level: HiveLevel, index: number, piles: number[][]): nu
 }
 
 export function newHiveState(level: HiveLevel): HiveState {
-  const state: HiveState = {
-    piles: level.start.map((pile) => [...pile]),
-    honey: level.cells.map((_, i) => level.honey.includes(i)),
-    offered: [],
-    drawn: 0,
-    cleared: 0,
-    moves: 0,
-  };
+  const state: HiveState = { piles: level.start.map((pile) => [...pile]), offered: [], drawn: 0, cleared: 0, moves: 0 };
   refill(level, state);
   return state;
 }
@@ -136,28 +191,23 @@ function refill(level: HiveLevel, state: HiveState): void {
 }
 
 export function canSet(state: HiveState, cell: number): boolean {
-  return state.piles[cell].length === 0 && !state.honey[cell];
+  return state.piles[cell].length === 0;
 }
 
-/**
- * The rules a hive is played with. 1: a pile only gathered its direct neighbours (games begun
- * before 2026-12-05 replay with it, so their saved moves give the same hive). 2: the whole cluster
- * of touching piles with the same colour on top gathers, onto the pile where it pays most (games
- * begun on 2026-12-05 and 06). 3: the cluster gathers onto the pile just set, unless another pile
- * makes more tiles fly away. Eloise sets a one-colour pile next to a two-colour one to part its
- * colours; rules 2 often poured her pile onto the other one instead, to free a cell.
- */
-export type HiveRules = 1 | 2 | 3;
-export const HIVE_RULES: HiveRules = 3;
+/** The hive is full: not one cell left for a pile. */
+export function hiveFull(state: HiveState): boolean {
+  return !state.piles.some((pile) => pile.length === 0);
+}
 
 /** Sets an offered pile on a cell and lets the tiles settle; returns what happened, in order. */
-export function setPile(level: HiveLevel, state: HiveState, around: number[][], offer: number, cell: number, rules: HiveRules = HIVE_RULES): HiveEvent[] {
+export function setPile(level: HiveLevel, state: HiveState, around: number[][], offer: number, cell: number): HiveEvent[] {
   const pile = state.offered[offer];
   if (!pile || !canSet(state, cell)) return [];
   state.piles[cell] = [...pile];
   state.offered[offer] = null;
   state.moves++;
-  const events = rules === 1 ? settleV1(state, around, cell) : settle(state, around, cell, rules === 2 ? chooseBest : chooseSet);
+  const events: HiveEvent[] = [];
+  resolve(state, around, [cell], chooser(0), events, { placed: cell, gave: new Set() });
   if (state.offered.every((p) => p === null)) refill(level, state);
   return events;
 }
@@ -191,64 +241,14 @@ function stepsFrom(around: number[][], from: number): number[] {
   return steps;
 }
 
-/** The pile a cluster gathers onto, `group[0]` being the pile just set or whose top just changed. */
-type Chooser = (state: HiveState, around: number[][], group: number[]) => number;
-
-/** A copy of the piles and honey to try things on. */
-const trialOf = (state: HiveState): HiveState => ({ ...state, piles: state.piles.map((p) => [...p]), honey: [...state.honey], offered: [] });
-
-/** Rules 3, inside a look-ahead: the pile whose top just changed. */
-const chooseFirst: Chooser = (_state, _around, group) => group[0];
-
-/**
- * Rules 3: onto the pile just set (in a chain, the pile whose top just changed), unless gathering onto
- * another pile of the group makes more tiles fly away, chains included.
- */
-const chooseSet: Chooser = (state, around, group) => {
-  let best = group[0];
-  let most = -1;
-  for (const target of group) {
-    const trial = trialOf(state);
-    gather(trial, around, group, target, []);
-    settle(trial, around, target, chooseFirst, group.filter((c) => c !== target));
-    const flown = trial.cleared - state.cleared;
-    if (flown > most) {
-      most = flown;
-      best = target;
-    }
-  }
-  return best;
-};
-
-/** Inside a look-ahead: the pile with the longest run of the colour (the first of the group on a tie). */
-const chooseLongest: Chooser = (state, _around, group) =>
-  group.reduce((best, c) => (topRun(state.piles[c]) > topRun(state.piles[best]) ? c : best), group[0]);
-
-/**
- * The pile a cluster gathers onto: each one is tried, with the chains that follow. The best makes the
- * most tiles fly away, then leaves the most free cells, then already had the longest run of the
- * colour, then is the pile just set.
- */
-const chooseBest: Chooser = (state, around, group) => {
-  let best = group[0];
-  let bestScore = -Infinity;
-  for (const target of group) {
-    const trial = trialOf(state);
-    gather(trial, around, group, target, []);
-    const before = trial.cleared;
-    settle(trial, around, target, chooseLongest, group.filter((c) => c !== target));
-    const free = trial.piles.filter((p, c) => p.length === 0 && !trial.honey[c]).length;
-    const score = (trial.cleared - before) * 10000 + free * 100 + topRun(state.piles[target]);
-    if (score > bestScore) {
-      bestScore = score;
-      best = target;
-    }
-  }
-  return best;
-};
+/** What a chain knows: the pile just set, and the piles that gave tiles since. */
+interface Chain {
+  placed: number;
+  gave: Set<number>;
+}
 
 /** Every other pile of the group gives its run of the colour to the target, the nearest first. */
-function gather(state: HiveState, around: number[][], group: number[], target: number, events: HiveEvent[]): void {
+function gather(state: HiveState, around: number[][], group: number[], target: number, events: HiveEvent[], chain: Chain): void {
   const steps = stepsFrom(around, target);
   const color = topOf(state.piles[target]);
   const sources = group.filter((c) => c !== target).sort((a, b) => steps[a] - steps[b]);
@@ -258,98 +258,120 @@ function gather(state: HiveState, around: number[][], group: number[], target: n
     source.length -= count;
     for (let k = 0; k < count; k++) state.piles[target].push(color);
     events.push({ kind: 'move', from, to: target, color, count });
+    chain.gave.add(from);
   }
 }
 
 /**
- * Chains of same-coloured tops. The cluster of touching piles with the colour of a pile gathers onto
- * the pile `choose` picks; the piles left behind show a new top, which may gather in turn. Ten or
- * more of one colour on top fly away and melt the honey next door.
+ * Everything that follows a change on the `changed` piles: first every gathering, chain after chain;
+ * then, once nothing gathers any more, the runs of ten or more fly away all together, and what they
+ * uncover may start new chains.
  */
-function settle(state: HiveState, around: number[][], start: number, choose: Chooser, alsoCheck: number[] = []): HiveEvent[] {
-  const events: HiveEvent[] = [];
-  const queue = [start, ...alsoCheck];
-  for (let guard = 0; queue.length > 0 && guard < 500; guard++) {
-    const cell = queue.shift()!;
-    const pile = state.piles[cell];
-    if (pile.length === 0) continue;
-    const color = topOf(pile);
-    const group = cluster(state.piles, around, cell, color);
-    if (group.length > 1) {
-      const target = choose(state, around, group);
-      gather(state, around, group, target, events);
+function resolve(state: HiveState, around: number[][], changed: number[], choose: Chooser, events: HiveEvent[], chain: Chain): void {
+  let queue = [...changed];
+  for (let round = 0; round < 200; round++) {
+    for (let guard = 0; queue.length > 0 && guard < 500; guard++) {
+      const cell = queue.shift()!;
+      const pile = state.piles[cell];
+      if (pile.length === 0) continue;
+      const group = cluster(state.piles, around, cell, topOf(pile));
+      if (group.length < 2) continue;
+      const target = choose(state, around, group, chain);
+      gather(state, around, group, target, events, chain);
+      // The target keeps its colour on top, and none of it is left around: only the givers changed.
       for (const from of group) if (from !== target) queue.push(from);
-      queue.unshift(target);
-      continue;
     }
-    if (topRun(pile) >= CLEAR_AT) {
+    const full = state.piles.map((_, c) => c).filter((c) => state.piles[c].length > 0 && topRun(state.piles[c]) >= CLEAR_AT);
+    if (full.length === 0) return;
+    for (const cell of full) {
+      const pile = state.piles[cell];
+      const color = topOf(pile);
       const count = topRun(pile);
       pile.length -= count;
       state.cleared += count;
       events.push({ kind: 'clear', cell, color, count });
-      for (const n of around[cell]) {
-        if (state.honey[n]) {
-          state.honey[n] = false;
-          events.push({ kind: 'melt', cell: n });
-        }
+    }
+    queue = full;
+  }
+}
+
+/** The pile a cluster gathers onto, `group[0]` being the pile just set or whose top just changed. */
+type Chooser = (state: HiveState, around: number[][], group: number[], chain: Chain) => number;
+
+/** A copy of the piles to try things on. */
+const trialOf = (state: HiveState): HiveState => ({ ...state, piles: state.piles.map((p) => [...p]), offered: [] });
+
+/** Colours stacked under another one, over the whole hive: what a careful player tries to part. */
+function buried(piles: number[][]): number {
+  let n = 0;
+  for (const pile of piles) for (let k = 1; k < pile.length; k++) if (pile[k] !== pile[k - 1]) n++;
+  return n;
+}
+
+const freeCells = (piles: number[][]): number => piles.filter((p) => p.length === 0).length;
+
+/** How deep the look-ahead tries every pile of a cluster; past that, a quick guess. */
+const LOOK_DEPTH = 3;
+
+/**
+ * Onto the pile that makes the most chains (Eloise, 20/12: a two-colour pile set between a pile of
+ * each colour gives each colour to its pile and empties its cell). Then: the most tiles flying away,
+ * the fewest colours left buried under another one, the most free cells; then a pile that has not
+ * given tiles in this chain, and the pile just set (Eloise, 20/12: on a tie, onto the pile just set,
+ * as before; but once it gave a colour away, it goes on giving, and its cell empties).
+ * Eloise's earlier wish holds: a one-colour pile set on a two-colour one's colour takes it, as that
+ * uncovers the colour beneath.
+ */
+function chooser(depth: number): Chooser {
+  if (depth >= LOOK_DEPTH) return quickChoice;
+  const inner = chooser(depth + 1);
+  return (state, around, group, chain) => {
+    let best = group[0];
+    let bestScore: number[] | null = null;
+    for (const target of group) {
+      const trial = trialOf(state);
+      const events: HiveEvent[] = [];
+      const trialChain: Chain = { placed: chain.placed, gave: new Set(chain.gave) };
+      gather(trial, around, group, target, events, trialChain);
+      resolve(trial, around, group.filter((c) => c !== target), inner, events, trialChain);
+      const score = [
+        events.filter((e) => e.kind === 'move').length,
+        trial.cleared - state.cleared,
+        -buried(trial.piles),
+        freeCells(trial.piles),
+        ...tieBreak(target, chain),
+      ];
+      if (bestScore === null || better(score, bestScore)) {
+        bestScore = score;
+        best = target;
       }
-      queue.push(cell, ...around[cell]);
+    }
+    return best;
+  };
+}
+
+/** Last on a tie: a pile that has not given tiles in this chain, then the pile just set. */
+const tieBreak = (target: number, chain: Chain): number[] => [chain.gave.has(target) ? 0 : 1, target === chain.placed ? 1 : 0];
+
+/** Deep in the look-ahead: the target that leaves the fewest colours buried, then the tie-break. */
+const quickChoice: Chooser = (state, around, group, chain) => {
+  let best = group[0];
+  let bestScore: number[] | null = null;
+  for (const target of group) {
+    const trial = trialOf(state);
+    gather(trial, around, group, target, [], { placed: chain.placed, gave: new Set() });
+    const score = [-buried(trial.piles), ...tieBreak(target, chain)];
+    if (bestScore === null || better(score, bestScore)) {
+      bestScore = score;
+      best = target;
     }
   }
-  return events;
-}
+  return best;
+};
 
-/** Rules 1: a pile takes the runs of its direct neighbours only (kept for the games begun with them). */
-function settleV1(state: HiveState, around: number[][], start: number): HiveEvent[] {
-  const events: HiveEvent[] = [];
-  const queue = [start];
-  for (let guard = 0; queue.length > 0 && guard < 500; guard++) {
-    const cell = queue.shift()!;
-    const pile = state.piles[cell];
-    if (pile.length === 0) continue;
-    const color = topOf(pile);
-    const matching = around[cell].filter((n) => state.piles[n].length > 0 && topOf(state.piles[n]) === color);
-    if (matching.length > 0) {
-      // Gather into the pile whose run of this colour is the longest (the one just set on a tie).
-      // The target is this cell or one of its neighbours, so at least this cell's run moves.
-      const group = [cell, ...matching];
-      const target = group.reduce((best, c) => (topRun(state.piles[c]) > topRun(state.piles[best]) ? c : best), cell);
-      for (const from of group) {
-        if (from === target || !around[target].includes(from)) continue;
-        const source = state.piles[from];
-        const count = topRun(source);
-        source.length -= count;
-        for (let k = 0; k < count; k++) state.piles[target].push(color);
-        events.push({ kind: 'move', from, to: target, color, count });
-        queue.push(from);
-      }
-      queue.unshift(target);
-      continue;
-    }
-    if (topRun(pile) >= CLEAR_AT) {
-      const count = topRun(pile);
-      pile.length -= count;
-      state.cleared += count;
-      events.push({ kind: 'clear', cell, color, count });
-      for (const n of around[cell]) {
-        if (state.honey[n]) {
-          state.honey[n] = false;
-          events.push({ kind: 'melt', cell: n });
-        }
-      }
-      queue.push(cell, ...around[cell]);
-    }
-  }
-  return events;
-}
-
-export function hiveOutcome(level: HiveLevel, state: HiveState): 'playing' | 'won' | 'lost' {
-  if (state.cleared >= level.goal) return 'won';
-  return state.piles.some((_, cell) => canSet(state, cell)) ? 'playing' : 'lost';
-}
-
-export function hiveStars(level: HiveLevel, moves: number): number {
-  return moves <= level.starMoves[0] ? 3 : moves <= level.starMoves[1] ? 2 : 1;
+function better(a: number[], b: number[]): boolean {
+  for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return a[k] > b[k];
+  return false;
 }
 
 /** Which piles would gather with a pile set on `cell` right away (its whole cluster): the preview while a pile is held. */
@@ -362,109 +384,44 @@ export function wouldJoin(state: HiveState, around: number[][], pile: number[], 
 // GENERATOR
 // -----------------------------------------------
 
-function shapeOf(tier: HiveTier, random: () => number): Cell[] {
-  const all: Cell[] = [];
-  for (let q = -tier.radius; q <= tier.radius; q++) {
-    for (let r = -tier.radius; r <= tier.radius; r++) if (Math.abs(q + r) <= tier.radius) all.push({ q, r });
-  }
-  // Holes on the rim only, never two side by side: the hive stays one piece.
-  const rim = all.filter((c) => Math.max(Math.abs(c.q), Math.abs(c.r), Math.abs(c.q + c.r)) === tier.radius);
-  const taken = new Set<string>();
-  for (let tries = 0; taken.size < tier.holes && tries < 200; tries++) {
-    const cell = rim[Math.floor(random() * rim.length)];
-    const key = `${cell.q},${cell.r}`;
-    const touches = NEIGHBOUR_STEPS.some(([dq, dr]) => taken.has(`${cell.q + dq},${cell.r + dr}`));
-    if (!taken.has(key) && !touches) taken.add(key);
-  }
-  return all.filter((c) => !taken.has(`${c.q},${c.r}`));
-}
-
-/** Colours stacked under another one, over the whole hive: what a careful player tries to part. */
-function buried(piles: number[][]): number {
-  let n = 0;
-  for (const pile of piles) for (let k = 1; k < pile.length; k++) if (pile[k] !== pile[k - 1]) n++;
-  return n;
-}
-
-/**
- * A player who tries every move with the real rules, one step ahead, and likes tiles flying away,
- * free cells and piles of one colour (Eloise parts the colours of a pile to set up chains).
- */
-export function greedyMove(level: HiveLevel, state: HiveState, around: number[][]): { offer: number; cell: number } | null {
-  let best: { offer: number; cell: number } | null = null;
-  let bestScore = -Infinity;
-  state.offered.forEach((pile, offer) => {
-    if (!pile) return;
-    state.piles.forEach((_, cell) => {
-      if (!canSet(state, cell)) return;
-      const trial: HiveState = { ...trialOf(state), offered: state.offered.map((p) => p && [...p]) };
-      setPile(level, trial, around, offer, cell);
-      const free = trial.piles.filter((p, c) => p.length === 0 && !trial.honey[c]).length;
-      const score = (trial.cleared - state.cleared) * 10 + free * 4 - buried(trial.piles) * 3 + Math.random();
-      if (score > bestScore) {
-        bestScore = score;
-        best = { offer, cell };
-      }
-    });
-  });
-  return best;
-}
-
-/** Plays a level with the greedy player: moves when won, null when lost. */
-export function greedyGame(level: HiveLevel): number | null {
-  const around = neighbours(level);
-  const state = newHiveState(level);
-  for (let guard = 0; guard < 2000; guard++) {
-    const status = hiveOutcome(level, state);
-    if (status === 'won') return state.moves;
-    if (status === 'lost') return null;
-    const move = greedyMove(level, state, around);
-    if (!move) return null;
-    setPile(level, state, around, move.offer, move.cell);
-  }
-  return null;
-}
-
-/** One level: several are drawn, the kept one makes the greedy player lose about as often as the tier wants. */
-export function generateHive(tier: HiveTier, seed: number): HiveLevel {
-  const random = mulberry32(seed);
-  let best: HiveLevel | null = null;
-  let bestGap = Infinity;
-  for (let attempt = 0; attempt < 8 && bestGap > 0.1; attempt++) {
-    const level = drawHive(tier, random, tier.helpful * (0.7 + 0.6 * random()));
-    const runs = Array.from({ length: 8 }, () => greedyGame(level));
-    const wins = runs.filter((moves): moves is number => moves !== null).sort((a, b) => a - b);
-    const gap = Math.abs(1 - wins.length / runs.length - tier.greedyLoss);
-    // Stars: from how fast the greedy player finishes this very level (or a fair guess if it always loses).
-    const pace = wins.length > 0 ? wins[wins.length >> 1] : Math.ceil(level.goal / 3.2);
-    level.starMoves = [Math.round(pace * 1.05), Math.round(pace * 1.35)];
-    if (gap < bestGap) {
-      best = level;
-      bestGap = gap;
+/** The cells of the rim of a hexagon, in order around it. */
+function ring(radius: number): Cell[] {
+  const cells: Cell[] = [];
+  let q = NEIGHBOUR_STEPS[4][0] * radius;
+  let r = NEIGHBOUR_STEPS[4][1] * radius;
+  for (let side = 0; side < 6; side++) {
+    for (let k = 0; k < radius; k++) {
+      cells.push({ q, r });
+      q += NEIGHBOUR_STEPS[side][0];
+      r += NEIGHBOUR_STEPS[side][1];
     }
   }
-  return best!;
+  return cells;
 }
 
-function drawHive(tier: HiveTier, random: () => number, helpful: number): HiveLevel {
-  const cells = shapeOf(tier, random);
-  const empty = cells.map(() => [] as number[]);
-  // Honey away from the middle, so the start is open.
-  const outer = cells.map((c, i) => ({ i, d: Math.max(Math.abs(c.q), Math.abs(c.r), Math.abs(c.q + c.r)) })).filter((c) => c.d >= 2).map((c) => c.i);
-  const honey: number[] = [];
-  while (honey.length < tier.honey && honey.length < outer.length) {
-    const cell = outer[Math.floor(random() * outer.length)];
-    if (!honey.includes(cell)) honey.push(cell);
+function shapeOf(shape: HiveShape, random: () => number): Cell[] {
+  const all: Cell[] = [];
+  for (let q = -shape.radius; q <= shape.radius; q++) {
+    for (let r = -shape.radius; r <= shape.radius; r++) if (Math.abs(q + r) <= shape.radius) all.push({ q, r });
   }
-  const level: HiveLevel = { cells, honey, start: empty, colors: tier.colors, helpful: Math.round(helpful * 100) / 100, goal: tier.goal, seed: Math.floor(random() * 2 ** 31), starMoves: [0, 0] };
-  // A few piles already there, no two touching tops alike.
+  if (!shape.trimmed) return all;
+  // Every other cell of the rim: a flower, the same size every time, one way round or the other.
+  const parity = random() < 0.5 ? 0 : 1;
+  const holes = new Set(ring(shape.radius).filter((_, k) => k % 2 === parity).map((c) => `${c.q},${c.r}`));
+  return all.filter((c) => !holes.has(`${c.q},${c.r}`));
+}
+
+/** A new hive: the shape of its size, and a few piles already there, no two touching tops alike. */
+export function generateHive(settings: HiveSettings, seed: number): HiveLevel {
+  const random = mulberry32(seed);
+  const cells = shapeOf(SHAPES[settings.size], random);
+  const level: HiveLevel = { cells, start: cells.map(() => []), colors: settings.colors, helpful: HELPFUL, seed: Math.floor(random() * 2 ** 31) };
   const around = neighbours(level);
   const start = cells.map(() => [] as number[]);
-  const free = cells.map((_, i) => i).filter((i) => !honey.includes(i));
   for (let k = 0, placed = 0; k < 40 && placed < Math.round(cells.length / 6); k++) {
-    const cell = free[Math.floor(random() * free.length)];
+    const cell = Math.floor(random() * cells.length);
     if (start[cell].length > 0) continue;
-    const pile = drawPile(level, 1000 + k, start);
+    const pile = drawPile(level, 1000 + k, start, level.colors);
     if (around[cell].some((n) => start[n].length > 0 && topOf(start[n]) === topOf(pile))) continue;
     start[cell] = pile;
     placed++;
@@ -479,17 +436,50 @@ export function isHiveLevel(value: unknown): value is HiveLevel {
   return (
     Array.isArray(level.cells) &&
     level.cells.every((c) => typeof c === 'object' && c !== null && Number.isInteger((c as Cell).q) && Number.isInteger((c as Cell).r)) &&
-    Array.isArray(level.honey) &&
-    level.honey.every(Number.isInteger) &&
     Array.isArray(level.start) &&
     level.start.length === level.cells.length &&
     level.start.every((pile) => Array.isArray(pile) && pile.every(Number.isInteger)) &&
     Number.isInteger(level.colors) &&
     typeof level.helpful === 'number' &&
-    Number.isInteger(level.goal) &&
-    Number.isInteger(level.seed) &&
-    Array.isArray(level.starMoves) &&
-    level.starMoves.length === 2 &&
-    level.starMoves.every(Number.isInteger)
+    Number.isInteger(level.seed)
   );
+}
+
+// -----------------------------------------------
+// THE CAREFUL PLAYER (to measure the settings)
+// -----------------------------------------------
+
+/**
+ * A player who tries every move with the real rules, one step ahead, and likes tiles flying away,
+ * free cells and piles of one colour (Eloise parts the colours of a pile to set up chains).
+ */
+export function greedyMove(level: HiveLevel, state: HiveState, around: number[][], random: () => number = Math.random): { offer: number; cell: number } | null {
+  let best: { offer: number; cell: number } | null = null;
+  let bestScore = -Infinity;
+  state.offered.forEach((pile, offer) => {
+    if (!pile) return;
+    state.piles.forEach((_, cell) => {
+      if (!canSet(state, cell)) return;
+      const trial: HiveState = { ...trialOf(state), offered: state.offered.map((p) => p && [...p]) };
+      setPile(level, trial, around, offer, cell);
+      const score = (trial.cleared - state.cleared) * 10 + freeCells(trial.piles) * 4 - buried(trial.piles) * 3 + random();
+      if (score > bestScore) {
+        bestScore = score;
+        best = { offer, cell };
+      }
+    });
+  });
+  return best;
+}
+
+/** Plays a hive with the careful player until it is full (or `limit` piles): piles set and tiles flown. */
+export function greedyGame(level: HiveLevel, limit = 1000, random: () => number = Math.random): { moves: number; cleared: number } {
+  const around = neighbours(level);
+  const state = newHiveState(level);
+  while (!hiveFull(state) && state.moves < limit) {
+    const move = greedyMove(level, state, around, random);
+    if (!move) break;
+    setPile(level, state, around, move.offer, move.cell);
+  }
+  return { moves: state.moves, cleared: state.cleared };
 }

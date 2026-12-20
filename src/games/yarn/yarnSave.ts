@@ -1,5 +1,6 @@
 import { readGame, writeGame } from '../../save';
 import { isDifficulty, type Difficulty } from '../../difficulty';
+import { isDayKey } from '../../daily/daily';
 import { isPoints, isYarnLevel, type Point, type YarnLevel } from './yarnLogic';
 
 const GAME_ID = 'yarn';
@@ -12,6 +13,8 @@ export interface CurrentBasket {
   balls: Point[];
   /** Seconds spent untangling, counted from the first ball touched, only while the basket is on screen. */
   seconds: number;
+  /** Day of the daily challenge this basket is. */
+  challenge?: string;
 }
 
 export interface YarnSave {
@@ -65,6 +68,7 @@ function isCurrent(value: unknown): value is CurrentBasket {
     isYarnLevel(basket.level) &&
     isCount(basket.number) &&
     isDifficulty(basket.difficulty) &&
+    (basket.challenge === undefined || isDayKey(basket.challenge)) &&
     isPoints(basket.balls, basket.level.start.length)
   );
 }

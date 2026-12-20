@@ -4,7 +4,7 @@ import { isDarkColor } from '../../color';
 import { colorIndexAt, difficultyForSize, paintedChar, paintedColorAt, type PixelPicture } from '../../pictures/pixelPicture';
 import { helpSlot, openHelpOnFirstVisit } from '../../help';
 import { earnCoins } from '../../companion/companionSave';
-import { rewardBanner } from '../../companion/reward';
+import { levelReward, rewardBanner } from '../../companion/reward';
 import { COLORING_HELP } from './coloringHelp';
 
 // -----------------------------------------------
@@ -68,7 +68,7 @@ export class ColoringGame<T extends PixelPicture> {
       el(
         'div',
         { class: 'coloring' },
-        topBar(picture.name, helpSlot(COLORING_HELP, this.progressEl), host.back),
+        topBar(picture.challenge ? 'Défi du jour' : picture.name, helpSlot(COLORING_HELP, this.progressEl), host.back),
         el('div', { class: 'coloring-board-wrap' }, this.board),
         this.footer,
       ),
@@ -291,13 +291,19 @@ export class ColoringGame<T extends PixelPicture> {
 
   private finish(justNow: boolean): void {
     this.board.classList.add('is-finished');
-    let coins: number | null = null;
+    let reward: HTMLElement | null = null;
     if (justNow) {
       this.board.classList.add('celebrate');
       this.picture.stars = starsForMistakes(this.mistakes, this.pixelCount);
+      // A coloured challenge picture is an ordinary one: the day is paid once, here.
+      const challenge = this.picture.challenge;
+      delete this.picture.challenge;
       this.dirty = true;
       this.save();
-      coins = earnCoins(this.picture.stars, difficultyForSize(this.size));
+      const difficulty = difficultyForSize(this.size);
+      reward = challenge
+        ? levelReward(this.picture.stars, difficulty, challenge)
+        : rewardBanner(earnCoins(this.picture.stars, difficulty));
     }
     const stars = this.picture.stars ?? starsForMistakes(this.mistakes, this.pixelCount);
     this.footer.replaceChildren(
@@ -309,7 +315,7 @@ export class ColoringGame<T extends PixelPicture> {
         this.host.doneText(justNow),
         ` (${this.mistakesEl.textContent?.toLowerCase()})`,
       ),
-      coins === null ? '' : rewardBanner(coins),
+      reward ?? '',
       el('div', { class: 'button-row' }, ...this.host.doneLinks()),
     );
   }

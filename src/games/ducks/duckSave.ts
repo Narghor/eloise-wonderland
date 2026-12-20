@@ -1,5 +1,6 @@
 import { readGame, writeGame } from '../../save';
 import { isDifficulty, type Difficulty } from '../../difficulty';
+import { isDayKey } from '../../daily/daily';
 import { isDuckLevel, type DuckLevel } from './duckLogic';
 import { GONE, afterTap, tracksOf } from './duckSlide';
 
@@ -13,6 +14,8 @@ export interface CurrentMeadow {
   taps: number[];
   /** Taps taken back, and meadows started over (they cost stars). */
   takeBacks: number;
+  /** Day of the daily challenge this meadow is. */
+  challenge?: string;
 }
 
 export interface DuckSave {
@@ -80,6 +83,7 @@ function isCurrent(value: unknown): value is CurrentMeadow {
     places.some((place) => place !== GONE) &&
     isCount(meadow.number) &&
     isDifficulty(meadow.difficulty) &&
-    isCount(meadow.takeBacks)
+    isCount(meadow.takeBacks) &&
+    (meadow.challenge === undefined || isDayKey(meadow.challenge))
   );
 }

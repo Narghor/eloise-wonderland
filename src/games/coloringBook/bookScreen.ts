@@ -1,6 +1,8 @@
 import './book.css';
 import { el, topBar } from '../../dom';
 import { difficultyPicker } from '../../difficulty';
+import { CHALLENGE_DIFFICULTY } from '../../daily/daily';
+import { navigate } from '../../navigation';
 import { helpSlot } from '../../help';
 import { drawingCanvas } from './bookCanvas';
 import { BOOK_DRAWINGS, findDrawing } from './drawings';
@@ -22,6 +24,31 @@ export function renderColoringBook(root: HTMLElement, params: string[]): () => v
   }
   const page = new BookPage(root, drawing, save.mode, pageFor(save, drawing), save);
   return () => page.dispose();
+}
+
+/**
+ * Today's challenge: a page in model mode at the challenge difficulty (Moyen), on a drawing not yet coloured
+ * with a model when there is one. It takes the place of the model page in progress; the free page stays.
+ */
+export function startBookChallenge(day: string): void {
+  const save = loadBook();
+  const current = save.pages.model;
+  if (current?.challenge !== day) {
+    if (current && current.paint !== '' && !confirm('Le défi remplace ton coloriage en cours. On y va ?')) return;
+    const fresh = BOOK_DRAWINGS.filter((drawing) => save.best[drawing.id] === undefined && drawing.id !== current?.drawingId);
+    const pool = fresh.length > 0 ? fresh : BOOK_DRAWINGS.filter((drawing) => drawing.id !== current?.drawingId);
+    const drawing = pool[Math.floor(Math.random() * pool.length)];
+    save.pages.model = {
+      drawingId: drawing.id,
+      difficulty: CHALLENGE_DIFFICULTY,
+      palette: modelPalette(drawing, BOOK_TIERS[CHALLENGE_DIFFICULTY].decoys),
+      paint: '',
+      challenge: day,
+    };
+  }
+  save.mode = 'model';
+  saveBook(save);
+  navigate(`#/coloriage/${save.pages.model!.drawingId}`);
 }
 
 /** The page in progress for this drawing, or a blank one with today's pencils. */

@@ -112,7 +112,7 @@ export class DuckGame {
       el(
         'div',
         { class: 'ducks-screen ducks-play' },
-        topBar(`Pré n°${meadow.number} · ${difficultyName(meadow.difficulty)}`, helpSlot(DUCK_HELP)),
+        topBar(`Pré n°${meadow.number} · ${meadow.challenge ? 'Défi du jour' : difficultyName(meadow.difficulty)}`, helpSlot(DUCK_HELP)),
         el('div', { class: 'ducks-hud' }, this.counter, this.starsEl),
         el('div', { class: 'ducks-stage' }, this.canvas),
         this.message,
@@ -321,7 +321,7 @@ export class DuckGame {
         el('p', { class: 'ducks-stars', text: '★'.repeat(stars) + '☆'.repeat(3 - stars) }),
         el('p', { class: 'ducks-end', text: 'Toutes les familles sont à la mare !' }),
         el('p', { class: 'ducks-end-hint', text: backs === 0 ? 'Sans un seul retour en arrière, bravo !' : `${backs} retour${backs > 1 ? 's' : ''} en arrière.` }),
-        levelReward(stars, this.meadow.difficulty),
+        levelReward(stars, this.meadow.difficulty, this.meadow.challenge),
         el('div', { class: 'button-row' }, next, el('a', { class: 'button button-secondary', href: '#/canetons' }, 'Menu')),
       ),
     );

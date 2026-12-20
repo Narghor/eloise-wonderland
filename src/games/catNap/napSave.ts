@@ -1,5 +1,6 @@
 import { readGame, writeGame } from '../../save';
 import { isDifficulty, type Difficulty } from '../../difficulty';
+import { isDayKey } from '../../daily/daily';
 import type { NapPuzzle } from './napLogic';
 
 const GAME_ID = 'catNap';
@@ -14,6 +15,8 @@ export interface CurrentNap extends NapPuzzle {
   marks: Mark[];
   /** Cats put where none sleeps. */
   mistakes: number;
+  /** Day of the daily challenge this room is. */
+  challenge?: string;
 }
 
 export interface NapSave {
@@ -55,6 +58,7 @@ function isCurrent(value: unknown): value is CurrentNap {
     isCount(nap.number) &&
     isDifficulty(nap.difficulty) &&
     isCount(nap.mistakes) &&
+    (nap.challenge === undefined || isDayKey(nap.challenge)) &&
     Array.isArray(nap.regions) &&
     nap.regions.length === cells &&
     nap.regions.every((region) => Number.isInteger(region) && region >= 0 && region < n) &&

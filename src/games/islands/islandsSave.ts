@@ -1,5 +1,6 @@
 import { readGame, writeGame } from '../../save';
 import { isDifficulty, type Difficulty } from '../../difficulty';
+import { isDayKey } from '../../daily/daily';
 import { isIslandsLevel, type IslandsLevel } from './islandsLogic';
 
 const GAME_ID = 'islands';
@@ -17,6 +18,8 @@ export interface CurrentArchipelago {
   mistakes: number;
   /** Times the archipelago was emptied after the last mistake allowed. */
   resets: number;
+  /** Day of the daily challenge this archipelago is. */
+  challenge?: string;
 }
 
 export interface IslandsSave {
@@ -62,6 +65,7 @@ function isCurrent(value: unknown): value is CurrentArchipelago {
     isCount(current.mistakes) &&
     isCount(current.resets) &&
     Array.isArray(current.bridges) &&
-    current.bridges.every((entry) => Array.isArray(entry) && entry.length === 3 && entry.every(Number.isInteger))
+    current.bridges.every((entry) => Array.isArray(entry) && entry.length === 3 && entry.every(Number.isInteger)) &&
+    (current.challenge === undefined || isDayKey(current.challenge))
   );
 }

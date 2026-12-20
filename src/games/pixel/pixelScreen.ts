@@ -10,6 +10,7 @@ import {
   discoveredModels, findNotebookDrawing, loadNotebook, startNotebookDrawing, updateNotebookDrawing, type NotebookDrawing,
 } from '../../pictures/notebook';
 import { ColoringGame } from '../coloring/coloringGame';
+import { navigate } from '../../navigation';
 
 const BACK_NOTEBOOK: BackLink = { href: '#/pixel', label: 'Carnet' };
 /** A 5x5 drawing is over in a few taps: Pixel art starts at 10x10 (the Picross still gives small ones). */
@@ -24,6 +25,26 @@ export function renderPixelArt(root: HTMLElement, params: string[]): () => void 
 function openNewDrawing(size: number, avoid?: string): void {
   const drawing = startNotebookDrawing(size, avoid);
   if (drawing) location.hash = `#/pixel/${drawing.id}`;
+}
+
+/** The challenge drawing is a medium one (10x10, difficulty Moyen). */
+const CHALLENGE_SIZE = 10;
+
+/**
+ * Today's challenge: a new 10x10 drawing of the notebook, or the one already started today.
+ * Nothing is replaced: the other drawings in progress stay in the notebook.
+ */
+export function startPixelChallenge(day: string): void {
+  const started = loadNotebook().find((drawing) => drawing.challenge === day && !isColored(drawing));
+  if (started) {
+    navigate(`#/pixel/${started.id}`);
+    return;
+  }
+  const drawing = startNotebookDrawing(CHALLENGE_SIZE);
+  if (!drawing) return;
+  drawing.challenge = day;
+  updateNotebookDrawing(drawing);
+  navigate(`#/pixel/${drawing.id}`);
 }
 
 // -----------------------------------------------

@@ -3,8 +3,11 @@ import { el, freeCanvas, topBar } from '../../dom';
 import { addCoins, loadCompanion } from '../../companion/companionSave';
 import { armSoundUnlock, muteButton, playFold, playSmallWin } from '../casino/fx/sound';
 import { SCALE, sharpCanvas } from '../leaves/leavesArt';
-import { GROUPS, MODELS, applyFold, creaseFrame, split, turned, type Fold, type Piece, type Point } from './origamiModels';
-import { loadOrigami, saveOrigami } from './origamiSave';
+import { levelReward } from '../../companion/reward';
+import { CHALLENGE_DIFFICULTY, loadDaily, todayKey } from '../../daily/daily';
+import { navigate } from '../../navigation';
+import { GROUPS, MODELS, applyFold, creaseFrame, split, turned, type Fold, type Model, type Piece, type Point } from './origamiModels';
+import { loadOrigami, saveOrigami, type OrigamiSave } from './origamiSave';
 
 /** The table, in scene units; the sheet sits with its own coordinates shifted by OFFSET. */
 const W = 360;
@@ -38,10 +41,44 @@ function inside(points: Point[], p: Point): boolean {
   return true;
 }
 
+/** A model opens once the one before it has been folded at least once. */
+function isModelOpen(save: OrigamiSave, index: number): boolean {
+  return index === 0 || !!save.folded[MODELS[index - 1].id];
+}
+
+/** The challenge never opens a locked model: one already folded with 3 folds or more, else whatever is open. */
+function challengeModel(save: OrigamiSave): Model {
+  const open = MODELS.filter((_, i) => isModelOpen(save, i));
+  const folded = open.filter((m) => save.folded[m.id]);
+  const medium = folded.filter((m) => m.folds.length >= 3);
+  const pool = medium.length > 0 ? medium : folded.length > 0 ? folded : open;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+/**
+ * Today's challenge: a model picked once for the day (a reload keeps it). Nothing is replaced:
+ * a fold in progress is never kept when leaving the screen.
+ */
+export function startOrigamiChallenge(day: string): void {
+  const save = loadOrigami();
+  if (save.challenge?.day !== day) {
+    save.challenge = { day, model: challengeModel(save).id };
+    saveOrigami(save);
+  }
+  navigate('#/origami');
+}
+
 export function renderOrigami(root: HTMLElement): () => void {
   armSoundUnlock();
   const save = loadOrigami();
-  let model = MODELS[0];
+  // Only today's challenge can be played: an older one left unfolded is dropped (it held no progress).
+  if (save.challenge && save.challenge.day !== todayKey()) {
+    delete save.challenge;
+    saveOrigami(save);
+  }
+  /** The day of the challenge being folded; null once she picks another model. "Recommencer" keeps it. */
+  let challenge: string | null = save.challenge?.day ?? null;
+  let model = MODELS.find((m) => m.id === save.challenge?.model) ?? MODELS[0];
   let pieces: Piece[] = [];
   let step = 0;
   let creases: Fold[] = [];
@@ -72,12 +109,14 @@ export function renderOrigami(root: HTMLElement): () => void {
   const picker = el('div', { class: 'ori-models' });
   const title = el('h2', { class: 'ori-title' });
   const table = drawTable();
+  const header = topBar('Origami', el('span', { class: 'ori-top-right' }, coinsView, muteButton()));
+  const heading = header.querySelector('.top-bar-title')!;
 
   root.append(
     el(
       'main',
       { class: 'ori-screen' },
-      topBar('Origami', el('span', { class: 'ori-top-right' }, coinsView, muteButton())),
+      header,
       picker,
       title,
       steps,
@@ -98,10 +137,8 @@ export function renderOrigami(root: HTMLElement): () => void {
     paint();
   }
 
-  /** A model opens once the one before it has been folded at least once. */
-  const isOpen = (index: number) => index === 0 || !!save.folded[MODELS[index - 1].id];
-
   function paint(): void {
+    heading.textContent = challenge ? 'Défi du jour' : 'Origami';
     coinsView.textContent = `${loadCompanion().coins} 🪙`;
     title.textContent = `${model.icon} ${model.name}`;
     picker.replaceChildren(
@@ -117,11 +154,13 @@ export function renderOrigami(root: HTMLElement): () => void {
             { class: 'ori-models' },
             ...members.map((m) => {
               const i = MODELS.indexOf(m);
-              const open = isOpen(i);
+              const open = isModelOpen(save, i);
               const chip = el('button', { class: `ori-model${m === model ? ' is-on' : ''}${save.folded[m.id] ? ' is-done' : ''}`, type: 'button', text: open ? `${m.icon} ${m.name}` : '🔒' });
               chip.title = open ? `${m.folds.length} plis` : `Plie d’abord : ${MODELS[i - 1].name}`;
               chip.disabled = !open || dragging;
               chip.addEventListener('click', () => {
+                // Another model leaves the challenge, which waits in the save: picking its model again comes back to it.
+                if (m !== model) challenge = m.id === save.challenge?.model ? save.challenge.day : null;
                 model = m;
                 start();
               });
@@ -534,10 +573,14 @@ export function renderOrigami(root: HTMLElement): () => void {
   function finish(): void {
     const first = !save.folded[model.id];
     save.folded[model.id] = (save.folded[model.id] ?? 0) + 1;
+    // The challenge is folded: the next visit starts as usual ("Recommencer" still shows the challenge, paid as a normal fold).
+    if (challenge && save.challenge?.day === challenge) delete save.challenge;
     saveOrigami(save);
     // Each missed fold costs a star: a crumpled model is still a model, just worth less.
     const stars = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
-    const coins = Math.max(1, Math.round((first ? model.coins[0] : model.coins[1]) * STAR_SHARE[stars]));
+    // The day's first finish of the challenge pays the challenge instead of the model's coins.
+    const challengeReward = challenge && loadDaily().days[challenge] === undefined ? levelReward(stars, CHALLENGE_DIFFICULTY, challenge) : null;
+    const coins = challengeReward ? 0 : Math.max(1, Math.round((first ? model.coins[0] : model.coins[1]) * STAR_SHARE[stars]));
     addCoins(coins);
     playSmallWin();
     // The last model of a collection folded for the first time completes it: a bonus.
@@ -550,6 +593,7 @@ export function renderOrigami(root: HTMLElement): () => void {
     if (next) {
       const go = el('button', { class: 'button', type: 'button', text: `${first ? 'Nouveau modèle débloqué : ' : 'Modèle suivant : '}${next.icon} ${next.name}` });
       go.addEventListener('click', () => {
+        challenge = null;
         model = next;
         start();
       });
@@ -557,7 +601,8 @@ export function renderOrigami(root: HTMLElement): () => void {
     }
     done.replaceChildren(
       el('strong', { class: 'ori-stars', text: '⭐'.repeat(stars) + '☆'.repeat(3 - stars) }),
-      el('strong', { text: `${model.icon} ${model.name} : pliage réussi ! +${coins} 🪙` }),
+      el('strong', { text: `${model.icon} ${model.name} : pliage réussi !${challengeReward ? '' : ` +${coins} 🪙`}` }),
+      challengeReward ?? '',
       el('span', { text: mistakes === 0 ? 'Aucun faux pli, bravo !' : `${mistakes} faux pli${mistakes > 1 ? 's' : ''} : le papier est un peu froissé.` }),
       ...(completed ? [el('strong', { class: 'ori-bonus', text: `🎉 Collection ${group.name} complète ! +${group.bonus} 🪙` })] : []),
       el('span', { text: `Plié ${save.folded[model.id]} fois` }),

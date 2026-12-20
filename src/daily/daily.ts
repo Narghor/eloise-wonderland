@@ -31,25 +31,46 @@ export type ChallengeGame =
   | 'beads'
   | 'box'
   | 'pastry'
-  | 'vegetables'
   | 'tea'
-  | 'mahjong';
+  | 'mahjong'
+  | 'catNap'
+  | 'bus'
+  | 'ducks'
+  | 'yarn'
+  | 'screws'
+  | 'islands'
+  | 'duo'
+  | 'garden'
+  | 'pixel'
+  | 'coloringBook'
+  | 'origami';
 
+// The games of November and December came in on 20/12/2026, between the older ones (Eloise asked for all but La Ruche).
 const ROTATION: readonly ChallengeGame[] = [
   'picross',
+  'catNap',
   'bracelets',
+  'bus',
   'sand',
+  'ducks',
   'embroidery',
+  'yarn',
   'glass',
+  'screws',
   'bouquet',
+  'islands',
   'bubbles',
+  'duo',
   'mosaic',
+  'garden',
   'icing',
+  'pixel',
   'potions',
+  'coloringBook',
   'beads',
+  'origami',
   'box',
   'pastry',
-  'vegetables',
   'tea',
   'mahjong',
 ];
@@ -68,9 +89,19 @@ export const CHALLENGE_GAME_NAMES: Record<ChallengeGame, string> = {
   beads: 'Perles à repasser',
   box: 'Boîte à trésors',
   pastry: 'Pâtisserie',
-  vegetables: 'Potager',
   tea: 'Salon de thé',
   mahjong: 'Mahjong',
+  catNap: 'Elomew',
+  bus: 'Bus Bazar',
+  ducks: 'Canetons pressés',
+  yarn: 'Pelotes emmêlées',
+  screws: 'Vis à vis',
+  islands: 'Archipel',
+  duo: 'Duo',
+  garden: 'Le Jardin',
+  pixel: 'Pixel art',
+  coloringBook: 'Coloriage',
+  origami: 'Origami',
 };
 
 export interface DailySave {

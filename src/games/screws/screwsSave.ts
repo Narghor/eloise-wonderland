@@ -1,5 +1,6 @@
 import { readGame, writeGame } from '../../save';
 import { isDifficulty, type Difficulty } from '../../difficulty';
+import { isDayKey } from '../../daily/daily';
 import { isScrewsLevel, newScrewsState, takeScrew, type ScrewsLevel, type ScrewsState } from './screwsLogic';
 
 const GAME_ID = 'screws';
@@ -10,6 +11,8 @@ export interface CurrentBoard {
   level: ScrewsLevel;
   /** Screws taken out, in order: the board is rebuilt by playing them again. */
   taps: number[];
+  /** Day of the daily challenge this board is. */
+  challenge?: string;
 }
 
 export interface ScrewsSave {
@@ -55,6 +58,7 @@ function isCurrent(value: unknown): value is CurrentBoard {
     isCount(board.number) &&
     isDifficulty(board.difficulty) &&
     Array.isArray(board.taps) &&
-    board.taps.every((tap) => isCount(tap) && tap < (board.level as ScrewsLevel).screws.length)
+    board.taps.every((tap) => isCount(tap) && tap < (board.level as ScrewsLevel).screws.length) &&
+    (board.challenge === undefined || isDayKey(board.challenge))
   );
 }

@@ -1,9 +1,29 @@
 import './garden.css';
 import { el, topBar } from '../../dom';
 import { isColored } from '../../pictures/pixelPicture';
-import type { Creature } from '../../creatures/creature';
+import { createCreature, type Creature } from '../../creatures/creature';
 import { pictureCanvas } from '../../pictures/pictureCanvas';
-import { loadGarden } from '../../creatures/garden';
+import { addCreature, loadGarden } from '../../creatures/garden';
+import { creatureShape } from '../../creatures/shape';
+import { navigate } from '../../navigation';
+
+/** The challenge creature is a medium one (10x10, difficulty Moyen), like a medium Picross grid gives. */
+const CHALLENGE_SIZE = 10;
+
+/**
+ * Today's challenge: a new little creature hatches in the garden, to colour (or the one hatched today, still to colour).
+ * Nothing is replaced: the creatures waiting for colours stay as they are.
+ */
+export function startGardenChallenge(day: string): void {
+  const hatched = loadGarden().find((creature) => creature.challenge === day && !isColored(creature));
+  if (hatched) {
+    navigate(`#/colorier/${hatched.id}`);
+    return;
+  }
+  const creature = { ...createCreature(creatureShape(CHALLENGE_SIZE)), challenge: day };
+  addCreature(creature);
+  navigate(`#/colorier/${creature.id}`);
+}
 
 export function renderGarden(root: HTMLElement): () => void {
   const creatures = loadGarden();

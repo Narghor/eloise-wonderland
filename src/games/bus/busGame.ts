@@ -255,7 +255,7 @@ export class BusGame {
       el(
         'div',
         { class: 'bus-screen bus-play' },
-        topBar(`Niveau ${ride.number} · ${difficultyName(ride.difficulty)}`, helpSlot(BUS_HELP, this.livesEl)),
+        topBar(`Niveau ${ride.number} · ${ride.challenge ? 'Défi du jour' : difficultyName(ride.difficulty)}`, helpSlot(BUS_HELP, this.livesEl)),
         el(
           'div',
           { class: 'bus-hud' },
@@ -1144,7 +1144,7 @@ export class BusGame {
     this.state.road = [];
     this.confetti(performance.now());
     const stars = Math.max(0, LIVES - this.ride.jams);
-    const difficulty = this.ride.difficulty;
+    const { difficulty, challenge } = this.ride;
     this.save.ridesDone++;
     const won = BUS_SKINS.find((skin) => skin.unlock === this.save.ridesDone);
     this.save.bestStars[difficulty] = Math.max(this.save.bestStars[difficulty], stars);
@@ -1156,7 +1156,7 @@ export class BusGame {
     this.endPanel.replaceChildren(
       el('p', { class: 'bus-stars', text: '★'.repeat(stars) + '☆'.repeat(3 - stars) }),
       el('div', { class: 'bus-end-picture' }, this.pictureThumb(), el('p', { class: 'bus-end', text: `Tout le monde est parti ! C’était : ${this.level.picture.name}` })),
-      levelReward(stars, difficulty),
+      levelReward(stars, difficulty, challenge),
       ...(won ? [this.skinWonNote(won.id, won.name)] : []),
       el('div', { class: 'button-row' }, next, el('a', { class: 'button button-secondary', href: '#/bus' }, 'Menu')),
     );

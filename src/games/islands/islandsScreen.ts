@@ -1,6 +1,7 @@
 import './islands.css';
 import { el, topBar } from '../../dom';
-import { difficultyName, difficultyPicker } from '../../difficulty';
+import { difficultyName, difficultyPicker, type Difficulty } from '../../difficulty';
+import { CHALLENGE_DIFFICULTY } from '../../daily/daily';
 import { navigate } from '../../navigation';
 import { newSeed } from '../../random';
 import { IslandsGame } from './islandsGame';
@@ -22,8 +23,8 @@ export function renderIslands(root: HTMLElement, params: string[]): () => void {
   return () => {};
 }
 
-function startArchipelago(save: IslandsSave): void {
-  const difficulty = save.difficulty;
+function startArchipelago(save: IslandsSave, challenge?: string): void {
+  const difficulty: Difficulty = challenge ? CHALLENGE_DIFFICULTY : save.difficulty;
   save.current = {
     number: save.archipelagosDone + 1,
     difficulty,
@@ -31,9 +32,21 @@ function startArchipelago(save: IslandsSave): void {
     bridges: [],
     mistakes: 0,
     resets: 0,
+    challenge,
   };
   saveIslands(save);
   navigate(PLAY_ROUTE);
+}
+
+/** Today's challenge already started is taken back where it was. */
+export function startIslandsChallenge(day: string): void {
+  const save = loadIslands();
+  if (save.current?.challenge === day) {
+    navigate(PLAY_ROUTE);
+    return;
+  }
+  if (save.current && !confirm('Le défi remplace ton archipel en cours. On y va ?')) return;
+  startArchipelago(save, day);
 }
 
 function renderMenu(root: HTMLElement, save: IslandsSave): void {

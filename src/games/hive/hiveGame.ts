@@ -1,12 +1,12 @@
 import { el, topBar } from '../../dom';
-import { difficultyName } from '../../difficulty';
 import { helpSlot, openHelpOnFirstVisit } from '../../help';
-import { levelReward } from '../../companion/reward';
-import { armSoundUnlock, playChime, playFanfare, playGambleLose, playPlip, playPluck, playSeed, playSplash } from '../casino/fx/sound';
-import { CELL_FACE, CELL_HEART, CELL_LIT, CELL_RIM, HONEY, HONEY_DARK, TILE_COLORS } from './hiveArt';
+import { coinsReward } from '../../companion/reward';
+import { armSoundUnlock, playChime, playFanfare, playPlip, playPluck, playSeed } from '../casino/fx/sound';
+import { CELL_FACE, CELL_HEART, CELL_LIT, CELL_RIM, TILE_COLORS } from './hiveArt';
 import { HIVE_HELP } from './hiveHelp';
-import { canSet, hiveOutcome, hiveStars, neighbours, setPile, topRun, wouldJoin, type HiveEvent, type HiveState } from './hiveLogic';
-import { replayHive, rulesOf, saveHive, type CurrentHive, type HiveSave } from './hiveSave';
+import { DROPS_FROM_PILES, NEW_COLOR_EVERY, canSet, coinsFor, colorsAt, hiveFull, neighbours, setPile, settingDifficulty, settingsKey, topRun, wouldJoin, type HiveEvent, type HiveState } from './hiveLogic';
+import { replayHive, saveHive, type CurrentHive, type HiveSave } from './hiveSave';
+import { settingsName } from './hiveScreen';
 
 // -----------------------------------------------
 // ONE HIVE
@@ -23,8 +23,8 @@ const wait = (value: number) => new Promise<void>((done) => window.setTimeout(do
 const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 interface HiveActions {
-  nextHive(): void;
-  retry(): void;
+  /** A new hive with the same settings. */
+  again(): void;
 }
 
 interface Point {
@@ -63,17 +63,16 @@ interface Drag {
 export class HiveGame {
   private readonly canvas = el('canvas', { class: 'hive-canvas' });
   private readonly ctx = this.canvas.getContext('2d')!;
-  private readonly goalPill = el('span', { class: 'hive-pill' });
-  private readonly movesPill = el('span', { class: 'hive-pill hive-pill-moves' });
+  private readonly scorePill = el('span', { class: 'hive-pill' });
+  private readonly coinsPill = el('span', { class: 'hive-pill hive-pill-coins' });
+  private readonly colorsPill = el('span', { class: 'hive-pill hive-pill-colors' });
   private readonly controls = el('div', { class: 'hive-controls' });
   private readonly stage = el('div', { class: 'hive-stage' }, this.canvas);
   private readonly state: HiveState;
   private readonly around: number[][];
   /** What the screen shows: it catches up with the rules while things move. */
   private readonly shown: number[][];
-  private readonly shownHoney: boolean[];
   private tray: (number[] | null)[];
-  private readonly melting = new Map<number, number>();
   private flights: Flight[] = [];
   private pops: { x: number; y: number; color: number; start: number }[] = [];
   private sparks: Spark[] = [];
@@ -106,15 +105,14 @@ export class HiveGame {
     this.state = replayHive(current);
     this.around = neighbours(current.level);
     this.shown = this.state.piles.map((pile) => [...pile]);
-    this.shownHoney = [...this.state.honey];
     this.tray = this.state.offered.map((pile) => (pile ? [...pile] : null));
     this.layout();
     root.append(
       el(
         'div',
         { class: 'hive-screen hive-play' },
-        topBar(`Ruche n°${current.number} · ${difficultyName(current.difficulty)}`, helpSlot(HIVE_HELP)),
-        el('div', { class: 'hive-hud' }, this.goalPill, this.movesPill),
+        topBar(`La Ruche · ${settingsName(current.settings)}`, helpSlot(HIVE_HELP)),
+        el('div', { class: 'hive-hud' }, this.scorePill, this.coinsPill, this.colorsPill),
         this.stage,
         this.controls,
       ),
@@ -129,8 +127,7 @@ export class HiveGame {
     this.updateHud();
     armSoundUnlock();
     openHelpOnFirstVisit(HIVE_HELP);
-    const status = hiveOutcome(current.level, this.state);
-    if (status !== 'playing') this.finish(status);
+    if (hiveFull(this.state)) this.finish();
   }
 
   dispose(): void {
@@ -192,7 +189,7 @@ export class HiveGame {
     this.raf = 0;
     if (!this.alive) return;
     this.draw(now);
-    if (this.flights.length || this.pops.length || this.sparks.length || this.melting.size || this.drag) this.kick();
+    if (this.flights.length || this.pops.length || this.sparks.length || this.drag) this.kick();
   };
 
   private hexPath(x: number, y: number, radius: number): void {
@@ -239,29 +236,6 @@ export class HiveGame {
     ctx.fillText(String(topRun(pile)), x, ty);
   }
 
-  private drawHoney(x: number, y: number, alpha: number): void {
-    const ctx = this.ctx;
-    ctx.globalAlpha = alpha;
-    this.hexPath(x, y, this.hs * 0.94);
-    ctx.fillStyle = HONEY;
-    ctx.fill();
-    ctx.strokeStyle = HONEY_DARK;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    // A shine and a few drips.
-    ctx.beginPath();
-    ctx.ellipse(x - this.hs * 0.28, y - this.hs * 0.3, this.hs * 0.22, this.hs * 0.1, -0.5, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255,255,255,.55)';
-    ctx.fill();
-    ctx.fillStyle = HONEY_DARK;
-    for (const [dx, size] of [[-0.3, 0.09], [0.1, 0.12], [0.38, 0.07]] as const) {
-      ctx.beginPath();
-      ctx.arc(x + dx * this.hs, y + this.hs * 0.55, this.hs * size, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-  }
-
   private draw(now: number): void {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, W, this.height);
@@ -291,13 +265,6 @@ export class HiveGame {
     // Back rows first: a pile hides the cells behind it, never the ones in front.
     this.drawOrder.forEach((cell) => {
       const c = this.centres[cell];
-      if (this.shownHoney[cell]) this.drawHoney(c.x, c.y, 1);
-      const melt = this.melting.get(cell);
-      if (melt !== undefined) {
-        const t = (now - melt) / ms(500);
-        if (t >= 1) this.melting.delete(cell);
-        else this.drawHoney(c.x, c.y + t * 6, 1 - t);
-      }
       const pile = this.shown[cell];
       if (pile.length === 0) return;
       if (joining.has(cell)) {
@@ -387,9 +354,19 @@ export class HiveGame {
   }
 
   private updateHud(): void {
-    const level = this.current.level;
-    this.goalPill.textContent = `🐝 ${Math.min(this.state.cleared, level.goal)}/${level.goal}`;
-    this.updateHudMoves();
+    this.showScore(this.state.cleared);
+    // The colours of the next piles to come, and how many piles before one more.
+    const drawn = this.state.drawn;
+    const colors = colorsAt(this.current.level, drawn);
+    const next = colorsAt(this.current.level, drawn + NEW_COLOR_EVERY) > colors ? NEW_COLOR_EVERY - (drawn % NEW_COLOR_EVERY) : 0;
+    this.colorsPill.textContent = `🎨 ${colors}` + (next > 0 ? ` · +1 dans ${next}` : '');
+  }
+
+  /** The score as the tiles fly away, the record, and the coins it is worth so far. */
+  private showScore(score: number): void {
+    const record = this.save.records[settingsKey(this.current.settings)] ?? 0;
+    this.scorePill.textContent = `🐝 ${score}` + (record > 0 ? ` · record ${Math.max(record, score)}` : '');
+    this.coinsPill.textContent = `🪙 ${coinsFor(this.current.settings, score)}`;
   }
 
   // -----------------------------------------------
@@ -482,31 +459,26 @@ export class HiveGame {
   private place(offer: number, cell: number): void {
     const pile = this.state.offered[offer];
     if (!pile || !canSet(this.state, cell) || this.busy || this.over) return;
-    const events = setPile(this.current.level, this.state, this.around, offer, cell, rulesOf(this.current));
+    const events = setPile(this.current.level, this.state, this.around, offer, cell);
     this.current.moves.push([offer, cell]);
     saveHive(this.save);
     this.selected = null;
     this.shown[cell] = [...pile];
     this.tray[offer] = null;
+    this.current.score = this.state.cleared;
+    saveHive(this.save);
     playSeed(3);
-    this.updateHudMoves();
     this.busy = true;
-    const status = hiveOutcome(this.current.level, this.state);
-    if (status !== 'playing') this.over = true;
+    const full = hiveFull(this.state);
+    if (full) this.over = true;
     void this.play(events).then(() => {
       if (!this.alive) return;
       this.busy = false;
       this.tray = this.state.offered.map((p) => (p ? [...p] : null));
       this.updateHud();
       this.kick();
-      if (status !== 'playing') this.finish(status);
+      if (full) this.finish();
     });
-  }
-
-  private updateHudMoves(): void {
-    const moves = this.state.moves;
-    const [three] = this.current.level.starMoves;
-    this.movesPill.textContent = `${moves} pile${moves > 1 ? 's' : ''}` + (moves <= three ? ` · ★★★ jusqu’à ${three}` : '');
   }
 
   private async play(events: HiveEvent[]): Promise<void> {
@@ -545,17 +517,11 @@ export class HiveGame {
             this.sparks.push({ x: at.x, y: at.y, vx: Math.cos(angle), vy: Math.sin(angle) - 0.6, color: TILE_COLORS[event.color % TILE_COLORS.length].top, start: performance.now() });
           }
           cleared++;
-          this.goalPill.textContent = `🐝 ${Math.min(cleared, this.current.level.goal)}/${this.current.level.goal}`;
+          this.showScore(cleared);
           if (k % 3 === 0) playPlip(4 + k / 3);
           this.kick();
           await wait(36);
         }
-      } else {
-        this.shownHoney[event.cell] = false;
-        this.melting.set(event.cell, performance.now());
-        playSplash();
-        this.kick();
-        await wait(250);
       }
     }
   }
@@ -564,49 +530,42 @@ export class HiveGame {
   // THE END
   // -----------------------------------------------
 
-  private finish(status: 'won' | 'lost'): void {
+  private finish(): void {
     this.over = true;
-    const difficulty = this.current.difficulty;
-    if (status === 'lost') {
-      playGambleLose();
-      const retry = el('button', { class: 'button', type: 'button' }, 'Réessayer');
-      retry.addEventListener('click', () => this.actions.retry());
-      const other = el('button', { class: 'button button-secondary', type: 'button' }, 'Autre ruche');
-      other.addEventListener('click', () => this.actions.nextHive());
-      this.controls.replaceChildren(
-        el(
-          'div',
-          { class: 'hive-end-panel' },
-          el('p', { class: 'hive-end', text: 'La ruche est pleine !' }),
-          el('p', { class: 'hive-end-hint', text: 'Garde des alvéoles libres et pose les couleurs près de leurs semblables.' }),
-          el('div', { class: 'button-row' }, retry, other),
-        ),
-      );
-      return;
-    }
-    const stars = hiveStars(this.current.level, this.state.moves);
-    this.save.hivesDone++;
-    this.save.bestStars[difficulty] = Math.max(this.save.bestStars[difficulty], stars);
+    const settings = this.current.settings;
+    const score = this.state.cleared;
+    const key = settingsKey(settings);
+    const record = this.save.records[key] ?? 0;
+    const isRecord = score > record;
+    if (isRecord) this.save.records[key] = score;
+    // Paid once: the hive leaves the save before the coins are given.
     this.save.current = null;
     saveHive(this.save);
+    const reward = coinsReward(coinsFor(settings, score), settingDifficulty(settings), this.state.moves >= DROPS_FROM_PILES);
     playChime();
-    window.setTimeout(playFanfare, 350);
-    for (let s = 0; s < 60; s++) {
-      const angle = Math.random() * Math.PI * 2;
-      const c = this.centres[Math.floor(Math.random() * this.centres.length)];
-      this.sparks.push({ x: c.x, y: c.y, vx: Math.cos(angle) * 1.5, vy: Math.sin(angle) - 1, color: TILE_COLORS[s % TILE_COLORS.length].top, start: performance.now() + s * 12 });
+    if (isRecord && score > 0) {
+      window.setTimeout(playFanfare, 350);
+      for (let s = 0; s < 60; s++) {
+        const angle = Math.random() * Math.PI * 2;
+        const c = this.centres[Math.floor(Math.random() * this.centres.length)];
+        this.sparks.push({ x: c.x, y: c.y, vx: Math.cos(angle) * 1.5, vy: Math.sin(angle) - 1, color: TILE_COLORS[s % TILE_COLORS.length].top, start: performance.now() + s * 12 });
+      }
+      this.kick();
     }
-    this.kick();
-    const next = el('button', { class: 'button', type: 'button' }, 'Ruche suivante');
-    next.addEventListener('click', () => this.actions.nextHive());
+    const again = el('button', { class: 'button', type: 'button' }, 'Rejouer');
+    again.addEventListener('click', () => this.actions.again());
     this.controls.replaceChildren(
       el(
         'div',
         { class: 'hive-end-panel' },
-        el('p', { class: 'hive-stars', text: '★'.repeat(stars) + '☆'.repeat(3 - stars) }),
-        el('p', { class: 'hive-end', text: `Ruche dorée, en ${this.state.moves} piles !` }),
-        levelReward(stars, difficulty),
-        el('div', { class: 'button-row' }, next, el('a', { class: 'button button-secondary', href: '#/ruche' }, 'Menu')),
+        el('p', { class: 'hive-end', text: 'La ruche est pleine !' }),
+        el('p', { class: 'hive-score', text: `${score} tuile${score > 1 ? 's' : ''} envolée${score > 1 ? 's' : ''}` }),
+        el('p', {
+          class: 'hive-end-hint',
+          text: isRecord && record > 0 ? `Nouveau record ! L’ancien était de ${record}.` : isRecord ? 'Ton premier record ici !' : `Ton record ici : ${record}.`,
+        }),
+        reward,
+        el('div', { class: 'button-row' }, again, el('a', { class: 'button button-secondary', href: '#/ruche' }, 'Menu')),
       ),
     );
   }

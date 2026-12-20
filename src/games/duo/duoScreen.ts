@@ -1,6 +1,7 @@
 import './duo.css';
 import { el, topBar } from '../../dom';
 import { DIFFICULTY_NAMES, difficultyName, difficultyPicker, type Difficulty } from '../../difficulty';
+import { CHALLENGE_DIFFICULTY } from '../../daily/daily';
 import { navigate } from '../../navigation';
 import { newSeed } from '../../random';
 import { DuoGame } from './duoGame';
@@ -86,8 +87,14 @@ function startGrid(save: DuoSave, onWait?: () => void, patient = true): void {
     };
     return;
   }
+  playGrid(save, difficulty);
+}
+
+/** A grid of `difficulty`: the one made in advance when it fits, else one made at once. */
+function playGrid(save: DuoSave, difficulty: Difficulty, challenge?: string): void {
   const puzzle = save.next?.difficulty === difficulty ? save.next.puzzle : generateDuo(DUO_TIERS[difficulty], newSeed());
-  save.next = null;
+  // Another difficulty's grid stays ready: the challenge does not throw away the player's next grid.
+  if (save.next?.difficulty === difficulty) save.next = null;
   save.current = {
     number: save.gridsDone + 1,
     difficulty,
@@ -96,9 +103,26 @@ function startGrid(save: DuoSave, onWait?: () => void, patient = true): void {
     givens: puzzle.givens,
     placed: puzzle.givens.map(() => false),
     mistakes: 0,
+    challenge,
   };
   saveDuo(save);
   navigate(PLAY_ROUTE);
+}
+
+/**
+ * Today's challenge already started is taken back where it was. The challenge grid is a Moyen
+ * one, quick to make: no waiting for the worker.
+ */
+export function startDuoChallenge(day: string): void {
+  const save = loadDuo();
+  // A grid the worker finishes meanwhile lands in this save, not in an older copy that would undo the challenge.
+  live = save;
+  if (save.current?.challenge === day) {
+    navigate(PLAY_ROUTE);
+    return;
+  }
+  if (save.current && !confirm('Le défi remplace ta grille en cours. On y va ?')) return;
+  playGrid(save, CHALLENGE_DIFFICULTY, day);
 }
 
 function renderMenu(root: HTMLElement, save: DuoSave): void {

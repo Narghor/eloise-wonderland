@@ -16,9 +16,19 @@ import { startBouquetChallenge } from '../games/bouquet/bouquetScreen';
 import { startBeadsChallenge } from '../games/beads/beadScreen';
 import { startBoxChallenge } from '../games/box/boxScreen';
 import { startPastryChallenge } from '../games/pastry/pastryScreen';
-import { startVegetablesChallenge } from '../games/vegetables/vegetablesScreen';
 import { startTeaChallenge } from '../games/tea/teaScreen';
 import { startMahjongChallenge } from '../games/mahjong/mahjongScreen';
+import { startNapChallenge } from '../games/catNap/napScreen';
+import { startBusChallenge } from '../games/bus/busScreen';
+import { startDuckChallenge } from '../games/ducks/duckScreen';
+import { startYarnChallenge } from '../games/yarn/yarnScreen';
+import { startScrewsChallenge } from '../games/screws/screwsScreen';
+import { startIslandsChallenge } from '../games/islands/islandsScreen';
+import { startDuoChallenge } from '../games/duo/duoScreen';
+import { startGardenChallenge } from '../games/garden/gardenScreen';
+import { startPixelChallenge } from '../games/pixel/pixelScreen';
+import { startBookChallenge } from '../games/coloringBook/bookScreen';
+import { startOrigamiChallenge } from '../games/origami/origamiScreen';
 import {
   CHALLENGE_GAME_NAMES,
   challengeGameOn,
@@ -44,9 +54,19 @@ const START: Record<ChallengeGame, (day: string) => void> = {
   beads: startBeadsChallenge,
   box: startBoxChallenge,
   pastry: startPastryChallenge,
-  vegetables: startVegetablesChallenge,
   tea: startTeaChallenge,
   mahjong: startMahjongChallenge,
+  catNap: startNapChallenge,
+  bus: startBusChallenge,
+  ducks: startDuckChallenge,
+  yarn: startYarnChallenge,
+  screws: startScrewsChallenge,
+  islands: startIslandsChallenge,
+  duo: startDuoChallenge,
+  garden: startGardenChallenge,
+  pixel: startPixelChallenge,
+  coloringBook: startBookChallenge,
+  origami: startOrigamiChallenge,
 };
 
 const WEEKDAYS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];

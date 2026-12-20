@@ -19,7 +19,6 @@ import { renderBouquet } from './games/bouquet/bouquetScreen';
 import { renderBeads } from './games/beads/beadScreen';
 import { renderBox } from './games/box/boxScreen';
 import { renderPastry } from './games/pastry/pastryScreen';
-import { renderVegetables } from './games/vegetables/vegetablesScreen';
 import { renderTea } from './games/tea/teaScreen';
 import { renderMahjong } from './games/mahjong/mahjongScreen';
 import { renderCasino } from './games/casino/casinoScreen';
@@ -64,7 +63,6 @@ const routes: Record<string, Screen> = {
   perles: renderBeads,
   rangement: renderBox,
   patisserie: renderPastry,
-  potager: renderVegetables,
   salon: renderTea,
   mahjong: renderMahjong,
   casino: renderCasino,

@@ -1,5 +1,6 @@
 import { readGame, writeGame } from '../../save';
 import { isDifficulty, type Difficulty } from '../../difficulty';
+import { isDayKey } from '../../daily/daily';
 
 const GAME_ID = 'coloringBook';
 
@@ -14,6 +15,8 @@ export interface PageInProgress {
   palette: string[];
   /** Run-length text of the paint (see bookPaint). */
   paint: string;
+  /** Day of the daily challenge this page is (model mode only). */
+  challenge?: string;
 }
 
 export interface BookSave {
@@ -65,6 +68,7 @@ function isPage(value: unknown): value is PageInProgress {
     page.palette.length > 0 &&
     page.palette.length < 64 &&
     page.palette.every((color) => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) &&
-    typeof page.paint === 'string'
+    typeof page.paint === 'string' &&
+    (page.challenge === undefined || isDayKey(page.challenge))
   );
 }

@@ -12,7 +12,21 @@ import { UNGRADED_STARS, addCoins, earnCoins, loadCompanion } from './companionS
  * `stars` is null for games without a grade; `challenge` is the day of a daily challenge.
  */
 export function levelReward(stars: number | null, difficulty: Difficulty, challenge?: string): HTMLElement {
-  const banner = companionReward(stars, difficulty, challenge);
+  return withDrops(companionReward(stars, difficulty, challenge), difficulty);
+}
+
+/**
+ * Pays coins a game counts itself (La Ruche: from the tiles flown) and returns the banner of its end
+ * screen. The casino ticket and the farm booster may drop only when `drops` (a real game, not a quick loss).
+ */
+export function coinsReward(coins: number, difficulty: Difficulty, drops: boolean): HTMLElement {
+  addCoins(coins);
+  const banner = rewardBanner(coins);
+  return drops ? withDrops(banner, difficulty) : banner;
+}
+
+/** The casino ticket and the farm booster a finished level may drop, under its banner. */
+function withDrops(banner: HTMLElement, difficulty: Difficulty): HTMLElement {
   const ticket = rollCasinoTicket(difficulty);
   const farm = rollGameBooster();
   const extras = [

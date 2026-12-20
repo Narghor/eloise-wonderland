@@ -1,6 +1,7 @@
 import './nap.css';
 import { el, topBar } from '../../dom';
-import { difficultyName, difficultyPicker } from '../../difficulty';
+import { difficultyName, difficultyPicker, type Difficulty } from '../../difficulty';
+import { CHALLENGE_DIFFICULTY } from '../../daily/daily';
 import { navigate } from '../../navigation';
 import { NapGame } from './napGame';
 import { NAP_TIERS, generateNap } from './napLogic';
@@ -21,8 +22,8 @@ export function renderCatNap(root: HTMLElement, params: string[]): () => void {
   return () => {};
 }
 
-function startRoom(save: NapSave): void {
-  const difficulty = save.difficulty;
+function startRoom(save: NapSave, challenge?: string): void {
+  const difficulty: Difficulty = challenge ? CHALLENGE_DIFFICULTY : save.difficulty;
   const puzzle = generateNap(NAP_TIERS[difficulty]);
   save.current = {
     ...puzzle,
@@ -30,9 +31,16 @@ function startRoom(save: NapSave): void {
     difficulty,
     marks: new Array<Mark>(puzzle.size * puzzle.size).fill(Mark.None),
     mistakes: 0,
+    challenge,
   };
   saveNap(save);
   navigate(PLAY_ROUTE);
+}
+
+export function startNapChallenge(day: string): void {
+  const save = loadNap();
+  if (save.current && !confirm('Le défi remplace ta sieste en cours. On y va ?')) return;
+  startRoom(save, day);
 }
 
 function renderMenu(root: HTMLElement, save: NapSave): void {

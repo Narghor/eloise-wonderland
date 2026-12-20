@@ -1,6 +1,7 @@
 import './screws.css';
 import { el, topBar } from '../../dom';
-import { difficultyName, difficultyPicker } from '../../difficulty';
+import { difficultyName, difficultyPicker, type Difficulty } from '../../difficulty';
+import { CHALLENGE_DIFFICULTY } from '../../daily/daily';
 import { navigate } from '../../navigation';
 import { newSeed } from '../../random';
 import { ScrewsGame } from './screwsGame';
@@ -29,16 +30,28 @@ export function renderScrews(root: HTMLElement, params: string[]): () => void {
   return () => {};
 }
 
-function startBoard(save: ScrewsSave): void {
-  const difficulty = save.difficulty;
+function startBoard(save: ScrewsSave, challenge?: string): void {
+  const difficulty: Difficulty = challenge ? CHALLENGE_DIFFICULTY : save.difficulty;
   save.current = {
     number: save.boardsDone + 1,
     difficulty,
     level: generateScrews(SCREWS_TIERS[difficulty], newSeed()),
     taps: [],
+    challenge,
   };
   saveScrews(save);
   navigate(PLAY_ROUTE);
+}
+
+/** Today's challenge already started is taken back where it was. */
+export function startScrewsChallenge(day: string): void {
+  const save = loadScrews();
+  if (save.current?.challenge === day) {
+    navigate(PLAY_ROUTE);
+    return;
+  }
+  if (save.current && !confirm('Le défi remplace ton niveau en cours. On y va ?')) return;
+  startBoard(save, day);
 }
 
 function renderMenu(root: HTMLElement, save: ScrewsSave): void {

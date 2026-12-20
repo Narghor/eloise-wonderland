@@ -74,7 +74,7 @@ export class IslandsGame {
       el(
         'div',
         { class: 'islands-screen islands-play' },
-        topBar(`Archipel n°${current.number} · ${difficultyName(current.difficulty)}`, helpSlot(ISLANDS_HELP)),
+        topBar(`Archipel n°${current.number} · ${current.challenge ? 'Défi du jour' : difficultyName(current.difficulty)}`, helpSlot(ISLANDS_HELP)),
         el('div', { class: 'islands-hud' }, this.lives, this.progress),
         el('div', { class: 'islands-stage' }, this.board),
         this.note,
@@ -428,7 +428,7 @@ export class IslandsGame {
         { class: 'islands-end-panel' },
         el('p', { class: 'islands-stars', text: '★'.repeat(stars) + '☆'.repeat(3 - stars) }),
         el('p', { class: 'islands-end', text: said }),
-        levelReward(stars, difficulty),
+        levelReward(stars, difficulty, this.current.challenge),
         el('div', { class: 'button-row' }, next, el('a', { class: 'button button-secondary', href: '#/archipel' }, 'Menu')),
       ),
     );

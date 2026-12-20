@@ -18,6 +18,16 @@ interface Update {
 
 const UPDATES: Update[] = [
   {
+    id: '2026-12-20-ruche-sans-fin-defis',
+    date: '20 décembre (le soir)',
+    news: [
+      '🐝 La Ruche, à la demande d’Eloise : fini les niveaux, place à une ruche sans fin ! Choisis sa taille et son nombre de couleurs (ou une ruche toute prête), puis tiens le plus longtemps possible : une nouvelle couleur arrive toutes les 40 piles. Chaque tuile envolée compte pour ton record et te rapporte des pièces, sans limite.',
+      '🔗 La Ruche : les tuiles se rassemblent toujours de la façon qui fait le plus d’enchaînements, et ne s’envolent qu’une fois tous les enchaînements finis. Le miel a disparu.',
+      '🌟 Défi du jour : tous les jeux arrivés en novembre et décembre entrent dans la ronde des défis !',
+      '🥕 Le Potager a quitté le site.',
+    ],
+  },
+  {
     id: '2026-12-20-ferme-bergerie',
     date: '20 décembre (suite)',
     news: ['🐑 Ferme : la laine manque toujours ? Une 4e bergerie t’attendra au niveau 26 : cinq moutons de plus pour filer, feutrer et tricoter !'],
