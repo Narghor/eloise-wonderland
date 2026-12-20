@@ -1201,6 +1201,7 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   const cookiery = placeable('cookiery');
   const at = (level: number, id: PlaceableId) => ((farm.level = level), capOf(farm, placeable(id)));
   check('the Cookiterie gets a 4th copy at level 33 and a 5th at 41, the mill stays at three', at(32, 'cookiery') === 3 && at(33, 'cookiery') === 4 && at(41, 'cookiery') === 5 && at(50, 'mill') === 3 && capOf(farm, cookiery) === 5);
+  check('the Bergerie gets a 4th copy at level 26 (docs/ferme.md 35), and no 5th', at(25, 'sheepfold') === 3 && at(26, 'sheepfold') === 4 && at(50, 'sheepfold') === 4 && at(50, 'cowshed') === 3);
 
   // The little train: given by the station, three wagons of raw goods, each loaded and paid on its own.
   const rail = newFarm(now);

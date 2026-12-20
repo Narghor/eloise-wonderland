@@ -290,9 +290,10 @@ export function hasCopies(p: Placeable): boolean {
 
 /**
  * Copies past the third, at these levels: the Cookiterie feeds the larger pens (docs/ferme.md 30), its 4th copy opens
- * with the first pen step, its 5th with the second.
+ * with the first pen step, its 5th with the second. The 4th Bergerie (docs/ferme.md 35) at level 26: wool was the one
+ * product always short between levels 20 and 33 (rink, hall, fair, spinning wheel, felt), 15 sheep at most.
  */
-export const EXTRA_COPIES: Partial<Record<PlaceableId, readonly number[]>> = { cookiery: [33, 41] };
+export const EXTRA_COPIES: Partial<Record<PlaceableId, readonly number[]>> = { cookiery: [33, 41], sheepfold: [26] };
 
 /** How many copies of a machine or a pen there may be in all. */
 export function copyCount(p: Placeable): number {

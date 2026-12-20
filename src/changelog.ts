@@ -18,6 +18,11 @@ interface Update {
 
 const UPDATES: Update[] = [
   {
+    id: '2026-12-20-ferme-bergerie',
+    date: '20 décembre (suite)',
+    news: ['🐑 Ferme : la laine manque toujours ? Une 4e bergerie t’attendra au niveau 26 : cinq moutons de plus pour filer, feutrer et tricoter !'],
+  },
+  {
     id: '2026-12-20-ferme-patinoire',
     date: '20 décembre',
     news: [

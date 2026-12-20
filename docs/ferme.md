@@ -2097,3 +2097,31 @@ farm-check : **203** vérifications (8 nouvelles : printemps seul au départ, No
 annoncé une fois après, porté puis gardé à la sauvegarde, retour au printemps, une ambiance plus possédée n'est pas
 portée, valeur inconnue jetée, chaque ambiance vient d'un vrai projet). Captures téléphone de jour, de nuit, de près,
 de loin et de la fiche : `tools/drive.mjs`.
+
+## 35. Check d'équilibrage au niveau 22, et une 4e Bergerie (demande de Flo du 20/12 ; seul le 1 validé, codé le 20/12)
+
+**Le check** (simulateur Accro++, qui atteint le niv. 22 au jour 36 comme Eloise, et un calcul étape par étape des
+jours de machine, de bêtes et de champs si elle ne faisait que ça) :
+
+- **La laine est le seul produit toujours à sec** entre les niveaux 20 et 33 : 15 moutons au plus (3 bergeries)
+  jusqu'au premier agrandissement d'enclos (niv. 33), stock à 0 dans le simulateur au jour 36, quand les œufs
+  (~1 800), les pommes (~1 800) et le maïs (> 15 000) s'empilent. La patinoire 2 (laine 250 + tapis, chaussons,
+  moutons de feutre) coûte ~3,3 jours de laine pure ; la laine revient dans l'école 2, la halle 3 (400), la fête
+  foraine 3, la gare 1, le lac 4, plus le rouet, le feutre et les commandes.
+- **Murs sur une machine unique** (le ×2 du 20/12 n'a épargné que rouet et couture) : la Savonnerie à la halle 4
+  (~5,6 jours, 2e Savonnerie au niv. 28), la Crêperie fin janvier (Chandeleur + lac ~14 jours, 2e au niv. 31), le
+  Glacier à la halle 5 (~2,5 jours). Proposé : ×1,5 au lieu de ×2 pour ces machines, ou leur 2e exemplaire avancé.
+  **Non retenu pour l'instant.**
+- Rythme : ~3 jours par niveau jusqu'au 30, 3-4 jusqu'au 40, 6 du 40 au 45, **10 du 45 au 50** (fin mars à mi-mai),
+  avec des niveaux maigres (44, 47-49) ; creux sans machine ni animal du 26 au 30, comblé par les projets.
+  Éloisettes : ~28 000 par jour vers le niv. 22-25, rarement plus de 10 000-70 000 en poche (terrains et projets) ;
+  la récompense de niveau (300 à 750) vaut moins de 2 % d'une journée. Proposé : les prochaines ambiances dans les
+  niveaux 45-50, une récompense de niveau plus forte. **Non retenu pour l'instant.**
+- Les quêtes de l'histoire demandent 1 à 5 objets : rien à farmer de ce côté.
+
+**Fait : une 4e Bergerie au niveau 26** (`EXTRA_COPIES.sheepfold`, comme les 4e et 5e Cookiteries), soit 20
+moutons au lieu de 15. La fenêtre du niveau 26 l'annonce (« 4e exemplaire : Bergerie »). Mesure (graines 1 à 4) :
+laine produite du niv. 20 au 30 3 516 → ~3 900 (+12 %, la bergerie n'arrivant qu'au 26) ; la halle finie vers
+j60-62 au lieu de j75 (graine 1), son étape laine plus tôt ; dates de niveaux inchangées (niv. 50 le 12-13/05).
+Elle n'aide pas la patinoire 2, où Eloise est maintenant (niv. 22). farm-check : **204** (1 nouvelle : 4e Bergerie
+au 26, pas de 5e, l'étable reste à trois).
