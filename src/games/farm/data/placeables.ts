@@ -182,6 +182,11 @@ export const PLACEABLES: readonly Placeable[] = [
   projectDecor('sleigh', 'Traîneau', [2, 1], 1500, 'christmas'),
   projectDecor('christmasChalet', 'Chalet de Noël', [2, 2], 4000, 'christmas'),
   projectDecor('schoolBell', 'Cloche de l’école', [1, 1], 2500, 'school'),
+  // The skating rink (docs/ferme.md 31).
+  projectDecor('iceLantern', 'Lanterne de glace', [1, 1], 400, 'rink'),
+  projectDecor('igloo', 'Igloo', [2, 2], 6000, 'rink'),
+  projectDecor('iceSwan', 'Cygne de glace', [1, 1], 5000, 'rink'),
+  projectDecor('skatingRink', 'Petite patinoire', [3, 3], 15000, 'rink'),
   // -----------------------------------------------
   // LEVELS 31 TO 50 (docs/ferme.md 30)
   // -----------------------------------------------

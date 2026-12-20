@@ -654,6 +654,20 @@ function hen(frame: 0 | 1, pal: Palette): Sprite {
   return layered(12, 11, pal, [[0, 0, rows]]);
 }
 
+/**
+ * The hen in a bonnet (docs/ferme.md 31): a red knitted bonnet with a white pompom instead of her comb, a dark red
+ * brim, a blue scarf round her neck. Rows changed from HEN_ROWS, the rest of her as she is.
+ */
+const BONNET_ROWS: readonly (readonly string[])[] = [
+  ['......WW....', '.t...BbBbB..', 'tLt.Lcccccw.', HEN_ROWS[0][3], HEN_ROWS[0][4], '.twLLLLSSpwO', '.twwsssSwwws', ...HEN_ROWS[0].slice(7)],
+  [HEN_ROWS[1][0], '......WW....', 'tLt..BbBbB..', 'tLLLLcccccw.', HEN_ROWS[1][4], '.twLLLLwSSww', '.twwssssSkkw', ...HEN_ROWS[1].slice(7)],
+];
+const BONNET_HEN: Palette = { ...HEN, B: '#e0475b', b: '#ff8a96', c: '#b4353f', W: '#ffffff', S: '#5c9fd6' };
+
+function bonnetHen(frame: 0 | 1): Sprite {
+  return layered(12, 11, BONNET_HEN, [[0, 0, BONNET_ROWS[frame]]]);
+}
+
 // -----------------------------------------------
 // COW (19 x 14): a big head, short legs, spots
 // -----------------------------------------------
@@ -1532,6 +1546,7 @@ export function breedArt(id: BreedId, frame: 0 | 1): Sprite {
     case 'pinkCow': return cow(frame, PINK_COW);
     case 'blackSheep': return sheep(frame, BLACK_SHEEP);
     case 'christmasSheep': return sheep(frame, CHRISTMAS_SHEEP, CHRISTMAS_HEAD);
+    case 'bonnetHen': return bonnetHen(frame);
     case 'spottedPig': return pig(frame, SPOTTED_PIG);
     case 'queenBee': return bee(frame, true);
     case 'snowGoat': return goat(frame, SNOW_GOAT);

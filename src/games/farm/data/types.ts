@@ -96,6 +96,8 @@ export type Lot4ShowpieceId = 'hotAirBalloon' | 'ferrisWheel' | 'fairyCastle' | 
 export type Lot4TreasureId = 'mushroomHouse' | 'hedgehogs' | 'owlStump' | 'rockingHorse' | 'teddyPicnic' | 'fairyRing' | 'rainbowFountain';
 
 export type ProjectDecorId = 'candyCane' | 'snowman' | 'christmasTree' | 'sleigh' | 'christmasChalet' | 'schoolBell'
+  // The skating rink (docs/ferme.md 31).
+  | 'iceLantern' | 'igloo' | 'iceSwan' | 'skatingRink'
   // Levels 31 to 50 (docs/ferme.md 30).
   | 'cottonCandyStand' | 'tinCanAlley' | 'duckFishing' | 'crepeStand' | 'stationClock' | 'giantEgg' | 'easterBasket'
   | 'chocolateBunny' | 'castleTurret' | 'banners' | 'goldenCup';
@@ -136,6 +138,8 @@ export type BreedId =
   | 'blackSheep' | 'spottedPig' | 'queenBee' | 'snowGoat' | 'mandarinDuck' | 'lopRabbit'
   // Given by the Christmas market (docs/ferme.md 29).
   | 'christmasSheep'
+  // Given by the skating rink (docs/ferme.md 31).
+  | 'bonnetHen'
   // Levels 31 to 50 (docs/ferme.md 30): the parcels' nine, then the castle's and Easter's.
   | 'silkieHen' | 'highlandCow' | 'rainbowSheep' | 'woollyPig' | 'chamoisGoat' | 'blueDuck' | 'pinkAlpaca' | 'provenceDonkey'
   | 'greenPeacock' | 'whitePeacock' | 'easterBunny';
@@ -147,7 +151,7 @@ export type BoosterId = 'fertilizer' | 'wateringCan' | 'hourglass' | 'helpingHan
 export type PersonId = 'marthe' | 'leon' | 'rosalie' | 'basile' | 'jules' | 'capucine' | 'gaston' | 'pivoine' | 'hortense';
 
 export type QuestId = string;
-export type ProjectId = 'bridge' | 'christmas' | 'school' | 'hall' | 'lake' | 'fair' | 'chandeleur' | 'station' | 'easter' | 'castle' | 'contest';
+export type ProjectId = 'bridge' | 'christmas' | 'school' | 'rink' | 'hall' | 'lake' | 'fair' | 'chandeleur' | 'station' | 'easter' | 'castle' | 'contest';
 
 /** What opens a content line: the one rule read by `isUnlocked`. */
 export type Unlock = { level: number } | { quest: QuestId } | { project: ProjectId };

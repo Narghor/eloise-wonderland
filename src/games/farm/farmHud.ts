@@ -19,6 +19,8 @@ export interface HudActions {
   edit(): void;
   zoom(): void;
   help(): void;
+  /** The farm's ambiance (docs/ferme.md 34). */
+  ambiance(): void;
   seeds(): void;
   /** What the next level opens, in full: the band only has room for the XP. */
   nextLevel(): void;
@@ -106,6 +108,7 @@ export class FarmHud {
     menu.append(
       item(el('b', { class: 'farm-side-icon', text: '?' }), 'Comment jouer', actions.help),
       item(this.zoomIcon, this.zoomLabel, actions.zoom),
+      item(el('span', { class: 'farm-side-icon', text: '🎨' }), 'Ambiance', actions.ambiance),
       volumeRow('🎵', 'Musique', actions.musicVolume(), (v) => actions.setMusicVolume(v)),
       volumeRow('🔔', 'Effets', getEffectsVolume(), (v) => setEffectsVolume(v), playPop),
       switchRow('🚶', 'Promeneurs', actions.strollers(), (on) => actions.setStrollers(on)),

@@ -1196,14 +1196,19 @@
   position: absolute;
   transform: translate(-50%, 12px);
   display: flex;
-  gap: 6px;
+  /* Tourner, Ranger, Vendre, Style, OK: on a narrow phone they go on two rows rather than off the screen. */
+  flex-wrap: wrap;
+  justify-content: center;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  gap: 5px;
   padding: 6px;
   border-radius: 10px;
   z-index: 5;
 }
 
 .farm-edit-tools .farm-btn {
-  padding: 8px 9px;
+  padding: 8px 6px;
   font-size: 12.5px;
 }
 
@@ -1675,6 +1680,24 @@
 .farm-style-tile small {
   color: var(--ui-muted);
   font-size: 10px;
+}
+
+/* The farm's ambiance (farmAmbiancePicker.ts, docs/ferme.md 34): wider tiles, each a little corner of land. */
+.farm-ambiance-picker > .farm-style-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+}
+
+.farm-ambiance-picker .farm-style-tile .farm-art {
+  height: 52px;
+}
+
+.farm-ambiance-picker .farm-style-preview {
+  min-height: 0;
+}
+
+.farm-ambiance-picker .farm-style-preview img,
+.farm-ambiance-picker .farm-style-tile img {
+  border-radius: 6px;
 }
 
 /* The barn keeps what she knows at 0, greyed (docs/ferme.md 28). */

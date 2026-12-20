@@ -146,6 +146,8 @@ export const BREEDS: readonly Breed[] = [
   { id: 'lopRabbit', name: 'Lapin bélier', animal: 'rabbit', rarity: 'epic', bonusChance: 0.3 },
   // Never in a parcel: the Christmas market gives it (data/projects.ts).
   { id: 'christmasSheep', name: 'Mouton de Noël', animal: 'sheep', rarity: 'legendary', bonusChance: 0.5 },
+  // Never in a parcel: the skating rink gives it (docs/ferme.md 31).
+  { id: 'bonnetHen', name: 'Poule à bonnet', animal: 'chicken', rarity: 'legendary', bonusChance: 0.5 },
   // Levels 31 to 50 (docs/ferme.md 30): nine in the parcels, then the castle's and Easter's (never in a parcel).
   { id: 'silkieHen', name: 'Poule soie', animal: 'chicken', rarity: 'epic', bonusChance: 0.3 },
   { id: 'highlandCow', name: 'Vache des Highlands', animal: 'cow', rarity: 'epic', bonusChance: 0.3 },

@@ -287,6 +287,48 @@ export function storeObject(save: FarmSave, object: PlacedObject): boolean {
   return true;
 }
 
+/**
+ * A decoration sells back for half its price, like the merchant's half for the goods (docs/ferme.md 32): a way to
+ * get Eloisettes back from what no longer pleases, never a way to make them (a gift sells the same).
+ */
+export const DECOR_SELL_SHARE = 0.5;
+
+export function decorSellPrice(id: PlaceableId): number {
+  return Math.max(1, Math.floor(placeable(id).price * DECOR_SELL_SHARE));
+}
+
+/** Whether a decoration sold now could be bought again from the shop (a project's piece, before its project is done, could not). */
+export function canBuyBack(save: FarmSave, id: PlaceableId): boolean {
+  const p = placeable(id);
+  return p.treasure ? save.album.includes(id as TreasureId) : isUnlocked(save, p.unlock);
+}
+
+/**
+ * Sells a decoration from the map; what sits on it goes to the store, it was not asked for. Returns the
+ * Eloisettes paid, 0 when it cannot be sold. Not counted as earned: the medals and quests count the farm's work.
+ */
+export function sellObject(save: FarmSave, object: PlacedObject): number {
+  if (!canStore(object) || !save.objects.includes(object)) return 0;
+  const carried = carriedBy(save, object);
+  if (carried) storeObject(save, carried);
+  save.objects = save.objects.filter((o) => o !== object);
+  const nuts = decorSellPrice(object.type);
+  save.nuts += nuts;
+  return nuts;
+}
+
+/** Sells `count` copies of a decoration waiting in the store; returns the Eloisettes paid. */
+export function sellStored(save: FarmSave, id: DecorId, count: number): number {
+  const stored = save.decorStore[id] ?? 0;
+  const n = Math.min(stored, Math.max(0, Math.floor(count)));
+  if (n === 0 || placeable(id).kind !== 'deco') return 0;
+  if (n === stored) delete save.decorStore[id];
+  else save.decorStore[id] = stored - n;
+  const nuts = n * decorSellPrice(id);
+  save.nuts += nuts;
+  return nuts;
+}
+
 // -----------------------------------------------
 // THE WILD
 // -----------------------------------------------

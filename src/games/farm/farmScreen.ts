@@ -20,6 +20,9 @@ import { refillPond } from './farmFishing';
 import { boosterIcon, itemIcon, uiIcon } from './farmArt';
 import { buyBooster, fertilize, hurry, water } from './farmBoosters';
 import { FarmDialogs } from './farmDialogs';
+import { currentAmbiance, markAmbiancesAnnounced, unannouncedAmbiances, wearAmbiance } from './farmAmbiance';
+import { ambianceCard } from './farmAmbiancePicker';
+import { ambiance, type AmbianceId } from './data/ambiances';
 import { FarmEditor } from './farmEditor';
 import { FarmFeedback } from './farmFeedback';
 import { FarmGateCall, type Band } from './farmGateCall';
@@ -88,6 +91,11 @@ const WELCOME_AFTER_MS = 20 * 60 * 1000;
 const BAND_MARGIN = 8;
 /** The bubble's distance from its object, above or below it. */
 const BUBBLE_GAP = 10;
+/** What a villager says when an ambiance comes (docs/ferme.md 34), and the button that puts it on. */
+const AMBIANCE_GIFT: Partial<Record<AmbianceId, string>> = {
+  christmas: 'Grâce à toi, le marché de Noël a été une merveille ! Pour te remercier, toute ta ferme peut se mettre en habit de fête. Tu changes d’ambiance quand tu veux : menu ⋯, puis Ambiance.',
+};
+const AMBIANCE_OFFER: Partial<Record<AmbianceId, string>> = { christmas: 'Faire tomber la neige !' };
 
 export function renderFarm(root: HTMLElement): () => void {
   armSoundUnlock();
@@ -174,6 +182,7 @@ class FarmScreen implements FarmUi {
         this.hud.setZoom(this.scene.isFar);
       },
       help: () => this.dialogs.help(),
+      ambiance: () => this.dialogs.show(() => ambianceCard(this.save, () => this.commit())),
       nextLevel: () => this.dialogs.nextLevel(),
       seeds: () => (this.seeds ? this.closeSeeds() : this.openSeeds(null)),
       musicVolume: () => musicVolume(),
@@ -233,7 +242,7 @@ class FarmScreen implements FarmUi {
     refillPond(this.save, now);
     this.save.lastVisit = now;
     saveFarm(this.save);
-    const land = `${this.save.parcels.join(',')}|${this.save.projectsDone.join(',')}|${this.save.parcelsBought}|${this.save.level}`;
+    const land = `${this.save.parcels.join(',')}|${this.save.projectsDone.join(',')}|${this.save.parcelsBought}|${this.save.level}|${currentAmbiance(this.save)}`;
     if (land !== this.landKey) {
       this.landKey = land;
       this.scene.refreshLand(parcelOffers(this.save));
@@ -241,6 +250,29 @@ class FarmScreen implements FarmUi {
     this.hud.refresh(this.save);
     this.refreshPanels();
     this.tell(notices);
+    this.announceAmbiances();
+  }
+
+  /**
+   * An ambiance just owned (its great project finished, or finished before ambiances existed): its villager says so
+   * once, and offers to put it on at once (docs/ferme.md 34).
+   */
+  private announceAmbiances(): void {
+    const fresh = unannouncedAmbiances(this.save);
+    if (fresh.length === 0) return;
+    markAmbiancesAnnounced(this.save, fresh);
+    saveFarm(this.save);
+    for (const id of fresh) {
+      const a = ambiance(id);
+      const from = a.project ? project(a.project) : null;
+      if (!from) continue;
+      const wear = el('button', { class: 'farm-btn is-wide', type: 'button', text: AMBIANCE_OFFER[id] ?? 'L’essayer !' });
+      wear.addEventListener('click', () => {
+        wearAmbiance(this.save, id);
+        this.commit();
+      });
+      this.dialogs.say(from.who, `Ambiance « ${a.name} »`, AMBIANCE_GIFT[id] ?? `Une nouvelle ambiance pour toute la ferme ! Tu la choisis quand tu veux : menu ⋯, puis Ambiance.`, 'Plus tard', [wear]);
+    }
   }
 
   /** Swipes save once the finger rests: one write instead of twenty. */

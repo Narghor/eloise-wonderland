@@ -18,6 +18,16 @@ interface Update {
 
 const UPDATES: Update[] = [
   {
+    id: '2026-12-20-ferme-patinoire',
+    date: '20 décembre',
+    news: [
+      '⛸️ Ferme : brr, il fait si froid que la mare du village a gelé… Jules a une idée, et il compte sur toi ! Des surprises d’hiver t’attendent au bout.',
+      '🌰 Ferme : une déco ne te plaît plus ? Tu peux maintenant la revendre à moitié prix en mode Aménager, même celles rangées dans ta réserve.',
+      '🔭 Ferme : ta ferme a bien grandi ! Tu peux maintenant dézoomer beaucoup plus loin pour l’admirer en entier.',
+      '❄️ Ferme : la ferme peut changer d’ambiance… et au village, quelqu’un prépare une surprise à celles qui ont fait briller le marché de Noël.',
+    ],
+  },
+  {
     id: '2026-12-13-style-ferme-gravite-vis',
     date: '13 décembre',
     news: [

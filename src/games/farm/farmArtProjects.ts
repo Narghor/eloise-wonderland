@@ -1,5 +1,5 @@
 import type { ItemId, ProjectDecorId } from './data/types';
-import { C, DOOR, OUTLINE, IRON, IRON_LIGHT, ROOF_RED, WATER_MIST, WARM_STONE, eave, sprite, stones, twinkle } from './farmPaint';
+import { C, DOOR, OUTLINE, IRON, IRON_LIGHT, ROOF_RED, SKIN, WATER_MIST, WARM_STONE, eave, sprite, stones, twinkle } from './farmPaint';
 import type { DecorAnimation, Painter, PixelMap, Sprite, View } from './farmPaint';
 import type { Glow } from './farmArtDecor';
 
@@ -10,6 +10,7 @@ import type { Glow } from './farmArtDecor';
 
 const PROJECT_DECOR = new Set<string>([
   'candyCane', 'snowman', 'christmasTree', 'sleigh', 'christmasChalet', 'schoolBell',
+  'iceLantern', 'igloo', 'iceSwan', 'skatingRink',
   'cottonCandyStand', 'tinCanAlley', 'duckFishing', 'crepeStand', 'stationClock', 'giantEgg', 'easterBasket',
   'chocolateBunny', 'castleTurret', 'banners', 'goldenCup',
 ] satisfies ProjectDecorId[]);
@@ -21,8 +22,12 @@ export function isProjectDecor(id: string): id is ProjectDecorId {
 /** Seen the same from every side; the sleigh and the three stalls have a profile. */
 export const PROJECT_SYMMETRIC: ReadonlySet<ProjectDecorId> = new Set<ProjectDecorId>([
   'candyCane', 'snowman', 'christmasTree', 'christmasChalet', 'schoolBell',
+  'iceLantern', 'igloo', 'iceSwan', 'skatingRink',
   'duckFishing', 'stationClock', 'giantEgg', 'easterBasket', 'chocolateBunny', 'castleTurret', 'banners', 'goldenCup',
 ]);
+
+/** The frames of one lap round the little rink. */
+const RINK_FRAMES_COUNT = 16;
 
 const SNOW = { light: '#ffffff', base: '#eef4fb', dark: '#cddced', deep: '#a9c0d8' };
 const CANDY = { light: '#ff8a96', base: '#e0475b', dark: '#b4353f' };
@@ -38,6 +43,10 @@ export const PROJECT_ANIMATIONS: Partial<Record<ProjectDecorId, DecorAnimation>>
   castleTurret: { frames: 4, ms: 220 },
   // The banner ripples and sways.
   banners: { frames: 4, ms: 260 },
+  // A glint runs over the swan of ice.
+  iceSwan: { frames: 4, ms: 450 },
+  // Two children skate round the little rink; the garland blinks.
+  skatingRink: { frames: RINK_FRAMES_COUNT, ms: 180 },
 };
 
 export function projectDecor(id: ProjectDecorId, view: View, frame = 0): Sprite {
@@ -48,6 +57,10 @@ export function projectDecor(id: ProjectDecorId, view: View, frame = 0): Sprite 
     case 'sleigh': return view === 'face' ? sleighFace() : sleighProfile();
     case 'christmasChalet': return christmasChalet();
     case 'schoolBell': return schoolBell();
+    case 'iceLantern': return iceLantern();
+    case 'igloo': return igloo();
+    case 'iceSwan': return iceSwan(frame);
+    case 'skatingRink': return skatingRink(frame);
     case 'cottonCandyStand': return view === 'face' ? cottonCandyFace(frame) : cottonCandyProfile(frame);
     case 'tinCanAlley': return view === 'face' ? tinCanFace() : tinCanProfile();
     case 'duckFishing': return duckFishing(frame);
@@ -67,6 +80,9 @@ export function projectGlows(id: ProjectDecorId): Glow[] {
   if (id === 'christmasChalet') return [{ x: 16, y: 24, r: 28 }];
   if (id === 'stationClock') return [{ x: 8, y: 8, r: 11 }];
   if (id === 'castleTurret') return [{ x: 16, y: 32, r: 14 }];
+  if (id === 'iceLantern') return [{ x: 6, y: 12, r: 12 }];
+  if (id === 'igloo') return [{ x: 16, y: 19, r: 16 }];
+  if (id === 'skatingRink') return [{ x: 8, y: 5, r: 12 }, { x: 42, y: 5, r: 12 }];
   return [];
 }
 
@@ -1281,5 +1297,201 @@ export function bobberSprite(): Sprite {
     P.rect(1, 3, 2, 2, CANDY.light);
     P.rect(1, 6, 5, 3, '#ffffff');
     P.rect(4, 6, 2, 3, '#d8dfe8');
+  });
+}
+
+// -----------------------------------------------
+// THE SKATING RINK (docs/ferme.md 31): ice lanterns, an igloo, a swan of ice, the little rink and its skaters
+// -----------------------------------------------
+
+const ICE = { light: '#f4fbff', base: '#d6ecfb', dark: '#a9cfee', deep: '#7fb0dc' };
+
+/** A block of ice hollowed round a candle, a cap of snow on top. */
+function iceLantern(): Sprite {
+  return sprite(11, 18, (P) => {
+    snowHeap(P, 0, 15, 11);
+    // The block: its lit side on the left, its shaded side, the cold foot.
+    P.rect(1, 4, 9, 12, ICE.base);
+    P.rect(1, 4, 2, 12, ICE.light);
+    P.rect(8, 4, 2, 12, ICE.dark);
+    P.rect(1, 15, 9, 1, ICE.deep);
+    // The arch cut in its front, the candle glowing inside.
+    P.rect(3, 7, 5, 7, '#ffe3a0');
+    P.rect(4, 6, 3, 1, '#ffe3a0');
+    P.rect(3, 12, 5, 2, C.glow);
+    P.rect(5, 10, 1, 3, '#ffffff');
+    P.px(5, 9, C.orange);
+    P.px(5, 8, C.gold);
+    P.px(9, 9, ICE.deep);
+    // The cap of snow.
+    P.rect(0, 2, 11, 2, SNOW.base);
+    P.rect(1, 1, 8, 1, SNOW.light);
+    P.rect(8, 3, 3, 1, SNOW.dark);
+  }, true, 1, (P) => {
+    P.px(1, 5, '#ffffff');
+    P.px(2, 7, '#ffffff');
+  });
+}
+
+/** Half-width of a dome of half-width `rx` and height `ry`, `up` rows above its foot. */
+function domeHalf(rx: number, ry: number, up: number): number {
+  const t = up / ry;
+  return t > 1 ? -1 : Math.round(rx * Math.sqrt(1 - t * t));
+}
+
+/** A dome of snow blocks, its little tunnel glowing from inside. */
+function igloo(): Sprite {
+  const foot = 21;
+  return sprite(30, 24, (P) => {
+    // The dome, row by row: lit on the left, shaded on the right.
+    for (let y = 2; y <= foot; y++) {
+      const half = domeHalf(14, 19, foot - y);
+      if (half <= 0) continue;
+      P.rect(15 - half, y, 2 * half, 1, SNOW.base);
+      P.rect(15 - half, y, Math.max(1, Math.round(half * 0.5)), 1, SNOW.light);
+      const shade = Math.max(1, Math.round(half * 0.35));
+      P.rect(15 + half - shade, y, shade, 1, SNOW.dark);
+    }
+    // The joints of the blocks: rings, and a seam every few pixels, staggered from one ring to the next.
+    [17, 13, 9, 5].forEach((y, ring) => {
+      const half = domeHalf(14, 19, foot - y);
+      P.rect(15 - half + 1, y, 2 * half - 2, 1, SNOW.deep);
+      const below = domeHalf(14, 19, foot - y - 3);
+      for (let x = 15 - below + 3 + (ring % 2) * 3; x < 15 + below - 1; x += 6) P.rect(x, y + 1, 1, 3, SNOW.dark);
+    });
+    // The tunnel, then its opening, warm inside.
+    for (let y = 12; y <= foot; y++) {
+      const half = domeHalf(6, 9, foot - y);
+      if (half <= 0) continue;
+      P.rect(15 - half, y, 2 * half, 1, SNOW.light);
+      P.rect(15 + half - 2, y, 2, 1, SNOW.dark);
+    }
+    for (let y = 15; y <= foot; y++) {
+      const half = domeHalf(4, 6, foot - y);
+      if (half <= 0) continue;
+      P.rect(15 - half, y, 2 * half, 1, '#e8b54a');
+      if (half > 1) P.rect(15 - half + 1, y + 1, 2 * half - 2, 1, C.glow);
+    }
+    // The snow it sits in.
+    P.rect(0, foot, 30, 2, SNOW.base);
+    P.rect(0, foot, 9, 1, SNOW.light);
+    P.rect(0, foot + 2, 30, 1, SNOW.dark);
+  });
+}
+
+/** A swan carved in ice on a block of packed snow; a glint runs over it. */
+function iceSwan(frame: number): Sprite {
+  const glints = [[3, 8], [12, 5], [7, 15], [10, 10]] as const;
+  return sprite(16, 24, (P) => {
+    // The block of snow.
+    P.rect(1, 17, 14, 6, SNOW.base);
+    P.rect(1, 17, 14, 1, SNOW.light);
+    P.rect(1, 18, 3, 5, SNOW.light);
+    P.rect(12, 18, 3, 5, SNOW.dark);
+    P.rect(1, 22, 14, 1, SNOW.deep);
+    // The body.
+    P.ellipse(7, 14, 6, 3, ICE.dark);
+    P.ellipse(6, 13, 5, 2, ICE.base);
+    P.rect(2, 13, 4, 1, ICE.light);
+    // The raised wing, its feathers fanning back.
+    P.ellipse(4, 10, 4, 3, ICE.base);
+    P.ellipse(3, 9, 3, 2, ICE.light);
+    P.line(2, 10, 6, 12, ICE.dark);
+    P.line(3, 8, 7, 10, ICE.dark);
+    // The long neck, the head bowed forward, its beak.
+    for (const [x, y] of [[10, 13], [11, 12], [11, 11], [11, 10], [10, 9], [10, 8], [10, 7], [11, 6]] as const) {
+      P.rect(x, y, 2, 1, ICE.base);
+      P.px(x, y, ICE.light);
+    }
+    P.ellipse(12, 4, 2, 1, ICE.base);
+    P.px(11, 3, ICE.light);
+    P.rect(14, 5, 2, 1, ICE.dark);
+    P.px(12, 4, ICE.deep);
+  }, true, 1, (P) => {
+    const [x, y] = glints[frame % glints.length];
+    twinkle(P, x, y);
+    P.px(2, 12, '#ffffff');
+  });
+}
+
+/** A little skater, 7 x 10, facing right: a pompom hat, a scarf flying back, arms out, white skates. */
+const SKATER_ROWS = [
+  ['...w...', '..bbb..', '..ffe..', '.ssss..', 'hcccccH', '..ccc..', '..ccc..', '..l.l..', '..l.l..', '.kk.kk.'],
+  // Pushing: the legs apart.
+  ['...w...', '..bbb..', '..ffe..', '.ssss..', 'hcccccH', '..ccc..', '..ccc..', '..l.l..', '.l...l.', 'kk...kk'],
+];
+const SKATERS = [
+  { w: '#ffffff', b: CANDY.base, h: CANDY.base, H: CANDY.base, s: '#ffd84a', c: '#5c9fd6', f: SKIN, e: OUTLINE, l: '#5d4a5c', k: '#fffaf2' },
+  { w: '#ffffff', b: '#6cbf9e', h: '#6cbf9e', H: '#6cbf9e', s: '#ff9ec4', c: '#c9b0f0', f: SKIN, e: OUTLINE, l: '#5d4a5c', k: '#fffaf2' },
+];
+const RINK_FRAMES = RINK_FRAMES_COUNT;
+
+/** A lamppost at the back of the rink, its lantern lit. */
+function rinkLamp(P: Painter, x: number): void {
+  P.rect(x, 6, 2, 15, IRON);
+  P.rect(x, 6, 1, 15, IRON_LIGHT);
+  P.rect(x - 2, 20, 6, 1, IRON);
+  P.rect(x - 2, 1, 6, 1, IRON);
+  P.rect(x - 1, 2, 4, 4, C.glow);
+  P.rect(x - 1, 2, 1, 4, '#fff1c0');
+  P.rect(x - 2, 6, 6, 1, IRON);
+  P.rect(x - 1, 0, 4, 1, SNOW.light);
+}
+
+/** The little rink: a bank of snow, the ice, a low wooden barrier in front, two lampposts and a garland; two children skate round. */
+function skatingRink(frame: number): Sprite {
+  const cx = 24;
+  const cy = 30;
+  return sprite(48, 50, (P) => {
+    // The bank of snow and the ice inside it, lighter where it was swept.
+    P.ellipse(cx, cy + 1, 23, 17, SNOW.dark);
+    P.ellipse(cx, cy, 23, 17, SNOW.base);
+    P.ellipse(cx - 2, cy - 2, 20, 14, SNOW.light);
+    P.ellipse(cx, cy, 20, 14, ICE.dark);
+    P.ellipse(cx, cy - 1, 19, 13, ICE.base);
+    P.ellipse(cx - 4, cy - 4, 12, 7, ICE.light);
+    // The marks of the blades, round and round.
+    for (let i = 0; i < 40; i += 2) {
+      const a = (i / 40) * Math.PI * 2;
+      P.px(Math.round(cx + Math.cos(a) * 15), Math.round(cy + 1 + Math.sin(a) * 9), ICE.dark);
+    }
+    for (let i = 1; i < 30; i += 3) {
+      const a = (i / 30) * Math.PI * 2;
+      P.px(Math.round(cx + Math.cos(a) * 9), Math.round(cy + Math.sin(a) * 5), ICE.dark);
+    }
+    rinkLamp(P, 6);
+    rinkLamp(P, 40);
+    // The skaters, the one at the back first; each faces the way it goes.
+    const skaters = SKATERS.map((pal, i) => {
+      const a = ((frame / RINK_FRAMES) + i / 2) * Math.PI * 2;
+      return { pal, x: Math.round(cx + Math.cos(a) * 14) - 3, y: Math.round(cy + Math.sin(a) * 8), left: Math.sin(a) > 0.05 };
+    }).sort((p, q) => p.y - q.y);
+    for (const s of skaters) {
+      const rows = SKATER_ROWS[(frame >> 1) % 2].map((r) => (s.left ? [...r].reverse().join('') : r));
+      P.map(s.x, s.y - 9, rows, s.pal);
+    }
+    // The low barrier along the front, its posts.
+    for (let x = 4; x <= 44; x++) {
+      const t = (x - cx) / 21;
+      if (Math.abs(t) > 1) continue;
+      const y = Math.round(cy + 15 * Math.sqrt(1 - t * t));
+      if (y < cy + 5) continue;
+      P.rect(x, y - 2, 1, 3, C.wood);
+      P.px(x, y - 2, C.woodLight);
+      if (x % 6 === 0) P.rect(x, y - 4, 1, 5, C.woodDark);
+    }
+  }, true, 1, (P) => {
+    // The garland between the lampposts, its bulbs blinking in turn.
+    const bulbs = [C.gold, CANDY.base, '#7ad07a', C.blueLight];
+    for (let x = 9; x <= 39; x++) {
+      const y = 4 + Math.round(5 * Math.sin((Math.PI * (x - 9)) / 30));
+      P.px(x, y, '#7a6a6a');
+      if ((x - 9) % 3 === 1) {
+        const i = Math.floor((x - 9) / 3);
+        P.px(x, y + 1, (i + frame) % 4 === 0 ? '#ffffff' : bulbs[i % 4]);
+      }
+    }
+    P.rect(cx - 10, cy - 7, 5, 1, '#ffffff');
+    P.px(cx + 6, cy + 5, '#ffffff');
   });
 }

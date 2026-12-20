@@ -2565,15 +2565,74 @@ export function butterflySprite(colour: 0 | 1 | 2, frame: 0 | 1): Sprite {
 // GROUND
 // -----------------------------------------------
 
-/** Tiles of ground drawn around the map on every side (forest edge, no more flat colour past the map). */
+/** Tiles of ground drawn above and below the map (forest edge, no more flat colour past the map). */
 export const GROUND_MARGIN = 12;
+/**
+ * Tiles of ground drawn left and right of the map: wider, so a wide screen can step back further (docs/ferme.md 33).
+ * The tiles past GROUND_MARGIN get their details from their own seed: the ground nearer the farm stays as it was.
+ */
+export const GROUND_SIDE = 20;
 
-const GROUND = {
-  mown: [0xa0, 0xcc, 0x6c], mownLight: [0xb2, 0xd7, 0x7c], mownDark: [0x8e, 0xbb, 0x5e], clover: [0x98, 0xc8, 0x6e],
-  meadow: [0x80, 0xae, 0x58], meadowLight: [0x8f, 0xbb, 0x63], meadowDark: [0x6d, 0x9b, 0x4b], meadowShade: [0x78, 0xa6, 0x53],
-  forest: [0x4e, 0x7a, 0x44], forestLight: [0x5b, 0x88, 0x4d], forestDark: [0x40, 0x68, 0x3a],
-  water: [0x5c, 0x9f, 0xd6], waterDark: [0x4a, 0x86, 0xbd], mud: [0x8f, 0x6a, 0x44], mudLight: [0xa8, 0x83, 0x56],
-} as const;
+type Rgb = readonly [number, number, number];
+type GroundTone = 'mown' | 'mownLight' | 'mownDark' | 'clover' | 'meadow' | 'meadowLight' | 'meadowDark' | 'meadowShade' | 'forest' | 'forestLight' | 'forestDark' | 'water' | 'waterDark' | 'mud' | 'mudLight';
+/** A petal colour and the flower's heart. */
+type Flower = readonly [string, string];
+
+/**
+ * The colours of the ground and of its details: the spring look below, the ambiances' in farmArtAmbiance.ts
+ * (docs/ferme.md 34). An ambiance only changes colours: every detail stays where it is, drawn by the same seed.
+ */
+export interface GroundLook {
+  tones: Record<GroundTone, Rgb>;
+  road: Record<'base' | 'light' | 'dark' | 'rim', Rgb>;
+  /** The four little flowers of the farm's grass, and the two of the meadow. */
+  flowers: readonly [Flower, Flower, Flower, Flower];
+  meadowFlowers: readonly [Flower, Flower];
+  /** Bits of dirt on the farm's grass (light, dark), and its light blades. */
+  specks: readonly [string, string];
+  blade: string;
+  /** Tufts: dark and light; the farm's edge has two darks. */
+  meadowTuft: readonly [string, string];
+  edgeTuft: readonly [string, string, string];
+  forestSpecks: readonly [string, string];
+  forestTuft: readonly [string, string];
+  /** The forest's toadstool: cap, stem, spot. */
+  mushroom: readonly [string, string, string];
+  /** The stream's streaks and sparkles. */
+  waterStreak: string;
+  waterSpark: string;
+  /** Along the stream: pebbles (two greys), reeds (stalk, head). */
+  pebbles: readonly [string, string];
+  reeds: readonly [string, string];
+  /** The flat colour past the painted ground (farmScene). */
+  floor: string;
+}
+
+const FLOWER_HEART = '#f2c94c';
+
+export const SPRING_LOOK: GroundLook = {
+  tones: {
+    mown: [0xa0, 0xcc, 0x6c], mownLight: [0xb2, 0xd7, 0x7c], mownDark: [0x8e, 0xbb, 0x5e], clover: [0x98, 0xc8, 0x6e],
+    meadow: [0x80, 0xae, 0x58], meadowLight: [0x8f, 0xbb, 0x63], meadowDark: [0x6d, 0x9b, 0x4b], meadowShade: [0x78, 0xa6, 0x53],
+    forest: [0x4e, 0x7a, 0x44], forestLight: [0x5b, 0x88, 0x4d], forestDark: [0x40, 0x68, 0x3a],
+    water: [0x5c, 0x9f, 0xd6], waterDark: [0x4a, 0x86, 0xbd], mud: [0x8f, 0x6a, 0x44], mudLight: [0xa8, 0x83, 0x56],
+  },
+  road: { base: [0xc9, 0xa0, 0x6c], light: [0xd8, 0xb4, 0x80], dark: [0xb6, 0x8c, 0x5c], rim: [0xa2, 0x7b, 0x52] },
+  flowers: [['#ffc0d6', FLOWER_HEART], ['#fff6e0', FLOWER_HEART], ['#ffe27a', FLOWER_HEART], ['#d7c2ff', FLOWER_HEART]],
+  meadowFlowers: [['#fff6e0', FLOWER_HEART], ['#ffe27a', FLOWER_HEART]],
+  specks: ['#b8955f', '#a3814f'],
+  blade: '#bfe08a',
+  meadowTuft: ['#5c8a40', '#9cc46a'],
+  edgeTuft: ['#5f8f3e', '#6b9a45', '#a8d070'],
+  forestSpecks: ['#7a6a3a', '#8f7a44'],
+  forestTuft: ['#355a31', '#5f8f4f'],
+  mushroom: ['#d9534f', '#f3e9d8', '#ffffff'],
+  waterStreak: C.waterLight,
+  waterSpark: '#ffffff',
+  pebbles: ['#c9c1b4', '#a59d90'],
+  reeds: ['#5f8a3a', '#7a4f2e'],
+  floor: '#3f6b35',
+};
 
 /** A repeatable pseudo-random value in [0, 1) for a grid point. */
 function hash2(x: number, y: number, seed: number): number {
@@ -2598,14 +2657,22 @@ function noise(x: number, y: number, scale: number, seed: number): number {
 }
 
 /**
- * The whole ground with GROUND_MARGIN tiles of forest floor around the map; map tile (0, 0) is at pixel
- * (GROUND_MARGIN * TILE, GROUND_MARGIN * TILE). Mown grass on the farm, meadow outside, the farm's edge wobbling
+ * The whole ground with forest floor around the map, GROUND_SIDE tiles left and right, GROUND_MARGIN above and below;
+ * map tile (0, 0) is at pixel (GROUND_SIDE * TILE, GROUND_MARGIN * TILE). Mown grass on the farm, meadow outside, the farm's edge wobbling
  * like real grass, the stream with its banks, the old bridge, the village road up to the gate. `open`: the land drawn as
  * meadow (farmMap.isOpenLand); the rest is forest.
  */
-export function paintGround(owned: (x: number, y: number) => boolean, open: (x: number, y: number) => boolean, bridgeDone: boolean, gate: readonly [number, number]): HTMLCanvasElement {
+export function paintGround(
+  owned: (x: number, y: number) => boolean,
+  open: (x: number, y: number) => boolean,
+  bridgeDone: boolean,
+  gate: readonly [number, number],
+  look: GroundLook = SPRING_LOOK,
+): HTMLCanvasElement {
+  const GROUND = look.tones;
   const M = GROUND_MARGIN * TILE;
-  const width = MAP_W * TILE + 2 * M;
+  const MX = GROUND_SIDE * TILE;
+  const width = MAP_W * TILE + 2 * MX;
   const height = MAP_H * TILE + 2 * M;
   const c = canvas(width, height);
   const g = c.getContext('2d')!;
@@ -2619,11 +2686,12 @@ export function paintGround(owned: (x: number, y: number) => boolean, open: (x: 
   const data = image.data;
   for (let py = 0; py < height; py++) {
     for (let px = 0; px < width; px++) {
-      const wx = px - M;
+      const wx = px - MX;
       const wy = py - M;
       const tx = Math.floor(wx / TILE);
       const ty = Math.floor(wy / TILE);
-      const h = hash2(px, py, 7);
+      // Seeded as when the ground was GROUND_MARGIN wide on every side: the speckles near the farm stay where they were.
+      const h = hash2(wx + M, py, 7);
       let col: readonly number[];
       if (water(tx, ty)) {
         const lx = wx - tx * TILE;
@@ -2658,7 +2726,7 @@ export function paintGround(owned: (x: number, y: number) => boolean, open: (x: 
   const lot1 = mulberry32(21);
   const dot = (x: number, y: number, w: number, hh: number, col: string) => {
     g.fillStyle = col;
-    g.fillRect(x + M, y + M, w, hh);
+    g.fillRect(x + MX, y + M, w, hh);
   };
   const tuft = (x: number, y: number, tall: number, dark: string, light: string) => {
     dot(x, y - tall + 1, 1, tall, dark);
@@ -2666,121 +2734,127 @@ export function paintGround(owned: (x: number, y: number) => boolean, open: (x: 
     dot(x + 1, y - tall + 3, 1, tall - 2, dark);
     dot(x, y - tall + 1, 1, 1, light);
   };
-  const flower = (x: number, y: number, petal: string) => {
+  const flower = (x: number, y: number, [petal, heart]: Flower) => {
     dot(x, y - 1, 1, 1, petal);
     dot(x - 1, y, 1, 1, petal);
     dot(x + 1, y, 1, 1, petal);
     dot(x, y + 1, 1, 1, petal);
-    dot(x, y, 1, 1, '#f2c94c');
+    dot(x, y, 1, 1, heart);
   };
-  const FLOWERS = ['#ffc0d6', '#fff6e0', '#ffe27a', '#d7c2ff'];
+  const FLOWERS = look.flowers;
   // Lot 1's ground first, then the rows of the south with their own seed: lot 1's details stay where they always were.
   const south = mulberry32(22);
   for (let ty = -GROUND_MARGIN; ty < MAP_H + GROUND_MARGIN; ty++) {
     const r = ty < OPEN_ROWS + GROUND_MARGIN ? lot1 : south;
-    for (let tx = -GROUND_MARGIN; tx < MAP_W + GROUND_MARGIN; tx++) {
-      const X = tx * TILE;
-      const Y = ty * TILE;
-      const at = () => [X + 2 + Math.floor(r() * 12), Y + 3 + Math.floor(r() * 11)] as const;
-      if (water(tx, ty)) {
-        for (let i = 0; i < 2; i++) {
-          const [x, y] = at();
-          dot(x, y, 3, 1, C.waterLight);
-        }
-        if (r() < 0.3) dot(X + 4 + Math.floor(r() * 8), Y + 4 + Math.floor(r() * 8), 1, 1, '#ffffff');
-        continue;
+    for (let tx = -GROUND_MARGIN; tx < MAP_W + GROUND_MARGIN; tx++) detail(tx, ty, r);
+  }
+  // The wider forest of the sides (docs/ferme.md 33), with its own seed.
+  const sides = mulberry32(23);
+  for (let ty = -GROUND_MARGIN; ty < MAP_H + GROUND_MARGIN; ty++) {
+    for (let tx = -GROUND_SIDE; tx < MAP_W + GROUND_SIDE; tx++) if (tx < -GROUND_MARGIN || tx >= MAP_W + GROUND_MARGIN) detail(tx, ty, sides);
+  }
+
+  paintRoad(g, gate, MX, look.road);
+  paintBridge(dot, bridgeDone);
+  return c;
+
+  /** One tile's details, drawn with the seed r. */
+  function detail(tx: number, ty: number, r: () => number): void {
+    const X = tx * TILE;
+    const Y = ty * TILE;
+    const at = () => [X + 2 + Math.floor(r() * 12), Y + 3 + Math.floor(r() * 11)] as const;
+    if (water(tx, ty)) {
+      for (let i = 0; i < 2; i++) {
+        const [x, y] = at();
+        dot(x, y, 3, 1, look.waterStreak);
       }
-      const region = regionOfTile(tx, ty);
-      if (region === 'mown') {
-        if (r() < 0.16) {
-          const petal = FLOWERS[Math.floor(r() * FLOWERS.length)];
-          const [x, y] = at();
-          flower(x, y, petal);
-          if (r() < 0.6) flower(x + 3 - Math.floor(r() * 7), y + 3, petal);
-        }
-        if (r() < 0.12) {
-          const [x, y] = at();
-          dot(x, y, 2, 1, '#b8955f');
-          dot(x + 1, y + 1, 1, 1, '#a3814f');
-        }
-        for (let i = 0; i < 2; i++) {
-          const [x, y] = at();
-          dot(x, y, 1, 2, '#bfe08a');
-        }
-      } else if (region === 'meadow') {
-        for (let i = 0; i < 3; i++) {
-          const [x, y] = at();
-          tuft(x, y, 3 + Math.floor(r() * 2), '#5c8a40', '#9cc46a');
-        }
-        if (r() < 0.08) {
-          const [x, y] = at();
-          flower(x, y, r() < 0.5 ? '#fff6e0' : '#ffe27a');
-        }
-        // Taller grass all along the farm's edge, on the meadow side.
-        const edges: [number, number, (i: number) => [number, number]][] = [
-          [tx, ty - 1, (i) => [X + i, Y + 4]], [tx, ty + 1, (i) => [X + i, Y + 14]],
-          [tx - 1, ty, (i) => [X + 3, Y + i]], [tx + 1, ty, (i) => [X + 12, Y + i]],
-        ];
-        for (const [nx, ny, spot] of edges) {
-          if (!inMap(nx, ny) || !owned(nx, ny) || water(nx, ny)) continue;
-          for (let i = 1 + Math.floor(r() * 3); i < TILE - 1; i += 3 + Math.floor(r() * 5)) {
-            if (r() < 0.25) continue;
-            const [x, y] = spot(i);
-            tuft(x, y + Math.floor(r() * 4) - 1, 4 + Math.floor(r() * 3), r() < 0.5 ? '#5f8f3e' : '#6b9a45', '#a8d070');
-          }
-        }
-      } else {
-        for (let i = 0; i < 5; i++) {
-          const [x, y] = at();
-          dot(x, y, 1 + Math.floor(r() * 2), 1, r() < 0.5 ? '#7a6a3a' : '#8f7a44');
-        }
-        for (let i = 0; i < 2; i++) {
-          const [x, y] = at();
-          tuft(x, y, 4, '#355a31', '#5f8f4f');
-        }
-        if (r() < 0.04) {
-          const [x, y] = at();
-          dot(x, y, 3, 1, '#d9534f');
-          dot(x + 1, y - 1, 1, 1, '#d9534f');
-          dot(x + 1, y + 1, 1, 2, '#f3e9d8');
-          dot(x, y, 1, 1, '#ffffff');
+      if (r() < 0.3) dot(X + 4 + Math.floor(r() * 8), Y + 4 + Math.floor(r() * 8), 1, 1, look.waterSpark);
+      return;
+    }
+    const region = regionOfTile(tx, ty);
+    if (region === 'mown') {
+      if (r() < 0.16) {
+        const petal = FLOWERS[Math.floor(r() * FLOWERS.length)];
+        const [x, y] = at();
+        flower(x, y, petal);
+        if (r() < 0.6) flower(x + 3 - Math.floor(r() * 7), y + 3, petal);
+      }
+      if (r() < 0.12) {
+        const [x, y] = at();
+        dot(x, y, 2, 1, look.specks[0]);
+        dot(x + 1, y + 1, 1, 1, look.specks[1]);
+      }
+      for (let i = 0; i < 2; i++) {
+        const [x, y] = at();
+        dot(x, y, 1, 2, look.blade);
+      }
+    } else if (region === 'meadow') {
+      for (let i = 0; i < 3; i++) {
+        const [x, y] = at();
+        tuft(x, y, 3 + Math.floor(r() * 2), ...look.meadowTuft);
+      }
+      if (r() < 0.08) {
+        const [x, y] = at();
+        flower(x, y, look.meadowFlowers[r() < 0.5 ? 0 : 1]);
+      }
+      // Taller grass all along the farm's edge, on the meadow side.
+      const edges: [number, number, (i: number) => [number, number]][] = [
+        [tx, ty - 1, (i) => [X + i, Y + 4]], [tx, ty + 1, (i) => [X + i, Y + 14]],
+        [tx - 1, ty, (i) => [X + 3, Y + i]], [tx + 1, ty, (i) => [X + 12, Y + i]],
+      ];
+      for (const [nx, ny, spot] of edges) {
+        if (!inMap(nx, ny) || !owned(nx, ny) || water(nx, ny)) continue;
+        for (let i = 1 + Math.floor(r() * 3); i < TILE - 1; i += 3 + Math.floor(r() * 5)) {
+          if (r() < 0.25) continue;
+          const [x, y] = spot(i);
+          tuft(x, y + Math.floor(r() * 4) - 1, 4 + Math.floor(r() * 3), r() < 0.5 ? look.edgeTuft[0] : look.edgeTuft[1], look.edgeTuft[2]);
         }
       }
-      // Pebbles and reeds on land along the stream.
-      const touchesWater = water(tx - 1, ty) || water(tx + 1, ty) || water(tx, ty - 1) || water(tx, ty + 1);
-      if (touchesWater) {
-        const side = water(tx + 1, ty) ? [X + 13, Y] : water(tx - 1, ty) ? [X + 1, Y] : water(tx, ty + 1) ? [X, Y + 13] : [X, Y + 1];
-        const alongX = water(tx, ty + 1) || water(tx, ty - 1);
-        for (let i = 0; i < 3; i++) {
-          const k = 2 + Math.floor(r() * 12);
-          const [x, y] = alongX ? [side[0] + k, side[1]] : [side[0], side[1] + k];
-          dot(x, y, 2, 1, r() < 0.5 ? '#c9c1b4' : '#a59d90');
-        }
-        if (r() < 0.7) {
-          const k = 2 + Math.floor(r() * 11);
-          const [x, y] = alongX ? [side[0] + k, side[1] + 2] : [side[0], side[1] + k + 2];
-          for (const dx of [0, 2]) {
-            dot(x + dx, y - 4, 1, 5, '#5f8a3a');
-            dot(x + dx, y - 6, 1, 2, '#7a4f2e');
-          }
+    } else {
+      for (let i = 0; i < 5; i++) {
+        const [x, y] = at();
+        dot(x, y, 1 + Math.floor(r() * 2), 1, r() < 0.5 ? look.forestSpecks[0] : look.forestSpecks[1]);
+      }
+      for (let i = 0; i < 2; i++) {
+        const [x, y] = at();
+        tuft(x, y, 4, ...look.forestTuft);
+      }
+      if (r() < 0.04) {
+        const [x, y] = at();
+        dot(x, y, 3, 1, look.mushroom[0]);
+        dot(x + 1, y - 1, 1, 1, look.mushroom[0]);
+        dot(x + 1, y + 1, 1, 2, look.mushroom[1]);
+        dot(x, y, 1, 1, look.mushroom[2]);
+      }
+    }
+    // Pebbles and reeds on land along the stream.
+    const touchesWater = water(tx - 1, ty) || water(tx + 1, ty) || water(tx, ty - 1) || water(tx, ty + 1);
+    if (touchesWater) {
+      const side = water(tx + 1, ty) ? [X + 13, Y] : water(tx - 1, ty) ? [X + 1, Y] : water(tx, ty + 1) ? [X, Y + 13] : [X, Y + 1];
+      const alongX = water(tx, ty + 1) || water(tx, ty - 1);
+      for (let i = 0; i < 3; i++) {
+        const k = 2 + Math.floor(r() * 12);
+        const [x, y] = alongX ? [side[0] + k, side[1]] : [side[0], side[1] + k];
+        dot(x, y, 2, 1, r() < 0.5 ? look.pebbles[0] : look.pebbles[1]);
+      }
+      if (r() < 0.7) {
+        const k = 2 + Math.floor(r() * 11);
+        const [x, y] = alongX ? [side[0] + k, side[1] + 2] : [side[0], side[1] + k + 2];
+        for (const dx of [0, 2]) {
+          dot(x + dx, y - 4, 1, 5, look.reeds[0]);
+          dot(x + dx, y - 6, 1, 2, look.reeds[1]);
         }
       }
     }
   }
-
-  paintRoad(g, gate);
-  paintBridge(dot, bridgeDone);
-  return c;
 }
-
-const ROAD = { base: [0xc9, 0xa0, 0x6c], light: [0xd8, 0xb4, 0x80], dark: [0xb6, 0x8c, 0x5c], rim: [0xa2, 0x7b, 0x52] } as const;
 
 /**
  * The village road: a dirt track with wobbling edges and two wheel ruts, coming up from the south edge of the forest
  * to the farm's gate, where it widens into a small yard for the villagers who wait. Painted over the grass details
  * so no tuft grows in it.
  */
-function paintRoad(g: CanvasRenderingContext2D, gate: readonly [number, number]): void {
+function paintRoad(g: CanvasRenderingContext2D, gate: readonly [number, number], MX: number, ROAD: GroundLook['road']): void {
   const M = GROUND_MARGIN * TILE;
   const centre = gate[0] * TILE + 8;
   const yard = { y: gate[1] * TILE + 9, rx: 27, ry: 7.5 };
@@ -2788,7 +2862,7 @@ function paintRoad(g: CanvasRenderingContext2D, gate: readonly [number, number])
   const left = centre - yard.rx - 3;
   const width = 2 * (yard.rx + 3);
   const height = (MAP_H + GROUND_MARGIN) * TILE - top;
-  const image = g.getImageData(left + M, top + M, width, height);
+  const image = g.getImageData(left + MX, top + M, width, height);
   const data = image.data;
   for (let py = 0; py < height; py++) {
     for (let px = 0; px < width; px++) {
@@ -2809,12 +2883,12 @@ function paintRoad(g: CanvasRenderingContext2D, gate: readonly [number, number])
       data[i + 2] = col[2];
     }
   }
-  g.putImageData(image, left + M, top + M);
+  g.putImageData(image, left + MX, top + M);
   // A few pebbles in the dust.
   const r = mulberry32(41);
   for (let y = yard.y + 8; y < top + height - 4; y += 6 + Math.floor(r() * 10)) {
     g.fillStyle = r() < 0.5 ? '#e6d6b8' : '#9c8a70';
-    g.fillRect(centre - 3 + Math.floor(r() * 7) + M, y + M, 1, r() < 0.3 ? 2 : 1);
+    g.fillRect(centre - 3 + Math.floor(r() * 7) + MX, y + M, 1, r() < 0.3 ? 2 : 1);
   }
 }
 
@@ -3007,9 +3081,9 @@ export function artBoard(): HTMLElement {
   ], 4);
   section('Animaux (repos / geste)', (['chicken', 'cow', 'sheep', 'pig', 'bee', 'goat', 'duck', 'rabbit'] as const).flatMap((id): [Sprite, string][] => [[animalSprite(id, 0), id], [animalSprite(id, 1), `${id} 1`]]), 4);
   section('Grands projets', [
-    ...(['candyCane', 'snowman', 'christmasTree', 'sleigh', 'christmasChalet', 'schoolBell', 'fishingPond', 'hallCart'] as const).map((id): [Sprite, string] => [objectSprite(id, 'face'), id]),
+    ...(['candyCane', 'snowman', 'christmasTree', 'sleigh', 'christmasChalet', 'schoolBell', 'iceLantern', 'igloo', 'iceSwan', 'skatingRink', 'fishingPond', 'hallCart'] as const).map((id): [Sprite, string] => [objectSprite(id, 'face'), id]),
     [objectSprite('sleigh', 'profile'), 'traîneau profil'], [objectSprite('hallCart', 'profile'), 'charrette profil'],
-    [breedSprite('christmasSheep', 0), 'mouton de Noël'], [breedSprite('christmasSheep', 1), 'geste'],
+    [breedSprite('christmasSheep', 0), 'mouton de Noël'], [breedSprite('christmasSheep', 1), 'geste'], [breedSprite('bonnetHen', 0), 'poule à bonnet'], [breedSprite('bonnetHen', 1), 'geste'],
     ...(['perch', 'trout', 'crayfish', 'goldenFish'] as const).map((id): [Sprite, string] => [fishIcon(id), id]),
     ...(['fishPie', 'troutGalette', 'crayfishOmelette'] as const).map((id): [Sprite, string] => [itemIcon(id), id]), [floatSprite(), 'bouchon'],
   ], 4);

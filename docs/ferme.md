@@ -1933,3 +1933,167 @@ Mesure (Accro++, graines 1 à 4, nouveaux trésors dès le 08/01) : trouvés en 
 5,5 en mars, 2,5 en avril, 3 en mai** ; album complet **10/05, 18/05, 19/05, 21/05** (niv. 50 les 11-13/05) ; les
 derniers sont le style étoilé, le style arc-en-ciel et le mouton arc-en-ciel. `NO_TREASURE_LEVEL=1` rejoue l'avant.
 farm-check : 186 vérifications (2 nouvelles : chaque trésor attend son niveau, les légendaires en dernier).
+
+## 31. La patinoire et des grands projets deux fois plus longs (demande de Flo du 20/12, codé le 20/12, non commité, pas joué sur téléphone)
+
+Le 20/12 (jour 36), Eloise est **niv. 22** et a **fini le marché de Noël et l'école**, ouverts pour elle le 12/12 :
+deux projets en 8 jours au plus. Le simulateur Accro++ mettait 8 jours pour le marché seul et 11 pour l'école : sur
+les projets, elle va **environ deux fois plus vite** que lui (ses réserves d'œufs, de laine et de truffes règlent des
+étapes entières d'un coup). Ses niveaux, eux, suivent la prévision. Sans rien faire, elle n'avait plus aucun projet
+jusqu'à la halle (niv. 24, vers le 26/12). Flo : « go patinoire, ×2 sur halle et lac et les suivants ».
+
+### La patinoire (Jules, `rink`)
+
+Saison du **15/12 au 31/01**, niv. 20 ; comme le marché, **une fois ouverte elle reste ouverte jusqu'au bout** : rien
+ne force à la finir à temps (Flo l'a demandé). Seulement des produits d'un niveau 20 (farm-check le vérifie), surtout
+à long minuteur, peu de rouet ni de couture (voir plus bas). 180 000 Éloisettes, 14 200 XP au total.
+
+| étape | demande | gagne |
+|---|---|---|
+| Déblayer la neige | pain 80, omelette aux truffes 50, jus de carotte 60 | 2 colis |
+| Des patins pour tout le monde | tapis de laine 25, chaussons 40, moutons de feutre 20, laine 250 | 4 lanternes de glace |
+| La buvette chaude | tarte potiron 30, tarte aux pommes 40, bonbons au miel 50, crème 60, œufs 350 | igloo, 4 sabliers |
+| Les guirlandes lumineuses | sucres d’orge 40, pelotes 30, coussins 6, miel 80, truffes 120 | cygne de glace, 2 colis |
+| La grande soirée sur la glace | pulls 10, écharpes 15, fraisiers 30, glaces cerise 40, fromages de chèvre 40, plumes 150 | **Petite patinoire**, **Poule à bonnet**, 3 colis, 6 engrais |
+
+Dessins (farmArtProjects.ts, fin du fichier) : **Lanterne de glace** 1 × 1 (bougie qui luit la nuit), **Igloo** 2 × 2
+(tunnel éclairé), **Cygne de glace** 1 × 1 (un reflet qui court, 4 images), **Petite patinoire** 3 × 3 (berge de
+neige, glace, barrière en bois, deux lampadaires et une guirlande qui clignote, **deux enfants qui patinent en rond**,
+16 images à 180 ms). Toutes vues pareilles de tous les côtés. **Poule à bonnet** (farmArtAnimals.ts, `bonnetHen`) :
+la poule blanche avec un bonnet rouge à pompon à la place de la crête et une écharpe bleue ; légendaire, hors album
+comme le Mouton de Noël.
+
+**Moins de fil (20/12).** Eloise râle sur le fil à la Filature (2 copies au niv. 22, la 3e au niv. 25) : l'étape 4
+demandait 8 tissus (24 fils, 8 × 3 h de Filature), remplacés par 40 sucres d'orge (Confiserie). La patinoire garde
+30 pelotes, 6 coussins, 10 pulls et 15 écharpes.
+
+### Les projets suivants ×2
+
+Halle, lac, fête foraine, Chandeleur, gare, chasse aux œufs, château, concours : **objets ×2 et XP ×2** (la même XP
+par objet donné). Deux exceptions, trouvées à la mesure :
+
+- **Le rouet et la machine à coudre ×1,5 seulement** (pelotes, fil, tissu, fil angora, écharpes, coussins, pulls,
+  peluches, ponchos, éventails, robes de bal). Une seule chaîne de machines à longs minuteurs : doublée, elle faisait
+  des murs (la dernière étape de la halle attendait **25 jours** ses pulls dans le simulateur).
+- **Éloisettes ×2 sauf pour la halle et le lac**, qui gardent les leurs (300 000 et 530 000) : elles étaient déjà
+  calées sur le surplus d'Accro++. Doublées, les deux projets attendaient des semaines **l'argent**, et plus les
+  objets. Les projets 31-50 demandent peu d'Éloisettes : eux sont doublés.
+
+Sans l'XP ×2, le niv. 45 arrivait deux semaines plus tard : les projets mangent des produits qui seraient allés aux
+commandes.
+
+### MESURE (simulateur Accro++, graines 1 à 4 ; `STAGE_LOG=1` affiche la fin de chaque étape et l'objet arrivé en dernier)
+
+| | avant | après |
+|---|---|---|
+| niv. 30 | 11-12/01 | 14-15/01 |
+| niv. 40 | 17-18/02 | 19-21/02 |
+| niv. 45 | 22-24/03 | 22-23/03 |
+| **niv. 50** | **11-13/05** | **11-14/05** |
+| patinoire finie | — | j48,8-53,7 (le simulateur fait l'école en même temps) |
+| halle finie | j50,5-53,3 | j63,3-73,5 |
+| lac fini | j67,9-73,6 | j90,3-91,6 |
+| fête foraine · Chandeleur · gare | j70 · j70 · j91 | j81-83 · j79-81 · j100-104 |
+| château · concours | j123 · j172 | j142-146 · j181-201 |
+
+Pour Eloise (deux fois plus rapide que le simulateur sur les projets, une estimation) : patinoire vers le 28-30/12,
+halle vers le 10/01, lac vers la fin janvier, la Chandeleur à partir du 20/01 par-dessus.
+
+farm-check : **190** vérifications (4 nouvelles : saison de la patinoire, ouverture le 20/12 puis encore ouverte en
+février, ses décos et sa poule, des objets d'un niveau 20).
+
+## 32. Revendre les décorations (demande d'Eloise du 20/12, codé le 20/12, non commité, pas joué sur téléphone)
+
+Eloise a besoin d'Éloisettes et veut revendre des décos. Fait :
+
+- **Prix de revente = la moitié du prix de la Boutique** (`DECOR_SELL_SHARE` 0,5 dans farmMap.ts, arrondi en
+  dessous, 1 au moins), comme le marchand qui paie la moitié de la valeur des produits. Une déco reçue (trésor,
+  projet, colis) se revend au même prix qu'une achetée. Jamais une source de gain : racheter coûte le double.
+- **Où** : en mode Aménager, une déco touchée montre « Vendre » à côté de « Ranger » ; une déco rangée se vend
+  depuis la Boutique (toucher sa carte, puis « Vendre » à côté de « Poser »), une seule ou toutes celles en réserve.
+  Toujours une fenêtre de confirmation qui dit le montant (« Garder » pour annuler).
+- Ce qui est posé dessus (pot sur une barrière, lanterne...) n'est pas vendu : il part dans les décos rangées.
+- Seules les décos se vendent (ni machines, ni enclos, ni arbres, ni boîte aux lettres, ni charrettes).
+- Une déco de grand projet vendue avant la fin de son projet ne se rachète pas avant : la fenêtre le dit
+  (`canBuyBack`). Les autres se rachètent toujours (trésors : dès qu'ils sont dans l'album).
+- La vente ne compte pas comme Éloisettes gagnées (médailles et quêtes comptent le travail de la ferme). Le charme
+  baisse naturellement, la déco n'étant plus sur la carte.
+- La barre de boutons sous l'objet passe sur deux lignes si l'écran est trop étroit (5 boutons sur une déco à
+  styles, 4 à moins de ~380 px) au lieu de sortir de l'écran.
+
+farm-check : **195** vérifications (5 nouvelles : prix de revente, vente depuis la carte avec ce qui est posé
+dessus, pas deux fois ni une machine, vente depuis la réserve, rachat possible ou non).
+
+## 33. Dézoomer plus loin (demande de Flo du 20/12, codé le 20/12, non commité, pas joué sur téléphone)
+
+La ferme fait maintenant 24 × 72 cases : la vue d'ensemble n'en montrait plus qu'un bout.
+
+- **Zoom le plus lointain 26 → 34 cases** sur le petit côté de l'écran (`ZOOM_TILES.farthest`), et le bouton « Vue
+  d'ensemble » va à **26 au lieu de 22**. Sur un téléphone en portrait, une ferme qui va jusqu'en bas tient entière.
+  La limite « jamais au-delà de la forêt peinte » reste : une petite ferme s'arrête plus tôt.
+- **La forêt des côtés passe de 12 à 20 cases** (`GROUND_SIDE` ; 12 au-dessus et en dessous, `GROUND_MARGIN`) :
+  sur un écran large (PC, tablette en paysage), c'était elle qui bloquait déjà à ~26. Les 8 colonnes ajoutées ont
+  **leur propre graine** (sol : `mulberry32(23)`, arbres et fougères : `mulberry32(79)`) et le grain du sol garde ses
+  anciennes coordonnées : aucun arbre, aucune fleur, aucune touffe ne bouge sur la ferme d'Eloise.
+- **Calage net** : au repos, le zoom se cale sur une échelle où un pixel du dessin fait un nombre entier de pixels
+  d'écran. Sur un écran à 1 pixel par point, la plus lointaine nette était à 28 cases (2 pixels) et le zoom y
+  revenait : au-delà de la dernière échelle nette, la vue reste maintenant où on l'a mise (un peu moins nette).
+
+Coût : le sol mis en cache passe de 768 × 1 536 à 1 024 × 1 536 pixels, ~200 arbres de plus hors de l'écran (non
+dessinés). Captures téléphone 390 × 844, PC 1 600 × 900, tablette 1 180 × 820 : pas de couture visible.
+
+## 34. Les ambiances, et Noël (demande de Flo du 20/12, tout validé, codé le 20/12, non commité, pas joué sur téléphone)
+
+Flo veut pouvoir changer l'ambiance de la ferme (sol, arbres...), avec une ambiance de Noël à débloquer et d'autres
+plus tard. **Décisions de Flo** : des ambiances **en lot** (pas sol et arbres au choix séparément) ; Noël est
+**offert à qui a fini le marché de Noël** ; la neige va **partout**, la ferme comprise ; les sources proposées pour les
+suivantes conviennent (voir plus bas).
+
+### Ce qu'une ambiance habille
+
+Le sol (herbe de la ferme, prairie, sol de forêt, ruisseau, route), les arbres sauvages, fougères et rochers, la friche
+encore sur la ferme (ronces, souches, rochers : des obstacles), et ce qui vole (papillons ou flocons). **Jamais** ce que
+la joueuse a posé : cultures, bâtiments (ils ont leurs styles), barrières, décos, arbres fruitiers. La mare de pêche
+reste liquide. Une ambiance à la fois, choisie dans le menu **⋯ > Ambiance** (fiche comme celle des styles : une
+grande vignette, une tuile par ambiance, « Choisir cette ambiance »).
+
+### Le code
+
+- `data/ambiances.ts` : le catalogue (`AMBIANCES`, id, nom, une ligne, le grand projet qui l'offre).
+- `farmAmbiance.ts` : `ownsAmbiance` (calculé : le projet est fini, rien à tenir à jour), `currentAmbiance` (le choix,
+  s'il est toujours possédé, sinon le printemps), `wearAmbiance`, et l'annonce une seule fois (`ambiancesSeen`).
+- Sauvegarde : `ambiance?` et `ambiancesSeen?`, absents pour le printemps et les vieilles sauvegardes ; une valeur
+  inconnue est jetée.
+- `farmArt.ts` : le sol prend un `GroundLook` (toutes ses couleurs, celles des détails, de la route et du fond).
+  **Une ambiance ne change que les couleurs** : chaque fleur, touffe ou caillou reste à sa place, tiré par la même
+  graine. `SPRING_LOOK` reprend exactement les couleurs d'avant.
+- `farmArtAmbiance.ts` : le look de Noël, `snowy()` (la neige posée sur n'importe quel dessin : trois rangs de blanc
+  et un d'ombre sous chaque bord du contour qui regarde le ciel, et les verts clairs des feuillages tournent à la
+  neige), les sapins à guirlande, la lueur des ampoules, la vignette de la fiche.
+- `farmScene.ts` : le sol repeint au changement d'ambiance (la clé de terrain de farmScreen la contient), flocons à la
+  place des papillons, ruisseau sans reflets mouvants quand il est gelé, guirlandes qui luisent la nuit.
+
+### Noël
+
+Neige tassée et blanche sur la ferme, plus profonde et plus bleue dans la prairie (la limite de la ferme et les
+terrains à vendre se lisent toujours), ombre bleutée sous la forêt ; cristaux de glace et brins de houx à la place
+des fleurs ; herbes sèches qui dépassent ; ruisseau gelé aux berges enneigées ; route de neige tassée ; arbres,
+fougères, rochers, ronces et souches enneigés. **Deux sapins sur trois de la lisière** (à 3 cases de la terre
+ouverte) portent une guirlande de 4 couleurs ; la nuit, chaque ampoule luit et respire doucement (un souffle en
+~6 s, rien ne clignote). **Flocons** sur toute la vue (un pour 7 cases carrées, 600 au plus), qui descendent en
+dérivant, calés sur le monde (ils ne glissent pas quand on déplace la vue) ; aucun en mouvement réduit.
+
+**Arrivée** : quand le marché est fini (ou s'il l'était déjà, comme pour Eloise), Mme Pivoine le dit une fois :
+« Faire tomber la neige ! » la met tout de suite, « Plus tard » la laisse dans le menu.
+
+### Les suivantes (sources validées par Flo, rien de codé)
+
+Automne (Boutique, en Éloisettes), Cerisiers (trésor rare des colis de Gaston), Été / Provence (niveau ou grand
+projet), Forêt enchantée (légendaire : colis ou dernier projet). Chacune = un `GroundLook`, l'habillage des arbres
+sauvages et ce qui vole ; « Suivre les saisons » possible une fois les quatre saisons dessinées. Les sources autres
+qu'un projet demandent d'ajouter la possession (achat, album) à `ownsAmbiance`.
+
+farm-check : **203** vérifications (8 nouvelles : printemps seul au départ, Noël refusé avant le marché, possédé et
+annoncé une fois après, porté puis gardé à la sauvegarde, retour au printemps, une ambiance plus possédée n'est pas
+portée, valeur inconnue jetée, chaque ambiance vient d'un vrai projet). Captures téléphone de jour, de nuit, de près,
+de loin et de la fiche : `tools/drive.mjs`.

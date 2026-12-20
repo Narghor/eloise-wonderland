@@ -1,17 +1,18 @@
 import { el } from '../../dom';
-import { playThunk } from '../casino/fx/sound';
+import { playCoinLand, playThunk } from '../casino/fx/sound';
 import { placeable } from './data/placeables';
 import { skin, skinsOf } from './data/skins';
 import { chosenSkin, lockedSkin, nextSkin, restyleRun, skinOf } from './farmJoins';
 import { unlockText } from './farmProgress';
-import type { PlaceableId } from './data/types';
+import type { DecorId, PlaceableId } from './data/types';
 import { spriteImage, uiIcon } from './farmArt';
 import type { FarmDialogs } from './farmDialogs';
 import type { FarmHud } from './farmHud';
 import { styleCard } from './farmStylePicker';
 import { hasStyles } from './farmStyles';
 import {
-  buyAndPlace, buyRefusal, canMove, canPerch, canStand, canStore, carriedBy, footprint, freePerchNear, freeSpotNear, moveObject, perchAt, storeObject,
+  buyAndPlace, buyRefusal, canBuyBack, canMove, canPerch, canStand, canStore, carriedBy, decorSellPrice, footprint, freePerchNear, freeSpotNear, moveObject,
+  perchAt, sellObject, sellStored, storeObject,
 } from './farmMap';
 
 /** After a decoration sat on a support, the next free support within this many tiles gets the next ghost. */
@@ -203,6 +204,8 @@ export class FarmEditor {
       const leave = el('button', { class: 'farm-btn is-ghost', type: 'button' }, spriteImage(uiIcon('cross'), 2), this.placedInRow > 0 ? 'Fini' : 'Annuler');
       leave.addEventListener('click', () => this.exit());
       buttons.unshift(leave);
+      // A decoration waiting in the store may also be sold from here, without placing it first.
+      if (this.storedCount(this.placing) > 0) buttons.push(this.sellButton(() => this.sellFromStore()));
       const ok = el('button', { class: 'farm-btn', type: 'button', ...(this.ghostFits(ghost) ? {} : { disabled: '' }) }, spriteImage(uiIcon('check'), 2), this.storedCount(this.placing) > 0 ? 'Poser' : 'Acheter');
       ok.addEventListener('click', () => this.place());
       buttons.push(ok);
@@ -222,6 +225,7 @@ export class FarmEditor {
           host.commit();
         });
         buttons.push(store);
+        buttons.push(this.sellButton(() => this.sellPlaced(object)));
       }
       if (object && hasStyles(object.type)) buttons.push(this.styleCardButton(object, ghost));
       const ok = el('button', { class: 'farm-btn', type: 'button' }, spriteImage(uiIcon('check'), 2), 'OK');
@@ -233,6 +237,72 @@ export class FarmEditor {
     this.tools.style.top = '0';
     this.tools.addEventListener('pointerdown', (e) => e.stopPropagation());
     host.overlay.append(this.tools);
+  }
+
+  private sellButton(act: () => void): HTMLElement {
+    const sell = el('button', { class: 'farm-btn is-ghost', type: 'button' }, spriteImage(uiIcon('nut'), 2), 'Vendre');
+    sell.addEventListener('click', act);
+    return sell;
+  }
+
+  /** What the sale says about buying it again: a project's piece cannot be until its project is done. */
+  private buyBackLine(id: PlaceableId): string {
+    return canBuyBack(this.host.save, id) ? 'Tu pourras en racheter dans la Boutique.' : 'Attention : cette déco ne se rachète pas avant la fin de son projet.';
+  }
+
+  /** Sells the decoration selected on the map, once asked; what sits on it goes to the store. */
+  private sellPlaced(object: PlacedObject): void {
+    const { host } = this;
+    const p = placeable(object.type);
+    const nuts = decorSellPrice(object.type);
+    const carried = carriedBy(host.save, object);
+    const keep = carried ? ` Ce qui est posé dessus (${placeable(carried.type).name.toLowerCase()}) part dans tes décos rangées.` : '';
+    host.dialogs.choose(`Vendre : ${p.name} ?`, `Tu récupères ${nuts} Éloisettes, la moitié de son prix.${keep} ${this.buyBackLine(object.type)}`, [
+      {
+        label: `Vendre pour ${nuts} Éloisettes`,
+        act: () => {
+          if (!host.save.objects.includes(object)) return;
+          host.scene.ghost = null;
+          host.scene.selected = null;
+          const paid = sellObject(host.save, object);
+          if (paid === 0) return;
+          playCoinLand('small');
+          host.toast(`Vendu : ${p.name}, +${paid} Éloisettes.`);
+          this.renderTools();
+          host.commit();
+        },
+      },
+      { label: 'Garder', act: () => {}, ghost: true },
+    ]);
+  }
+
+  /** Sells one, or every, copy waiting in the store of the decoration being placed. */
+  private sellFromStore(): void {
+    const { host } = this;
+    const id = this.placing;
+    if (!id) return;
+    const p = placeable(id);
+    const stored = this.storedCount(id);
+    const each = decorSellPrice(id);
+    const sell = (count: number) => () => {
+      const paid = sellStored(host.save, id as DecorId, count);
+      if (paid === 0) return;
+      playCoinLand('small');
+      host.toast(`Vendu : ${count > 1 ? `${count} × ` : ''}${p.name}, +${paid} Éloisettes.`);
+      host.commit();
+      // Nothing left in the store: the placing goes on only when one can still be bought.
+      if (this.storedCount(id) === 0 && buyRefusal(host.save, p) !== null) this.exit();
+      else this.renderTools();
+    };
+    host.dialogs.choose(
+      `Vendre : ${p.name} ?`,
+      `${stored > 1 ? `Tu en as ${stored} en réserve : ${each} Éloisettes chacune, la moitié du prix.` : `Tu récupères ${each} Éloisettes, la moitié de son prix.`} ${this.buyBackLine(id)}`,
+      [
+        { label: `En vendre 1 : ${each} Éloisettes`, act: sell(1) },
+        ...(stored > 1 ? [{ label: `Vendre les ${stored} : ${stored * each} Éloisettes`, act: sell(stored), ghost: true }] : []),
+        { label: 'Garder', act: () => {}, ghost: true },
+      ],
+    );
   }
 
   private turnButton(ghost: Ghost): HTMLElement {

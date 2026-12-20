@@ -29,7 +29,7 @@ import { FarmStrollers, strollerCap, strollerTip } from '../src/games/farm/farmS
 import { PITY, PRIZES, TREASURES, TREASURE_LEVEL, treasureOf, type Prize, type TreasureId } from '../src/games/farm/data/parcels';
 import { ITEMS } from '../src/games/farm/data/items';
 import {
-  buyAndPlace, buyRefusal, capOf, penSize, decorShopList, ensureGifts, priceOf, canPerch, canStand, ensureMailbox, footprint, freePerchNear, freeSpotNear, gateTile, isOwned, isRoad, moveObject, newFarm, objectAt, storeObject, buyParcel, isOpenLand, openBottom, parcelOffers, roadEndRow,
+  buyAndPlace, buyRefusal, capOf, penSize, decorShopList, ensureGifts, priceOf, canBuyBack, decorSellPrice, sellObject, sellStored, canPerch, canStand, ensureMailbox, footprint, freePerchNear, freeSpotNear, gateTile, isOwned, isRoad, moveObject, newFarm, objectAt, storeObject, buyParcel, isOpenLand, openBottom, parcelOffers, roadEndRow,
 } from '../src/games/farm/farmMap';
 import { CART_BACK_MINUTES, ORDER_WEIGHTS, TRAIN_WAGON_MAX, averageOrderNuts, deliverCart, drawItem, isTrainGood, loadWagon, orderable, refillCart, rollCart, rollOrder, wagonPay } from '../src/games/farm/farmOrders';
 import { deliverMail, hasRareLooks, isPrizeOpen, openParcel, treasureLevel, restyleAnimal, welcomeBreed } from '../src/games/farm/farmParcels';
@@ -44,6 +44,8 @@ import { MAX_LEVEL, xpToNext } from '../src/games/farm/data/levels';
 import { DECOR_STYLES, STYLES, stylePrice } from '../src/games/farm/data/styles';
 import { buyStyle, styleRefusal, stylesFor, wearStyle } from '../src/games/farm/farmStyles';
 import { barnGroups, whereFrom } from '../src/games/farm/farmBarn';
+import { AMBIANCES } from '../src/games/farm/data/ambiances';
+import { currentAmbiance, markAmbiancesAnnounced, ownsAmbiance, unannouncedAmbiances, wearAmbiance } from '../src/games/farm/farmAmbiance';
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = ''): void {
@@ -408,6 +410,23 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   store.set('mini-jeux.save', JSON.stringify(raw));
   const back = loadFarm()!;
   check('a decoration whose support is gone goes back to the store', !back.objects.some((o) => o.uid === bird.uid) && back.decorStore.birdhouse === 1);
+
+  // Selling (docs/ferme.md 32): half the price, from the map or from the store, what sits on it is kept.
+  check('a decoration sells back for half its price', decorSellPrice('fence') === Math.max(1, Math.floor(placeable('fence').price / 2)) && decorSellPrice('flowerPot') >= 1);
+  const sold = buyAndPlace(farm, 'fence', ...freeSpotNear(farm, MID, MID + 6, 1, 1)!, 0, now)!;
+  const onTop = buyAndPlace(farm, 'flowerPot', 0, 0, 0, now, sold)!;
+  const pots = farm.decorStore.flowerPot ?? 0;
+  const before = farm.nuts;
+  const paid = sellObject(farm, sold);
+  check('selling from the map pays, removes it, and stores what sat on it',
+    paid === decorSellPrice('fence') && farm.nuts === before + paid && !farm.objects.includes(sold) && !farm.objects.includes(onTop) && farm.decorStore.flowerPot === pots + 1);
+  check('a sold decoration cannot be sold twice; a machine is never sold', sellObject(farm, sold) === 0 && sellObject(farm, farm.objects.find((o) => placeable(o.type).kind === 'machine' || o.type === 'mailbox')!) === 0);
+  farm.decorStore.fence = 3;
+  const purse = farm.nuts;
+  check('selling from the store takes what is there, never more', sellStored(farm, 'fence', 2) === 2 * decorSellPrice('fence') && farm.decorStore.fence === 1
+    && sellStored(farm, 'fence', 5) === decorSellPrice('fence') && farm.decorStore.fence === undefined && sellStored(farm, 'fence', 1) === 0 && farm.nuts === purse + 3 * decorSellPrice('fence'));
+  check('a plain decoration can be bought back, a treasure once found, a project piece once its project is done',
+    canBuyBack(farm, 'fence') && canBuyBack(farm, 'gnome') === farm.album.includes('gnome' as TreasureId) && !canBuyBack(farm, 'iceLantern'));
 }
 
 // -----------------------------------------------
@@ -1037,6 +1056,11 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   const again = settle(farm, dec).flatMap((n) => (n.kind === 'project' ? [n.project.id] : []));
   check('in December the market opens, once', again.join() === 'christmas' && settle(farm, dec).every((n) => n.kind !== 'project'));
   check('a project opened in its season stays open after it', (settle(farm, feb), isProjectOpen(farm, 'christmas')));
+  // The skating rink (docs/ferme.md 31): from 15 December to 31 January, then open until it is done.
+  const rink = project('rink');
+  check('the skating rink is in season from 15 December to 31 January only', !inSeason(rink, dec) && inSeason(rink, Date.UTC(2026, 11, 15, 12)) && inSeason(rink, Date.UTC(2027, 0, 31, 12)) && !inSeason(rink, feb));
+  const rinkOpened = settle(farm, Date.UTC(2026, 11, 20, 12)).flatMap((n) => (n.kind === 'project' ? [n.project.id] : []));
+  check('on 20 December at level 20 the rink opens, and stays open in February', rinkOpened.join() === 'rink' && (settle(farm, feb), isProjectOpen(farm, 'rink')), rinkOpened.join());
   check('the hall and the lake wait for their level', !isProjectOpen(farm, 'hall') && !isProjectOpen(farm, 'lake') && ((farm.level = 28), settle(farm, feb), isProjectOpen(farm, 'hall') && isProjectOpen(farm, 'lake')));
   const young = newFarm(now);
   young.level = 11;
@@ -1061,6 +1085,14 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   const land = PROJECTS.reduce((s, p) => s + p.stages.reduce((t, st) => t + (st.reward?.land ?? 0), 0), 0);
   check('the projects give exactly the parcels the map keeps for them', land === GIVEN_PARCELS && farm.landGifts === GIVEN_PARCELS, `${land} / ${GIVEN_PARCELS}`);
   check('the stages give their decorations and the Christmas sheep', farm.decorStore.christmasChalet === 1 && farm.decorStore.candyCane === 4 && farm.decorStore.schoolBell === 1 && farm.waitingBreeds.includes('christmasSheep'));
+  check('the rink gives its winter decorations and the hen in a bonnet', farm.decorStore.iceLantern === 4 && farm.decorStore.igloo === 1 && farm.decorStore.iceSwan === 1 && farm.decorStore.skatingRink === 1 && farm.waitingBreeds.includes('bonnetHen'));
+  check('the rink asks only for what a farm makes by level 20', rink.stages.every((st) => Object.keys(st.items).every((i) => {
+    const r = RECIPES.find((x) => x.item === i);
+    const a = ANIMALS.find((x) => x.product === i);
+    const c = CROPS.find((x) => x.id === i);
+    const level = r ? ('level' in r.unlock ? r.unlock.level : 99) : a ? ('level' in a.unlock ? a.unlock.level : 99) : c ? ('level' in c.unlock ? c.unlock.level : 99) : 99;
+    return level <= 20;
+  })));
   check('every item a project asks for exists and can be made by the level it opens', PROJECTS.every((p) => p.stages.every((s) => Object.keys(s.items).every((i) => ITEMS.some((it) => it.id === i)))));
   check('the school done, the children add a 4th task of the day', dailyTaskCount(farm) === 4 && dailyTaskCount(newFarm(now)) === 3 && (() => {
     farm.daily = undefined;
@@ -1230,6 +1262,31 @@ function placeAnywhere(farm: FarmSave, id: 'cookiery' | 'mill' | 'coop') {
   const late = QUESTS.filter((q) => 'level' in q.unlock && q.unlock.level > 30);
   const impossible = late.flatMap((q) => q.objectives.filter((o) => ('own' in o ? !owned.has(o.own) : !made.has(o.key))).map(() => q.id));
   check('the quests of levels 31 to 50 ask for what exists, in a chain', late.length >= 15 && impossible.length === 0 && late.every((q) => !q.after || QUESTS.some((x) => x.id === q.after)), `${late.length} quêtes, ${impossible.join()}`);
+}
+
+// -----------------------------------------------
+// AMBIANCES (docs/ferme.md 34): owned by finishing their project, worn only while owned, announced once, saved
+// -----------------------------------------------
+{
+  const farm = newFarm(now);
+  check('a new farm wears the spring and owns nothing else', currentAmbiance(farm) === 'spring' && !ownsAmbiance(farm, 'christmas') && unannouncedAmbiances(farm).length === 0);
+  check('the Christmas ambiance cannot be worn before the market is finished', !wearAmbiance(farm, 'christmas') && farm.ambiance === undefined);
+  farm.projectsDone.push('christmas');
+  const fresh = unannouncedAmbiances(farm);
+  markAmbiancesAnnounced(farm, fresh);
+  check('the market finished (even before ambiances existed), Christmas is owned and announced once', ownsAmbiance(farm, 'christmas') && fresh.join() === 'christmas' && unannouncedAmbiances(farm).length === 0);
+  check('worn, it survives a save', wearAmbiance(farm, 'christmas') && (saveFarm(farm), loadFarm()!.ambiance === 'christmas' && loadFarm()!.ambiancesSeen?.join() === 'christmas'));
+  check('back to the spring, no ambiance is kept', wearAmbiance(farm, 'spring') && farm.ambiance === undefined && (saveFarm(farm), loadFarm()!.ambiance === undefined));
+  farm.ambiance = 'christmas';
+  farm.projectsDone = farm.projectsDone.filter((id) => id !== 'christmas');
+  check('an ambiance no longer owned is not worn', currentAmbiance(farm) === 'spring');
+  const raw = JSON.parse(store.get('mini-jeux.save')!) as { games: { farm: Record<string, unknown> } };
+  raw.games.farm.ambiance = 'volcano';
+  raw.games.farm.ambiancesSeen = ['christmas', 'volcano', 3];
+  store.set('mini-jeux.save', JSON.stringify(raw));
+  const odd = loadFarm()!;
+  check('an unknown ambiance in a save is dropped', odd.ambiance === undefined && odd.ambiancesSeen?.join() === 'christmas');
+  check('every ambiance but the default comes from a real project', AMBIANCES.every((a) => a.id === 'spring' ? !a.project : PROJECTS.some((p) => p.id === a.project)));
 }
 
 console.log(failures === 0 ? '\nTout est bon.' : `\n${failures} vérification(s) en échec.`);

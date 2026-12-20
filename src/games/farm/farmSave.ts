@@ -13,6 +13,7 @@ import { SKINS, SKIN_IDS, skin } from './data/skins';
 import { DECOR_STYLE_IDS, STYLE_IDS, fitsStyle, isTreasureStyle, style } from './data/styles';
 import { POND_SIZE } from './data/fish';
 import { PEN_CAPACITY, PEN_STEPS } from './data/animals';
+import { AMBIANCE_IDS, DEFAULT_AMBIANCE, type AmbianceId } from './data/ambiances';
 import type { BoosterId, BreedId, BuildingId, CartId, CropId, DecorId, ItemId, JoinFamily, ObjectStyleId, PenId, PersonId, PlaceableId, ProjectId, QuestId, SkinId, StyleId } from './data/types';
 
 const PEN_IDS = Object.keys(PEN_CAPACITY) as PenId[];
@@ -143,6 +144,10 @@ export interface FarmSave {
   penSteps: Partial<Record<PenId, number>>;
   /** Last level whose half-way parcel Gaston brought (docs/ferme.md 30: from level 31). */
   halfParcel: number;
+  /** The ambiance chosen (docs/ferme.md 34); none: the default. Worn only while owned (farmAmbiance.currentAmbiance). */
+  ambiance?: AmbianceId;
+  /** The ambiances already announced by their villager when they came. */
+  ambiancesSeen?: AmbianceId[];
 }
 
 export interface Cart {
@@ -239,6 +244,9 @@ export function loadFarm(): FarmSave | null {
     penSteps: Object.fromEntries(Object.entries(asRecord(data.penSteps)).filter(([pen, n]) => isOneOf(pen, PEN_IDS) && isCount(n) && n <= PEN_STEPS.length)) as FarmSave['penSteps'],
     halfParcel: count(data.halfParcel),
   };
+  if (isOneOf(data.ambiance, AMBIANCE_IDS) && data.ambiance !== DEFAULT_AMBIANCE) save.ambiance = data.ambiance;
+  const seen = asArray(data.ambiancesSeen).filter((id): id is AmbianceId => isOneOf(id, AMBIANCE_IDS));
+  if (seen.length > 0) save.ambiancesSeen = [...new Set(seen)];
   retireDecorAppleTrees(save);
   if (count(data.version) < 3) standTreesOnTrunks(save);
   if (count(data.version) < 5) standTallDecorOnBase(save);

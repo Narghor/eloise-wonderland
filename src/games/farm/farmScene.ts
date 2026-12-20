@@ -9,6 +9,7 @@ import { joinIndex, joinKey, joinMask, skinOf, type JoinCell } from './farmJoins
 import { JOIN_CARRIES } from './data/skins';
 import {
   GROUND_MARGIN,
+  GROUND_SIDE,
   OUTLINE,
   TILE,
   animalSprite,
@@ -17,7 +18,6 @@ import {
   chimneyOf,
   cropSprite,
   joinedSprite,
-  fernSprite,
   fieldSprite,
   fishIcon,
   glowsOf,
@@ -40,9 +40,11 @@ import {
   soilTile,
   swingFrameSprite,
   uiIcon,
-  wildTreeSprite,
   type Sprite,
 } from './farmArt';
+import { airOf, bulbGlow, groundLook, snowy, wildFern, wildRock, wildTree, type Bulb } from './farmArtAmbiance';
+import { currentAmbiance } from './farmAmbiance';
+import type { AmbianceId } from './data/ambiances';
 import { footprint, gateTile, isOpenLand, isOwned, isRoad, openBottom, type ParcelOffer } from './farmMap';
 import { FarmStrollers } from './farmStrollers';
 import { FarmVillage } from './farmVillage';
@@ -109,6 +111,8 @@ interface WildThing {
   x: number;
   y: number;
   shadow: boolean;
+  /** A fir's garland (the Christmas ambiance): its bulbs glow at night. */
+  bulbs?: readonly Bulb[];
 }
 
 /** A short-lived speck: grains bursting from a harvest, or a heart above a petted animal. */
@@ -205,9 +209,11 @@ interface Butterfly {
 const DRAG_START_PX = 7;
 /** Holding a finger this long on an object takes it to be moved (the arrange mode). */
 const LONG_PRESS_MS = 450;
-/** World pixels shown along the short side of the screen, close and far. */
-/** Tiles shown along the short side of the screen: the close and far views of the button, and the pinch limits. */
-const ZOOM_TILES = { near: 12, far: 22, closest: 7, farthest: 26 };
+/**
+ * Tiles shown along the short side of the screen: the close and far views of the button, and the pinch limits. The
+ * farthest went from 26 to 34 with the bigger farm (docs/ferme.md 33): a whole farm of 72 rows fits on a phone.
+ */
+const ZOOM_TILES = { near: 12, far: 26, closest: 7, farthest: 34 };
 const WALK_SPEED = 0.012;
 /**
  * Frame pacing, for the battery (each image repaints the whole screen): full speed while the player touches the farm or
@@ -225,8 +231,8 @@ const AWAY_FRAME_MS = 500;
 const VSYNC_SLACK_MS = 8;
 /** After a pinch or the wheel, the zoom settles on the nearest scale where art pixels fall on whole screen pixels. */
 const SETTLE_AFTER_WHEEL_MS = 250;
-/** The ground past the map's edge, under the forest. */
-const FOREST_FLOOR = '#3f6b35';
+/** Snowflakes (the Christmas ambiance): one for this many square tiles of the view. */
+const TILES_PER_FLAKE = 7;
 /** The front lip of a tilled patch. */
 const SOIL_LIP = '#7a4c30';
 const BUTTERFLIES = 3;
@@ -257,6 +263,9 @@ export class FarmScene {
   private readonly events: SceneEvents;
   private readonly reduced = prefersReducedMotion();
   private ground: HTMLCanvasElement | null = null;
+  /** The ambiance the land was painted in (docs/ferme.md 34), and the flat colour past the painted ground. */
+  private ambiance: AmbianceId = 'spring';
+  private floor = groundLook('spring').floor;
   private wild: WildThing[] = [];
   private signs: { parcel: number; x: number; y: number }[] = [];
   private readonly actors = new Map<number, Actor[]>();
@@ -332,7 +341,10 @@ export class FarmScene {
   // -----------------------------------------------
 
   refreshLand(offers: ParcelOffer[]): void {
-    this.ground = paintGround((x, y) => isOwned(this.save, x, y), (x, y) => isOpenLand(this.save, x, y), this.save.projectsDone.includes('bridge'), gateTile(this.save));
+    this.ambiance = currentAmbiance(this.save);
+    const look = groundLook(this.ambiance);
+    this.floor = look.floor;
+    this.ground = paintGround((x, y) => isOwned(this.save, x, y), (x, y) => isOpenLand(this.save, x, y), this.save.projectsDone.includes('bridge'), gateTile(this.save), look);
     this.signs = offers.map((o) => {
       const px = (o.parcel % PARCELS_W) * PARCEL;
       const py = Math.floor(o.parcel / PARCELS_W) * PARCEL;
@@ -344,7 +356,7 @@ export class FarmScene {
     this.wild = [];
     const inMap = (x: number, y: number) => isOpenLand(this.save, x, y);
     const free = (x: number, y: number) =>
-      !isWater(x, y) && (inMap(x, y) ? !isOwned(this.save, x, y) && !this.signs.some((s) => Math.abs(s.x - x) <= 1 && Math.abs(s.y - y) <= 1) : Math.abs(x - MAP_W / 2) <= MAP_W / 2 + GROUND_MARGIN);
+      !isWater(x, y) && (inMap(x, y) ? !isOwned(this.save, x, y) && !this.signs.some((s) => Math.abs(s.x - x) <= 1 && Math.abs(s.y - y) <= 1) : Math.abs(x - MAP_W / 2) <= MAP_W / 2 + GROUND_SIDE);
     // The road and the gate stay clear, and no tree stands just below a waiting place (its crown would hide it).
     const onRoad = (x: number, y: number, below: number) => isRoad(this.save, x, y) || (below > 0 && isRoad(this.save, x, y - 1));
     const taken = new Set<string>();
@@ -356,6 +368,13 @@ export class FarmScene {
       };
       this.growWild(random, span, inMap, free, onRoad, taken);
     }
+    // The wider forest of the sides last, with its own seed (docs/ferme.md 33): the woods nearer the farm stay as they were.
+    const sides = (visit: (x: number, y: number) => void) => {
+      for (let y = -GROUND_MARGIN; y < MAP_H + GROUND_MARGIN; y++) {
+        for (let x = -GROUND_SIDE; x < MAP_W + GROUND_SIDE; x++) if (x < -GROUND_MARGIN || x >= MAP_W + GROUND_MARGIN) visit(x, y);
+      }
+    };
+    this.growWild(mulberry32(79), sides, inMap, free, onRoad, taken);
   }
 
   private growWild(
@@ -377,15 +396,19 @@ export class FarmScene {
       const tiles = [[0, 0], [1, 0], [0, -1], [1, -1]].map(([dx, dy]) => [x + dx, y + dy]);
       if (!tiles.every(([tx, ty]) => free(tx, ty) && !onRoad(tx, ty, 1) && !taken.has(`${tx},${ty}`))) return;
       for (const [tx, ty] of tiles) taken.add(`${tx},${ty}`);
-      this.wild.push(this.placeWild(wildTreeSprite(Math.floor(random() * 3)), x, y - 1, 2, 2, true));
+      // At Christmas, two firs in three along the forest's edge wear a garland (no draw of the seed: the woods stay put).
+      let edge = false;
+      for (let dy = -3; dy <= 2 && forest && !edge; dy++) for (let dx = -2; dx <= 3 && !edge; dx++) edge = inMap(x + dx, y + dy);
+      const tree = wildTree(this.ambiance, Math.floor(random() * 3), edge && (x * 7 + y * 13) % 3 !== 0);
+      this.wild.push({ ...this.placeWild(tree.sprite, x, y - 1, 2, 2, true), bulbs: tree.bulbs });
     });
     // Then a light undergrowth and a few stones: enough to feel wild, not a grid of weeds.
     span((x, y) => {
       const roll = random();
       if (!free(x, y) || onRoad(x, y, 0) || taken.has(`${x},${y}`)) return;
       const forest = !inMap(x, y);
-      if (roll < (forest ? 0.3 : 0.07)) this.wild.push(this.placeWild(fernSprite(Math.floor(random() * 3)), x, y, 1, 1, false));
-      else if (!forest && roll < 0.1) this.wild.push(this.placeWild(objectSprite('rock', 'face'), x, y, 1, 1, true));
+      if (roll < (forest ? 0.3 : 0.07)) this.wild.push(this.placeWild(wildFern(this.ambiance, Math.floor(random() * 3)), x, y, 1, 1, false));
+      else if (!forest && roll < 0.1) this.wild.push(this.placeWild(wildRock(this.ambiance), x, y, 1, 1, true));
     });
   }
 
@@ -430,11 +453,13 @@ export class FarmScene {
   private farthestTiles(): number {
     const long = Math.max(this.width, this.height);
     const short = Math.min(this.width, this.height);
-    // The forest is painted GROUND_MARGIN tiles around the map, but past the open land it is all forest: the land seen
-    // stops there (openBottom), as the camera does.
+    // The forest is painted GROUND_SIDE tiles left and right of the map, GROUND_MARGIN above and below, but past the open
+    // land it is all forest: the land seen stops there (openBottom), as the camera does.
     const portrait = this.height >= this.width;
-    const across = (portrait ? MAP_W : openBottom(this.save)) + 2 * GROUND_MARGIN - 2;
-    const along = (portrait ? openBottom(this.save) : MAP_W) + 2 * GROUND_MARGIN - 2;
+    const wide = MAP_W + 2 * GROUND_SIDE - 2;
+    const tall = openBottom(this.save) + 2 * GROUND_MARGIN - 2;
+    const across = portrait ? wide : tall;
+    const along = portrait ? tall : wide;
     return Math.min(ZOOM_TILES.farthest, across, (along * short) / long);
   }
 
@@ -639,12 +664,19 @@ export class FarmScene {
     this.frameId = requestAnimationFrame((t) => this.frame(t));
   }
 
-  /** The nearest zoom where one art pixel covers a whole number of screen pixels: crisp at rest. */
+  /**
+   * The nearest zoom where one art pixel covers a whole number of screen pixels: crisp at rest. Past the farthest crisp
+   * zoom (on a screen of 1 or 1.5 pixels per point, two screen pixels an art pixel stop well before the farthest view),
+   * the view stays where it was put, a little less sharp: it would otherwise come back closer than asked.
+   */
   private crispTiles(tiles: number): number {
     const short = Math.min(this.width, this.height);
+    const crispAt = (pixel: number) => (short * this.dpr) / (pixel * TILE);
     const pixel = Math.max(1, Math.round((short / (tiles * TILE)) * this.dpr));
-    const crisp = (short * this.dpr) / (pixel * TILE);
-    return crisp >= ZOOM_TILES.closest && crisp <= this.farthestTiles() ? crisp : tiles;
+    const crisp = crispAt(pixel);
+    const farthest = this.farthestTiles();
+    if (crisp < tiles && pixel > 1 && crispAt(pixel - 1) > farthest) return tiles;
+    return crisp >= ZOOM_TILES.closest && crisp <= farthest ? crisp : tiles;
   }
 
   private settleZoom(): void {
@@ -671,7 +703,9 @@ export class FarmScene {
     // A moving decoration: its frame from the clock, each copy a little out of step with the others.
     const moves = this.reduced ? null : animationOf(o.type);
     const frame = moves ? Math.floor(now / moves.ms + o.uid * 0.37) % moves.frames : 0;
-    return objectSprite(o.type, view, o.style, frame);
+    const drawn = objectSprite(o.type, view, o.style, frame);
+    // The wild left on the farm (brambles, stumps, rocks) wears the ambiance's snow like the wild around it.
+    return this.ambiance === 'christmas' && placeable(o.type).kind === 'obstacle' ? snowy(drawn) : drawn;
   }
 
   /** What sits on each support this frame, by the support's uid; the one being moved is the ghost's to draw. */
@@ -740,9 +774,9 @@ export class FarmScene {
     const camY = Math.round(this.cam.y * this.pixel) / this.pixel;
     ctx.setTransform(this.pixel, 0, 0, this.pixel, -camX * this.pixel, -camY * this.pixel);
     ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = FOREST_FLOOR;
+    ctx.fillStyle = this.floor;
     ctx.fillRect(camX - 2, camY - 2, this.width / this.scale + 4, this.height / this.scale + 4);
-    if (this.ground) ctx.drawImage(this.ground, -GROUND_MARGIN * TILE, -GROUND_MARGIN * TILE);
+    if (this.ground) ctx.drawImage(this.ground, -GROUND_SIDE * TILE, -GROUND_MARGIN * TILE);
     this.drawWater(now);
     this.joins = joinIndex(this.save.objects, this.ghost);
     this.carried = this.carriedNow();
@@ -820,8 +854,9 @@ export class FarmScene {
     list.sort((a, b) => a.base - b.base);
     for (const d of list) d.draw();
     const light = this.daylight();
-    this.drawLight(light, view);
-    this.drawButterflies(now, light.night);
+    this.drawLight(light, view, now);
+    if (airOf(this.ambiance) === 'snow') this.drawSnow(now, view, light.night);
+    else this.drawButterflies(now, light.night);
     this.drawParticles();
 
     // On top of everything: what is ready, and the ripe fields' sparkles.
@@ -884,7 +919,7 @@ export class FarmScene {
     return { r: mix(r0, r1), g: mix(g0, g1), b: mix(b0, b1), alpha: mix(a0, a1), night };
   }
 
-  private drawLight(light: ReturnType<FarmScene['daylight']>, view: { x0: number; y0: number; x1: number; y1: number }): void {
+  private drawLight(light: ReturnType<FarmScene['daylight']>, view: { x0: number; y0: number; x1: number; y1: number }, now: number): void {
     if (light.alpha <= 0.01) return;
     const ctx = this.ctx;
     ctx.save();
@@ -910,8 +945,56 @@ export class FarmScene {
           ctx.fillRect(x - g.r, y - g.r, 2 * g.r, 2 * g.r);
         }
       }
+      this.drawGarlands(light.night, view, now);
     }
     ctx.restore();
+  }
+
+  /** The garlands of the forest's edge at night: each bulb glows, slowly brighter and softer (one breath in ~6 s). */
+  private drawGarlands(night: number, view: { x0: number; y0: number; x1: number; y1: number }, now: number): void {
+    const ctx = this.ctx;
+    for (const w of this.wild) {
+      if (!w.bulbs || w.x + w.sprite.width < view.x0 || w.x > view.x1 || w.y + w.sprite.height < view.y0 || w.y > view.y1) continue;
+      for (const [k, b] of w.bulbs.entries()) {
+        const breath = this.reduced ? 0.8 : 0.6 + 0.4 * Math.sin(now / 950 + k * 1.7 + w.x * 0.13);
+        const glow = bulbGlow(b.colour);
+        ctx.globalAlpha = night * breath;
+        ctx.drawImage(glow, w.x + b.x - (glow.width >> 1), w.y + b.y - (glow.height >> 1));
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /**
+   * Snow falling over the whole view (the Christmas ambiance): flakes of one or two pixels drifting down and sideways,
+   * worked out from the clock alone (nothing to keep), slower and fewer with reduced motion: none.
+   */
+  private drawSnow(now: number, view: { x0: number; y0: number; x1: number; y1: number }, night: number): void {
+    if (this.reduced) return;
+    const ctx = this.ctx;
+    const w = view.x1 - view.x0;
+    const h = view.y1 - view.y0;
+    const count = Math.round((w * h) / (TILES_PER_FLAKE * TILE * TILE));
+    // Flakes live in a field fixed to the world, so they do not slide when the camera moves.
+    const fieldW = 40 * TILE;
+    const fieldH = 30 * TILE;
+    const random = mulberry32(19);
+    ctx.fillStyle = night > 0.4 ? 'rgba(235, 242, 255, 0.85)' : 'rgba(255, 255, 255, 0.95)';
+    const shown = Math.min(count, 600);
+    for (let i = 0; i < shown; i++) {
+      const fall = 0.006 + random() * 0.008;
+      const size = random() < 0.3 ? 2 : 1;
+      const sway = random() * Math.PI * 2;
+      const fx = random() * fieldW + Math.sin(now / 1400 + sway) * 5 + now * 0.0015;
+      const fy = random() * fieldH + now * fall;
+      // Wrapped into the field, then the copy of the field that falls on the view.
+      const lx = ((fx % fieldW) + fieldW) % fieldW;
+      const ly = ((fy % fieldH) + fieldH) % fieldH;
+      const x = view.x0 + ((((lx - view.x0) % fieldW) + fieldW) % fieldW);
+      const y = view.y0 + ((((ly - view.y0) % fieldH) + fieldH) % fieldH);
+      if (x > view.x1 || y > view.y1) continue;
+      ctx.fillRect(Math.round(x), Math.round(y), size, size);
+    }
   }
 
   /** Butterflies by day; at night the same little flights become fireflies. */
@@ -1007,7 +1090,8 @@ export class FarmScene {
 
   /** Little glints running down the stream. */
   private drawWater(now: number): void {
-    if (this.reduced) return;
+    // Frozen at Christmas: no ripples.
+    if (this.reduced || this.ambiance === 'christmas') return;
     const ctx = this.ctx;
     ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
     const x0 = Math.floor(this.cam.x / TILE) - 1;

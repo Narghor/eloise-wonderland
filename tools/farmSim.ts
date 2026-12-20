@@ -292,6 +292,8 @@ class Farm {
   projectStage: Partial<Record<ProjectId, number>> = {};
   projectPaid: Partial<Record<ProjectId, Record<string, number>>> = {};
   projectDoneAt: Partial<Record<ProjectId, number>> = {};
+  /** The last item of the current stage to be given in full (STAGE_LOG). */
+  lastGiven: Partial<Record<ProjectId, string>> = {};
   /** Parcels given by the projects: claimed at once (they are free). */
   landGifts = 0;
   pond = { fish: POND_SIZE, nextAt: -1 };
@@ -925,6 +927,7 @@ class Farm {
           this.stock[id] -= give;
           this.flowNote(id, 'projets', give);
           paid[id] = (paid[id] ?? 0) + give;
+          if ((paid[id] ?? 0) >= k) this.lastGiven[p.id] = id;
         }
       }
       const itemsDone = Object.entries(stage.items).every(([id, k]) => (paid[id] ?? 0) >= k);
@@ -933,6 +936,8 @@ class Farm {
         this.count('projects', stage.coins);
         this.gainXp(stage.xp, now, p.id === 'bridge' ? 'pont' : 'projets');
         this.claim(stage.reward, now);
+        // STAGE_LOG=1: when each stage ends, and the item that came last (the one that held it back).
+        if (process.env.STAGE_LOG) console.log(`  etape ${p.id} ${n + 1}/${p.stages.length} j${(now / MIN_PER_DAY).toFixed(1)} (dernier : ${this.lastGiven[p.id] ?? '?'})`);
         this.projectStage[p.id] = n + 1;
         this.projectPaid[p.id] = {};
         if (n + 1 === p.stages.length) this.projectDoneAt[p.id] = now;

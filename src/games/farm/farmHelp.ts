@@ -9,6 +9,6 @@ export const FARM_HELP: Help = {
     ['Les animaux mangent les cookies de la Cookiterie : touche leur enclos pour les nourrir, puis pour ramasser.'],
     ['Les commandes paient bien mieux que le marchand et n’expirent jamais. Gaston dépose des colis surprises dans ta boîte aux lettres. Plus tard, le petit train emporte tes surplus, wagon par wagon.'],
     ['Rien ne se perd ici : rien ne fane, rien ne déborde.'],
-    ['« Aménager » déplace, tourne et range tout. Chaque déco rend ta ferme plus charmante.'],
+    ['« Aménager » déplace, tourne et range tout ; une déco dont tu ne veux plus s’y revend à moitié prix. Chaque déco rend ta ferme plus charmante.'],
   ],
 };
