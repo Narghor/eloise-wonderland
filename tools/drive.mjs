@@ -6,7 +6,7 @@
 // Needs the dev server running (npm run dev). Mobile viewport by default.
 
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -147,4 +147,8 @@ try {
   if (logs.length) console.log(`\nPage errors/warnings:\n${logs.join('\n')}`);
   socket.close();
   chrome.kill();
+  // Each run makes a fresh Chrome profile (~70 MB): take it away once Chrome has let go of its files.
+  await new Promise((done) => (chrome.exitCode !== null ? done() : chrome.once('exit', done)));
+  await sleep(300);
+  rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }

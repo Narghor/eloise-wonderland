@@ -18,6 +18,17 @@ interface Update {
 
 const UPDATES: Update[] = [
   {
+    id: '2026-12-20-maison-sous-sol-pompon',
+    date: '20 décembre (tard le soir)',
+    news: [
+      '🏠 Maison : il se passe des choses sous tes pieds… La maison s’agrandit, et quelqu’un de très timide attend qu’on lui ouvre la bonne porte.',
+      '✨ Maison : tes meubles préférés peuvent maintenant se faire beaux. Regarde dans chaque pièce, juste sous la décoration.',
+      '👑 Compagnon : des trésors légendaires viennent d’arriver dans la boutique… et certains bougent !',
+      '🦆 Canetons pressés : les prés Expert se sont corsés. Il va falloir réfléchir un coup de plus avant chaque balade !',
+      '⏳ Canetons pressés, Bus Bazar, Duo et Bouteilles de sable : quand un niveau met un peu de temps à se préparer, une petite fenêtre te le dit maintenant, au lieu de te laisser attendre sans savoir pourquoi. Et si l’attente est longue, tu peux annuler.',
+    ],
+  },
+  {
     id: '2026-12-20-ruche-sans-fin-defis',
     date: '20 décembre (le soir)',
     news: [

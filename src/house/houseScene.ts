@@ -1,7 +1,7 @@
 import { el } from '../dom';
 import { companionCanvas } from '../companion/companionArt';
 import { loadCompanion } from '../companion/companionSave';
-import { FURNITURE_ART, GROWTH_ART, coinIcon, spriteCanvas, spriteImage } from './houseArt';
+import { GROWTH_ART, coinIcon, furnitureArt, spriteCanvas, spriteImage } from './houseArt';
 import { GARDEN_FENCE, ROOM_DECOR } from './houseDecor';
 import { FURNITURE, POSES, ROOMS, SPOT_X, dish, plant, type Character, type PoseId, type RoomId } from './houseData';
 import { foodIcon } from './houseFoodArt';
@@ -179,7 +179,10 @@ export class HouseScene {
     });
     this.save.placed[id].forEach((piece, spot) => {
       if (!piece) return;
-      const holder = el('div', { class: `house-furniture is-${piece}${this.save.lost ? ' is-searchable' : ''}`, style: `left:${SPOT_X[spot] * 100}%` }, spriteCanvas(FURNITURE_ART[piece]));
+      const luxe = this.save.luxeOn.includes(piece);
+      const holder = el('div', { class: `house-furniture is-${piece}${luxe ? ' is-luxe' : ''}${this.save.lost ? ' is-searchable' : ''}`, style: `left:${SPOT_X[spot] * 100}%` }, spriteCanvas(furnitureArt(piece, luxe)));
+      // A few slow glints on a luxury piece.
+      if (luxe) for (let i = 0; i < 3; i++) holder.append(el('span', { class: `house-luxe-glint is-${i}`, 'aria-hidden': 'true', text: '✦' }));
       if (this.save.lost) {
         holder.addEventListener('pointerdown', (event) => {
           if (this.posingNear(id, event)) return;
@@ -327,7 +330,8 @@ export class HouseScene {
         ),
         el('div', { class: 'house-front-outside' }, room('garden')),
       ),
-      el('div', { class: 'house-front-soil' }),
+      // The cellar, under the ground line, below the house only.
+      el('div', { class: 'house-front-underground' }, el('div', { class: 'house-front-cellar' }, el('div', { class: 'house-front-floor' }, room('playroom'), room('cinema'), room('ballroom')))),
     );
     this.refreshMap(Date.now());
   }

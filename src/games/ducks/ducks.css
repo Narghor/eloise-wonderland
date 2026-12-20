@@ -131,24 +131,6 @@
   opacity: 1;
 }
 
-/* The daily challenge's meadow being made: said over whatever screen is open. */
-.ducks-wait {
-  position: fixed;
-  left: 50%;
-  bottom: calc(24px + env(safe-area-inset-bottom));
-  z-index: 50;
-  margin: 0;
-  padding: 10px 18px;
-  transform: translateX(-50%);
-  border-radius: 999px;
-  background: #f1fbe6;
-  box-shadow: var(--shadow);
-  font-weight: 700;
-  color: #2f6b2a;
-  white-space: nowrap;
-}
-
-
 .ducks-end-panel {
   display: grid;
   justify-items: center;

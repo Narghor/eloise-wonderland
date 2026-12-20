@@ -13,24 +13,24 @@ export interface Finish {
 }
 
 export const WALLPAPERS: Finish[] = [
-  { id: 'wall-cream', name: 'Crème uni', price: 40, css: '#fff4e2' },
-  { id: 'wall-mint-stripes', name: 'Rayures menthe', price: 60, css: 'repeating-linear-gradient(90deg, #e2f7ec 0 18px, #cdeedd 18px 36px)' },
-  { id: 'wall-pink-dots', name: 'Pois roses', price: 70, css: 'radial-gradient(circle at 10px 10px, #f7b6cf 3px, transparent 4px) 0 0 / 22px 22px, #fff0f5' },
-  { id: 'wall-sky', name: 'Ciel et nuages', price: 90, css: 'radial-gradient(ellipse 30px 12px at 30% 30%, #fff 60%, transparent 62%) 0 0 / 90px 50px, linear-gradient(#bfe6ff, #e6f5ff)' },
-  { id: 'wall-flowers', name: 'Petites fleurs', price: 100, css: 'radial-gradient(circle at 8px 8px, #ffd34f 2px, #f48fb1 3px, transparent 5px) 0 0 / 26px 26px, #fdf3e7' },
-  { id: 'wall-wood', name: 'Lambris de bois', price: 110, css: 'repeating-linear-gradient(90deg, #d7a46f 0 20px, #c79360 20px 22px)' },
-  { id: 'wall-stars', name: 'Nuit étoilée', price: 140, css: 'radial-gradient(circle at 12px 14px, #fff7b0 1.5px, transparent 2.5px) 0 0 / 30px 34px, radial-gradient(circle at 26px 4px, #fff 1px, transparent 2px) 0 0 / 34px 26px, #2f3a6e' },
-  { id: 'wall-lilac-check', name: 'Damier lilas', price: 120, css: 'repeating-conic-gradient(#e7defa 0 25%, #f5f0ff 0 50%) 0 0 / 28px 28px' },
+  { id: 'wall-cream', name: 'Crème uni', price: 80, css: '#fff4e2' },
+  { id: 'wall-mint-stripes', name: 'Rayures menthe', price: 120, css: 'repeating-linear-gradient(90deg, #e2f7ec 0 18px, #cdeedd 18px 36px)' },
+  { id: 'wall-pink-dots', name: 'Pois roses', price: 140, css: 'radial-gradient(circle at 10px 10px, #f7b6cf 3px, transparent 4px) 0 0 / 22px 22px, #fff0f5' },
+  { id: 'wall-sky', name: 'Ciel et nuages', price: 180, css: 'radial-gradient(ellipse 30px 12px at 30% 30%, #fff 60%, transparent 62%) 0 0 / 90px 50px, linear-gradient(#bfe6ff, #e6f5ff)' },
+  { id: 'wall-flowers', name: 'Petites fleurs', price: 200, css: 'radial-gradient(circle at 8px 8px, #ffd34f 2px, #f48fb1 3px, transparent 5px) 0 0 / 26px 26px, #fdf3e7' },
+  { id: 'wall-wood', name: 'Lambris de bois', price: 220, css: 'repeating-linear-gradient(90deg, #d7a46f 0 20px, #c79360 20px 22px)' },
+  { id: 'wall-stars', name: 'Nuit étoilée', price: 280, css: 'radial-gradient(circle at 12px 14px, #fff7b0 1.5px, transparent 2.5px) 0 0 / 30px 34px, radial-gradient(circle at 26px 4px, #fff 1px, transparent 2px) 0 0 / 34px 26px, #2f3a6e' },
+  { id: 'wall-lilac-check', name: 'Damier lilas', price: 240, css: 'repeating-conic-gradient(#e7defa 0 25%, #f5f0ff 0 50%) 0 0 / 28px 28px' },
   {
     id: 'wall-gingham',
     name: 'Vichy rose',
-    price: 80,
+    price: 160,
     css: 'repeating-linear-gradient(0deg, rgb(244 143 177 / 0.32) 0 10.8px, transparent 10.8px 21.6px), repeating-linear-gradient(90deg, rgb(244 143 177 / 0.32) 0 10.8px, transparent 10.8px 21.6px), #fff6f9',
   },
   {
     id: 'wall-strawberries',
     name: 'Petites fraises',
-    price: 110,
+    price: 220,
     css: pixelTile(
       ['................', '...g............', '..rrr...........', '..ryr...........', '...r............', '................', '................', '................', '................', '...........g....', '..........rrr...', '..........rry...', '...........r....', '................', '................', '................'],
       { g: '#7cc26a', r: '#f58aa3', y: '#fff3c4' },
@@ -40,7 +40,7 @@ export const WALLPAPERS: Finish[] = [
   {
     id: 'wall-faience',
     name: 'Faïence bleue',
-    price: 120,
+    price: 240,
     css: pixelTile(
       ['ggggggggg', 'gwwwwwwww', 'gwwwwwwww', 'gwwwbwwww', 'gwwbybwww', 'gwwwbwwww', 'gwwwwwwww', 'gwwwwwwww', 'gwwwwwwww'],
       { g: '#c3d9e8', w: '#f7fbff', b: '#6f9ed8', y: '#ffd34f' },
@@ -49,7 +49,7 @@ export const WALLPAPERS: Finish[] = [
   {
     id: 'wall-sage-panels',
     name: 'Boiserie sauge',
-    price: 130,
+    price: 260,
     css: 'linear-gradient(#e4eedc 0 56%, #7f9a76 56% calc(56% + 3.6px), #f2f7ee calc(56% + 3.6px) calc(56% + 7.2px), transparent 0), repeating-linear-gradient(90deg, #c4d8ba 0 43.2px, #a6bf9b 43.2px 46.8px)',
   },
 ];
@@ -74,23 +74,23 @@ function pixelTile(rows: string[], colors: Record<string, string>, background?: 
 }
 
 export const FLOORS: Finish[] = [
-  { id: 'floor-light-wood', name: 'Parquet clair', price: 50, css: planks('#ecd1a6', '#d6b585', '#f6e2c0') },
-  { id: 'floor-dark-wood', name: 'Parquet foncé', price: 60, css: planks('#8a5a3c', '#6e4630', '#9c6b4b') },
-  { id: 'floor-tiles', name: 'Carrelage', price: 80, css: 'repeating-conic-gradient(#ffffff 0 25%, #dfe6ee 0 50%) 0 0 / 24px 24px' },
-  { id: 'floor-pink-carpet', name: 'Moquette rose', price: 70, css: '#f3b6c9' },
-  { id: 'floor-grass', name: 'Gazon', price: 60, css: 'repeating-linear-gradient(90deg, #8fd17a 0 6px, #84c56f 6px 12px)' },
-  { id: 'floor-stone', name: 'Pierre', price: 90, css: 'repeating-linear-gradient(90deg, #b9b3ad 0 34px, #a49e98 34px 36px)' },
-  { id: 'floor-checker', name: 'Damier noir et blanc', price: 80, css: 'repeating-conic-gradient(#3b3440 0 25%, #f6f2ec 0 50%) 0 0 / 28.8px 28.8px' },
+  { id: 'floor-light-wood', name: 'Parquet clair', price: 100, css: planks('#ecd1a6', '#d6b585', '#f6e2c0') },
+  { id: 'floor-dark-wood', name: 'Parquet foncé', price: 120, css: planks('#8a5a3c', '#6e4630', '#9c6b4b') },
+  { id: 'floor-tiles', name: 'Carrelage', price: 160, css: 'repeating-conic-gradient(#ffffff 0 25%, #dfe6ee 0 50%) 0 0 / 24px 24px' },
+  { id: 'floor-pink-carpet', name: 'Moquette rose', price: 140, css: '#f3b6c9' },
+  { id: 'floor-grass', name: 'Gazon', price: 120, css: 'repeating-linear-gradient(90deg, #8fd17a 0 6px, #84c56f 6px 12px)' },
+  { id: 'floor-stone', name: 'Pierre', price: 180, css: 'repeating-linear-gradient(90deg, #b9b3ad 0 34px, #a49e98 34px 36px)' },
+  { id: 'floor-checker', name: 'Damier noir et blanc', price: 160, css: 'repeating-conic-gradient(#3b3440 0 25%, #f6f2ec 0 50%) 0 0 / 28.8px 28.8px' },
   {
     id: 'floor-terracotta',
     name: 'Tomettes',
-    price: 90,
+    price: 180,
     css: pixelTile(['gggggggg', 'gLLLLLLm', 'gLttttdm', 'gLttttdm', 'gLttttdm', 'gLttttdm', 'gLdddddm', 'gmmmmmmm'], { g: '#e6c8a8', L: '#ec9c6c', t: '#d97a4a', d: '#c4663a', m: '#b05a34' }),
   },
   {
     id: 'floor-basketweave',
     name: 'Parquet tressé',
-    price: 100,
+    price: 200,
     css: pixelTile(
       ['LLLLLLLdLdLd', 'mmmmmmLdLdLd', 'LLLLLLLdLdLd', 'mmmmmmLdLdLd', 'LLLLLLLdLdLd', 'ddddddLdLdLd', 'LdLdLdLLLLLL', 'LdLdLdmmmmmm', 'LdLdLdLLLLLL', 'LdLdLdmmmmmm', 'LdLdLdLLLLLL', 'LdLdLddddddd'],
       { L: '#efd2a4', m: '#dcb685', d: '#c49a68' },
@@ -138,7 +138,7 @@ export const WALL_DECOS: WallDeco[] = [
   {
     id: 'deco-painting',
     name: 'Tableau de paysage',
-    price: 60,
+    price: 120,
     sprite: framed(
       ['SSSSSSYyYS', 'SwwSSSyyyS', 'wwwwsSYySs', 'sshhssssss', 'shgghsshhs', 'hggggGhggh', 'gggGgggggG', 'GgggggGggg'],
       { S: '#cdeeff', s: '#a8dcff', w: '#ffffff', y: '#ffd34f', Y: '#fff3a0', h: '#a4dc8c', g: '#7cc26a', G: '#5aa84a' },
@@ -147,7 +147,7 @@ export const WALL_DECOS: WallDeco[] = [
   {
     id: 'deco-clock',
     name: 'Horloge',
-    price: 70,
+    price: 140,
     animated: 'sway',
     sprite: {
       pixels: [
@@ -176,7 +176,7 @@ export const WALL_DECOS: WallDeco[] = [
   {
     id: 'deco-plant',
     name: 'Plante suspendue',
-    price: 50,
+    price: 100,
     sprite: {
       pixels: [
         '......aa......',
@@ -202,7 +202,7 @@ export const WALL_DECOS: WallDeco[] = [
   {
     id: 'deco-garland',
     name: 'Guirlande lumineuse',
-    price: 90,
+    price: 180,
     animated: 'twinkle',
     sprite: {
       pixels: [
@@ -227,7 +227,7 @@ export const WALL_DECOS: WallDeco[] = [
   {
     id: 'deco-shelf',
     name: 'Étagère à bibelots',
-    price: 80,
+    price: 160,
     sprite: {
       pixels: [
         '..aaa...........',
@@ -255,7 +255,7 @@ export const WALL_DECOS: WallDeco[] = [
   {
     id: 'deco-star-poster',
     name: 'Affiche étoilée',
-    price: 70,
+    price: 140,
     sprite: {
       pixels: [
         'aaaaaaaaaaaaaa',
@@ -280,7 +280,7 @@ export const WALL_DECOS: WallDeco[] = [
   {
     id: 'deco-heart-mirror',
     name: 'Miroir cœur',
-    price: 110,
+    price: 220,
     sprite: {
       pixels: [
         '..aaaa..aaaa..',
@@ -302,7 +302,7 @@ export const WALL_DECOS: WallDeco[] = [
   {
     id: 'deco-moon-lamp',
     name: 'Lampe lune',
-    price: 130,
+    price: 260,
     animated: 'twinkle',
     sprite: {
       pixels: [
@@ -647,7 +647,7 @@ export const WALL_DECOS: WallDeco[] = [
   {
     id: 'deco-cuckoo',
     name: 'Coucou des bois',
-    price: 130,
+    price: 260,
     animated: 'sway',
     sprite: {
       pixels: [
@@ -683,7 +683,7 @@ export const WALL_DECOS: WallDeco[] = [
   {
     id: 'deco-quilt',
     name: 'Patchwork',
-    price: 100,
+    price: 200,
     sprite: {
       pixels: [
         'abbbbbbbbbbbbbbbba',
@@ -711,7 +711,7 @@ export const WALL_DECOS: WallDeco[] = [
   {
     id: 'deco-cups',
     name: 'Étagère à tasses',
-    price: 90,
+    price: 180,
     sprite: {
       pixels: [
         '....aaaaa....aaa....',
@@ -735,7 +735,7 @@ export const WALL_DECOS: WallDeco[] = [
   {
     id: 'deco-seascape',
     name: 'Marine',
-    price: 80,
+    price: 160,
     sprite: {
       pixels: [
         'aaaaaaaaaaaaaaaaaaa',
@@ -761,7 +761,7 @@ export const WALL_DECOS: WallDeco[] = [
   {
     id: 'deco-bunting',
     name: 'Fanions',
-    price: 60,
+    price: 120,
     animated: 'sway',
     sprite: {
       pixels: [
@@ -781,7 +781,7 @@ export const WALL_DECOS: WallDeco[] = [
   {
     id: 'deco-flower-wreath',
     name: 'Couronne de fleurs',
-    price: 90,
+    price: 180,
     sprite: {
       pixels: [
         '.......aa.......',
@@ -808,7 +808,7 @@ export const WALL_DECOS: WallDeco[] = [
   {
     id: 'deco-butterflies',
     name: 'Papillons encadrés',
-    price: 110,
+    price: 220,
     sprite: {
       pixels: [
         'aaaaaaaaaaaaaaaaaaaaaa',
@@ -834,7 +834,7 @@ export const WALL_DECOS: WallDeco[] = [
   {
     id: 'deco-macrame',
     name: 'Arc-en-ciel en macramé',
-    price: 100,
+    price: 200,
     sprite: {
       pixels: [
         '...................',

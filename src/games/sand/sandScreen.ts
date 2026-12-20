@@ -3,6 +3,7 @@ import { el, topBar } from '../../dom';
 import { difficultyName, difficultyPicker } from '../../difficulty';
 import { CHALLENGE_DIFFICULTY } from '../../daily/daily';
 import { navigate } from '../../navigation';
+import { whileLoading } from '../../loading';
 import { CONTAINERS, CONTAINER_IDS, JAR_HEIGHT, JAR_WIDTH, type ContainerId } from './containers';
 import { cellsFromColors } from './jar';
 import { JarPainter } from './jarPainter';
@@ -26,12 +27,19 @@ export function renderSand(root: HTMLElement, params: string[]): () => void {
   return () => {};
 }
 
+/** The generator holds the page a moment: the loading popup is shown first. */
 function startModel(save: SandSave, challenge?: string): void {
   const level = save.modelsDone + 1;
   const container = containerForModel(level);
   const difficulty = challenge ? CHALLENGE_DIFFICULTY : save.difficulty;
-  const { theme, palette, target } = generateLevel(SAND_LEVELS[difficulty], CONTAINERS[container]);
-  start(save, { level, difficulty, container, theme, palette, target: encodeColors(target), cells: emptyJar(), challenge });
+  whileLoading(
+    'Je prépare ta bouteille…',
+    () => {
+      const { theme, palette, target } = generateLevel(SAND_LEVELS[difficulty], CONTAINERS[container]);
+      start(save, { level, difficulty, container, theme, palette, target: encodeColors(target), cells: emptyJar(), challenge });
+    },
+    emptyContainerCanvas(container, 72),
+  );
 }
 
 export function startSandChallenge(day: string): void {
@@ -88,10 +96,7 @@ function renderMenu(root: HTMLElement, save: SandSave): void {
     `${difficultyName(save.difficulty)} · ${CONTAINERS[nextContainer].name.toLowerCase()}`,
     () => {
       if (!confirmReplace()) return;
-      modelCard.classList.add('is-loading');
-      modelCard.querySelector('.menu-card-hint')!.textContent = 'Préparation…';
-      // Let the browser show "Préparation…" before the generator holds the thread.
-      setTimeout(() => startModel(save), 30);
+      startModel(save);
     },
   );
   menu.append(picker, modelCard, freeSection(confirmReplace, save), shelfSection(save.shelf));

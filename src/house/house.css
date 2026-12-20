@@ -590,10 +590,22 @@
   outline: 3px solid var(--accent-strong);
 }
 
-.house-front-soil {
-  height: 10px;
+/* The ground under the house, with the cellar dug under the building only */
+.house-front-underground {
+  display: grid;
+  grid-template-columns: 76% 24%;
+  padding: 6px 0 10px;
   border-radius: 0 0 8px 8px;
-  background: #8b5e4a;
+  background:
+    radial-gradient(circle at 20% 30%, #a3765e 0 2px, transparent 3px) 0 0 / 34px 26px,
+    radial-gradient(circle at 70% 70%, #6f4a3a 0 2px, transparent 3px) 0 0 / 28px 22px,
+    #8b5e4a;
+}
+
+.house-front-cellar {
+  padding: 5px;
+  border-radius: 0 0 4px 4px;
+  background: #6e5444;
 }
 
 .house-coin {
@@ -2030,4 +2042,101 @@
 
 .house-photo-frame.is-bathroom {
   background: linear-gradient(#e4f6f6 0 70%, #f7c9d8 70%);
+}
+
+/* -----------------------------------------------
+   LUXURY FURNITURE: a soft golden glow and a few slow glints
+   ----------------------------------------------- */
+
+.house-furniture.is-luxe canvas {
+  animation: house-luxe-glow 3s ease-in-out infinite alternate;
+}
+
+.house-luxe-glint {
+  position: absolute;
+  color: #fff8d0;
+  font-size: 12px;
+  line-height: 1;
+  text-shadow: 0 0 4px #ffd23f;
+  opacity: 0;
+  animation: house-luxe-glint 3.6s ease-in-out infinite;
+}
+
+.house-luxe-glint.is-0 {
+  left: 12%;
+  top: 6%;
+}
+
+.house-luxe-glint.is-1 {
+  left: 80%;
+  top: 30%;
+  animation-delay: 1.2s;
+}
+
+.house-luxe-glint.is-2 {
+  left: 42%;
+  top: 60%;
+  animation-delay: 2.4s;
+}
+
+@keyframes house-luxe-glow {
+  from {
+    filter: drop-shadow(0 0 2px rgb(255 226 122 / 0.45));
+  }
+  to {
+    filter: drop-shadow(0 0 5px rgb(255 226 122 / 0.85));
+  }
+}
+
+@keyframes house-luxe-glint {
+  0%,
+  40%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.house-luxe-list {
+  display: grid;
+  gap: 6px;
+}
+
+.house-luxe-card {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 2px solid #f2cf6e;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fffaf0, #fff3d0);
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+}
+
+.house-luxe-card .house-sprite {
+  justify-self: center;
+}
+
+.house-luxe-card small {
+  display: block;
+  opacity: 0.75;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .house-furniture.is-luxe canvas {
+    animation: none;
+    filter: drop-shadow(0 0 3px rgb(255 226 122 / 0.7));
+  }
+
+  .house-luxe-glint {
+    animation: none;
+    opacity: 0.7;
+  }
 }

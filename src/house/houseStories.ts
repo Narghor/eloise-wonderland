@@ -379,6 +379,34 @@ export const STORIES: Record<string, Story> = {
       'Une part de tarte aux pommes, et je peins jusqu’au soir.',
     ],
   },
+  paillette: {
+    chapters: [
+      [
+        'Oh ! Tu m’as vue ? Non, ne dis rien. Je ne dansais pas. Je… m’étirais. Très fort. En rythme.',
+        'Je m’appelle Paillette. Les axolotls ne savent pas danser, tout le monde sait ça. Moi si. Mais seulement quand la porte est fermée.',
+        'Ta salle de bal est parfaite : on l’entend à peine d’en haut. On pourrait y valser toute la nuit sans réveiller personne.',
+      ],
+      [
+        'Avant, je dansais au Grand Théâtre des Eaux Douces. Premier rang du ballet, des paillettes jusqu’au bout des branchies.',
+        'Le soir de mon premier solo, la musique a commencé et… plus rien. Mes pattes sont restées collées au plancher. Mille personnes me regardaient, et moi je regardais mes pieds.',
+        'Le rideau est tombé avant la fin. Depuis, je danse toute seule. Ici, la boîte à musique ne se moque jamais de moi.',
+        'Je garde encore mon loup de bal, celui du soir du solo. Je me dis que derrière un masque, peut-être que personne ne me reconnaîtrait.',
+      ],
+      [
+        'Il s’est passé quelque chose. Brindille est descendue répéter sa chanson au violon, « Chez toi ». Elle ne savait pas que j’étais là.',
+        'Elle jouait, elle recommençait, elle rejouait… Et mes pattes sont parties toutes seules. J’ai dansé. Devant quelqu’un.',
+        'Brindille s’est arrêtée net. Puis elle a souri : « Il manquait encore quelque chose à ma chanson. Quelqu’un pour la danser. »',
+        'Hier soir, on a fait un petit spectacle ici. Toute la maison était là. Personne ne m’a reconnue : j’avais ma tête de tous les jours.',
+        'Tiens, mon loup de bal. Je n’en ai plus besoin. Garde-le pour les soirs où tu auras le trac, toi aussi.',
+      ],
+    ],
+    chatter: [
+      'Un, deux, trois… un, deux, trois… Oh, pardon, je compte tout haut.',
+      'La boule à facettes, c’est comme un ciel d’étoiles qui tourne rien que pour toi.',
+      'Les fraises au sucre, c’est le goûter des danseuses. Enfin, de cette danseuse-là.',
+      'Tu as vu ? Mes branchies brillent quand je suis contente.',
+    ],
+  },
   bulle: {
     chapters: [
       [

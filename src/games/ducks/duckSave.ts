@@ -1,7 +1,7 @@
 import { readGame, writeGame } from '../../save';
 import { isDifficulty, type Difficulty } from '../../difficulty';
 import { isDayKey } from '../../daily/daily';
-import { isDuckLevel, type DuckLevel } from './duckLogic';
+import { DUCK_GEN, isDuckLevel, type DuckLevel } from './duckLogic';
 import { GONE, afterTap, tracksOf } from './duckSlide';
 
 const GAME_ID = 'ducks';
@@ -24,8 +24,8 @@ export interface DuckSave {
   /** Best grade per difficulty, 0 when never finished. */
   bestStars: number[];
   current: CurrentMeadow | null;
-  /** The next meadow, made in advance (in the background) for this difficulty. */
-  next: { difficulty: Difficulty; level: DuckLevel } | null;
+  /** The next meadow, made in advance (in the background) for this difficulty, with the tiers of `gen`. */
+  next: { difficulty: Difficulty; level: DuckLevel; gen: number } | null;
 }
 
 export function loadDucks(): DuckSave {
@@ -70,7 +70,7 @@ function isCount(value: unknown): value is number {
 function isNext(value: unknown): value is DuckSave['next'] {
   if (typeof value !== 'object' || value === null) return false;
   const next = value as Record<string, unknown>;
-  return isDifficulty(next.difficulty) && isDuckLevel(next.level);
+  return next.gen === DUCK_GEN && isDifficulty(next.difficulty) && isDuckLevel(next.level);
 }
 
 function isCurrent(value: unknown): value is CurrentMeadow {

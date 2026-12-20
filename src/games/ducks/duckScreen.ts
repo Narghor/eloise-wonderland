@@ -3,9 +3,10 @@ import { el, topBar } from '../../dom';
 import { difficultyName, difficultyPicker, type Difficulty } from '../../difficulty';
 import { CHALLENGE_DIFFICULTY } from '../../daily/daily';
 import { navigate } from '../../navigation';
+import { showLoading, whileLoading } from '../../loading';
 import { newSeed } from '../../random';
 import { DuckGame } from './duckGame';
-import { DUCK_TIERS, generateDucks, type DuckLevel } from './duckLogic';
+import { DUCK_GEN, DUCK_TIERS, generateDucks, type DuckLevel } from './duckLogic';
 import { duckIcon } from './duckArt';
 import { GONE } from './duckSlide';
 import { loadDucks, placesAfter, saveDucks, type DuckSave } from './duckSave';
@@ -38,7 +39,8 @@ let worker: Worker | null = null;
 let preparingFor: number | null = null;
 let whenReady: (() => void) | null = null;
 let waitTimer = 0;
-const WAIT_MS = 25000;
+// An Expert meadow takes about 10 s on a computer, more on a phone: better wait than make one at once.
+const WAIT_MS = 60000;
 
 function prepareNext(save: DuckSave): void {
   live = save;
@@ -51,7 +53,7 @@ function prepareNext(save: DuckSave): void {
   worker.onmessage = (event: MessageEvent<NextMeadow>) => {
     preparingFor = null;
     if (!live) return;
-    live.next = { difficulty: event.data.difficulty, level: event.data.level };
+    live.next = { difficulty: event.data.difficulty, level: event.data.level, gen: DUCK_GEN };
     saveDucks(live);
     const go = whenReady;
     whenReady = null;
@@ -69,16 +71,25 @@ function prepareNext(save: DuckSave): void {
   worker.postMessage(request);
 }
 
-/** `onWait`: told when the meadow is still being chosen in the background. */
-function startMeadow(save: DuckSave, onWait?: () => void, patient = true): void {
+/** Said in the loading popup while a meadow is being made. */
+const WAIT_TEXT = 'Je prépare un pré bien rusé…';
+
+/** The meadow made in advance, else (`patient`) the one the worker is making, said in the loading popup, else one made at once. */
+function startMeadow(save: DuckSave, patient = true): void {
   const difficulty = save.difficulty;
   if (patient && save.next?.difficulty !== difficulty && preparingFor === difficulty) {
     if (whenReady) return;
-    onWait?.();
     const go = () => {
       if (!location.hash.startsWith('#/canetons')) return;
-      startMeadow(live ?? save, undefined, false);
+      startMeadow(live ?? save, false);
     };
+    showLoading(WAIT_TEXT, {
+      icon: duckIcon(),
+      onCancel: () => {
+        window.clearTimeout(waitTimer);
+        whenReady = null;
+      },
+    });
     waitTimer = window.setTimeout(() => {
       whenReady = null;
       go();
@@ -89,9 +100,10 @@ function startMeadow(save: DuckSave, onWait?: () => void, patient = true): void 
     };
     return;
   }
-  const level = save.next?.difficulty === difficulty ? save.next.level : generateDucks(DUCK_TIERS[difficulty], newSeed());
+  const ready = save.next?.difficulty === difficulty ? save.next.level : null;
   save.next = null;
-  beginMeadow(save, difficulty, level);
+  if (ready) beginMeadow(save, difficulty, ready);
+  else whileLoading(WAIT_TEXT, () => beginMeadow(save, difficulty, generateDucks(DUCK_TIERS[difficulty], newSeed())), duckIcon());
 }
 
 function beginMeadow(save: DuckSave, difficulty: Difficulty, level: DuckLevel, challenge?: string): void {
@@ -104,7 +116,7 @@ function beginMeadow(save: DuckSave, difficulty: Difficulty, level: DuckLevel, c
 // THE DAILY CHALLENGE
 // -----------------------------------------------
 // Its meadow is the one made in advance if that is at the challenge difficulty. Otherwise a worker
-// of its own makes one (a few seconds, said on screen), or the page does at once without workers.
+// of its own makes one (a few seconds, in the loading popup), or the page does at once without workers.
 
 let challengeWorker: Worker | null = null;
 
@@ -124,19 +136,19 @@ export function startDuckChallenge(day: string): void {
     beginMeadow(save, CHALLENGE_DIFFICULTY, level, day);
     return;
   }
-  const note = el('p', { class: 'ducks-wait', role: 'status', text: 'Je prépare un pré bien rusé…' });
-  // Gone elsewhere meanwhile: nothing to start.
+  let close = () => {};
+  // Gone elsewhere meanwhile, or cancelled: nothing to start.
   const cancel = () => {
     window.removeEventListener('hashchange', cancel);
     challengeWorker?.terminate();
     challengeWorker = null;
-    note.remove();
+    close();
   };
   const begin = (level: DuckLevel) => {
     cancel();
     beginMeadow(live ?? save, CHALLENGE_DIFFICULTY, level, day);
   };
-  const atOnce = () => begin(generateDucks(DUCK_TIERS[CHALLENGE_DIFFICULTY], newSeed()));
+  const atOnce = () => whileLoading(WAIT_TEXT, () => begin(generateDucks(DUCK_TIERS[CHALLENGE_DIFFICULTY], newSeed())), duckIcon());
   try {
     challengeWorker = new Worker(new URL('./duckWorker.ts', import.meta.url), { type: 'module' });
   } catch {
@@ -146,7 +158,7 @@ export function startDuckChallenge(day: string): void {
   challengeWorker.onmessage = (event: MessageEvent<NextMeadow>) => begin(event.data.level);
   challengeWorker.onerror = atOnce;
   window.addEventListener('hashchange', cancel);
-  document.body.append(note);
+  close = showLoading(WAIT_TEXT, { icon: duckIcon(), onCancel: cancel });
   const request: NextRequest = { difficulty: CHALLENGE_DIFFICULTY, seed: newSeed() };
   challengeWorker.postMessage(request);
 }
@@ -161,11 +173,7 @@ function renderMenu(root: HTMLElement, save: DuckSave): void {
   const best = save.bestStars[save.difficulty];
   const newMeadow = menuCard(`Pré n°${save.meadowsDone + 1}`, `${difficultyName(save.difficulty)} · ${tier.cols} × ${tier.rows} cases, files jusqu’à ${tier.maxLen} canards`, () => {
     if (save.current && !confirm('Abandonner le pré en cours ?')) return;
-    startMeadow(save, () => {
-      newMeadow.disabled = true;
-      const hint = newMeadow.querySelector('.menu-card-hint');
-      if (hint) hint.textContent = 'Je prépare un pré bien rusé…';
-    });
+    startMeadow(save);
   });
   menu.append(
     difficultyPicker(save.difficulty, (difficulty) => {

@@ -28,11 +28,14 @@ interface BaseItem {
   challenges?: number;
   /** Not for sale: given by this house character at the end of their story. */
   house?: string;
+  /** A long-term treasure: last in its shop tab, on a golden card. */
+  legendary?: boolean;
 }
 
 /**
  * Species pixels: o outline, b body, l belly (all three follow the coat), then fixed colours:
- * i inner ear, c cheek, n nose or mouth, e eye, w eye shine, k black patch, y beak or horn, p mane.
+ * i inner ear, c cheek, n nose or mouth, e eye, w eye shine, k black patch, y beak or horn, p mane,
+ * g gill, f flame, r ember.
  * `hatY`: row a hat's last row lands on. `eyeY`: first of the two eye rows.
  */
 export interface SpeciesItem extends BaseItem {
@@ -48,6 +51,19 @@ export interface ColorItem extends BaseItem {
   color: string;
   /** Horizontal stripes from head to toe; `color` is then only the shop's swatch. */
   bands?: string[];
+  /** Marks drawn over the body and belly, on top of the colour or the bands. */
+  pattern?: CoatPattern;
+  /** How far the belly moves towards white, 0-1 (0.55 when unset). */
+  belly?: number;
+}
+
+/**
+ * A tile repeated over the whole sprite from its top-left corner: each letter paints the body
+ * pixels under it, '.' keeps the coat. The outline keeps the coat's colour, so the silhouette reads.
+ */
+export interface CoatPattern {
+  tile: string[];
+  colors: Record<string, string>;
 }
 
 /** A worn item: its pixels and what each letter paints. */
@@ -55,11 +71,17 @@ export interface WornItem extends BaseItem {
   slot: 'hat' | 'glasses' | 'neck';
   pixels: string[];
   colors: Record<string, string>;
+  /** Rows drawn above the usual anchor: a mask's feather rises over the forehead. */
+  lift?: number;
 }
+
+/** Something that moves over a background: one CSS class each, in companion.css. */
+export type BackgroundMotion = 'snowfall' | 'fireflies' | 'shooting-stars';
 
 export interface BackgroundItem extends BaseItem {
   slot: 'background';
   css: string;
+  motion?: BackgroundMotion;
 }
 
 export type Item = SpeciesItem | ColorItem | WornItem | BackgroundItem;
@@ -360,6 +382,95 @@ const SPECIES: SpeciesItem[] = [
       ...ROUND_BODY.slice(6),
     ],
   },
+  {
+    id: 'axolotl',
+    slot: 'species',
+    name: 'Axolotl',
+    price: 1200,
+    legendary: true,
+    color: '#f9b8d0',
+    hatY: 6,
+    eyeY: 10,
+    pixels: [
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      'i...oooooooo...i',
+      '.g.obbbbbbbbo.g.',
+      '..gobbbbbbbbog..',
+      'iggobbbbbbbboggi',
+      '..goewbbbbewog..',
+      '.g.oeebbbbeeo.g.',
+      'i..ocbnnnnbco..i',
+      '..obbbbbbbbbbo..',
+      '.obbbllllllbbbo.',
+      '.obbllllllllbbo.',
+      '..obbllllllbbo..',
+      '...oooooooooo...',
+    ],
+  },
+  {
+    id: 'owl',
+    slot: 'species',
+    name: 'Hibou',
+    price: 1500,
+    legendary: true,
+    color: '#b08a5e',
+    hatY: 6,
+    eyeY: 10,
+    pixels: [
+      '................',
+      '................',
+      '................',
+      '.oo..........oo.',
+      '.obo........obo.',
+      '..obo......obo..',
+      '..obboooooobbo..',
+      '..obbbbbbbbbbo..',
+      '.obbbbbbbbbbbbo.',
+      '.obllllbbllllbo.',
+      '.oblewlbblewlbo.',
+      '.obleelyyleelbo.',
+      '.obllllyyllllbo.',
+      '.obbbbbbbbbbbbo.',
+      '.obbbllllllbbbo.',
+      '.obbllnllnllbbo.',
+      '..obbllllllbbo..',
+      '...oyyo..oyyo...',
+    ],
+  },
+  {
+    id: 'phoenix',
+    slot: 'species',
+    name: 'Phénix',
+    price: 2500,
+    legendary: true,
+    color: '#e85a4a',
+    hatY: 6,
+    eyeY: 10,
+    pixels: [
+      '................',
+      '.......y........',
+      '......yf...y....',
+      '....y.ff..yf....',
+      '....fyfrf.fr....',
+      '.....frrrfrr....',
+      '...oooooooooo...',
+      '..obbbbbbbbbbo..',
+      '.obbbbbbbbbbbbo.',
+      '.obbbbbbbbbbbbo.',
+      '.obbewbbbbewbbo.',
+      '.obbeebbbbeebbo.',
+      '.obccbbyybbccbo.',
+      '.obbbbbbbbbbbbo.',
+      'yofrbllllllbrfoy',
+      'yofrrllllllrrfoy',
+      '..obbllllllbbo..',
+      '...oooooooooo...',
+    ],
+  },
 ];
 
 // -----------------------------------------------
@@ -402,6 +513,61 @@ const COLORS: ColorItem[] = [
   { id: 'coat-frost', slot: 'color', name: 'Givre', price: 0, house: 'Givrette', color: '#b9e0f7', bands: ['#ffffff', '#e3f4ff', '#b9e0f7', '#8fc3e8'] },
   { id: 'coat-watercolor', slot: 'color', name: 'Aquarelle', price: 0, house: 'Pastel', color: '#cfe4fb', bands: ['#ffd3e2', '#cfe4fb', '#d8f2c8', '#fff0bc'] },
   { id: 'coat-bubbles', slot: 'color', name: 'Bulles de savon', price: 0, house: 'Bulle', color: '#e0f3ff', bands: ['#ffffff', '#e0f3ff', '#f0dcff', '#d3fbef'] },
+  {
+    id: 'coat-strawberry-dots',
+    slot: 'color',
+    name: 'Pois fraise',
+    price: 1000,
+    legendary: true,
+    color: '#e8434f',
+    belly: 0.3,
+    pattern: { tile: ['y...', '....', '..y.', '....'], colors: { y: '#ffe9a0' } },
+  },
+  {
+    id: 'coat-stained-glass',
+    slot: 'color',
+    name: 'Vitrail',
+    price: 1200,
+    legendary: true,
+    color: '#3a2f4a',
+    belly: 0.3,
+    pattern: {
+      // Panes of 5 x 3 between lead lines, laid like bricks; the round faces' eyes fall inside panes.
+      tile: [
+        '.ggggg.aaaaa.ccccc',
+        '..................',
+        'ppp.rrrrr.bbbbb.pp',
+        'ppp.rrrrr.bbbbb.pp',
+        'ppp.rrrrr.bbbbb.pp',
+        '..................',
+        '.ggggg.aaaaa.ccccc',
+        '.ggggg.aaaaa.ccccc',
+      ],
+      colors: { r: '#e0475b', b: '#3d7fd9', g: '#3fae6a', a: '#f6b83c', p: '#9a5cd0', c: '#3fc3cf' },
+    },
+  },
+  {
+    id: 'coat-galaxy',
+    slot: 'color',
+    name: 'Galaxie',
+    price: 1500,
+    legendary: true,
+    color: '#352a7e',
+    bands: ['#2c2a7a', '#3a3292', '#4a36a3', '#5b3aad'],
+    belly: 0.2,
+    pattern: { tile: ['w......', '....p..', '.......', '..y....', '......w', '.......'], colors: { w: '#ffffff', y: '#ffe9a0', p: '#f5b8ff' } },
+  },
+  {
+    id: 'coat-aurora',
+    slot: 'color',
+    name: 'Aurore pailletée',
+    price: 2000,
+    legendary: true,
+    color: '#5aa8e0',
+    bands: ['#2fb38f', '#3fc7b5', '#5aa8e0', '#8a6fd8', '#c07ad0'],
+    belly: 0.4,
+    pattern: { tile: ['w....', '...y.', '.....', '.w...', '....w'], colors: { w: '#ffffff', y: '#fff3b0' } },
+  },
 ];
 
 // -----------------------------------------------
@@ -592,6 +758,24 @@ const HATS: WornItem[] = [
     pixels: ['..kkkk..', '.kkkkkk.', '.kkkkkk.', '.rrrrrr.', 'kkkkkkkk'],
     colors: { k: '#2b2433', r: '#7a5cb8' },
   },
+  {
+    id: 'hat-magician',
+    slot: 'hat',
+    name: 'Chapeau de magicienne étoilé',
+    price: 1200,
+    legendary: true,
+    pixels: ['....nn....', '...nnym...', '...nnnm...', '..nynnnm..', '..nnnnyn..', '.gggggggg.', 'nnnnnnnnnn'],
+    colors: { n: '#2e2a6b', m: '#4a43a0', y: '#ffd23f', g: '#f6cd4c' },
+  },
+  {
+    id: 'hat-snow-crown',
+    slot: 'hat',
+    name: 'Couronne des neiges',
+    price: 1500,
+    legendary: true,
+    pixels: ['....ww....', '.w..ii..w.', '.ii.ii.ii.', 'iiiiiiiiii', 'bbcbbbbcbb'],
+    colors: { w: '#ffffff', i: '#cfeeff', b: '#8cc3ec', c: '#5fd3e4' },
+  },
 ];
 
 const GLASSES: WornItem[] = [
@@ -659,6 +843,16 @@ const GLASSES: WornItem[] = [
     challenges: 15,
     pixels: ['.kkkk..kkkk.', '.k..kkkk..k.', '.k..k..k..k.', '.kkkk..kkkk.'],
     colors: { k: '#d9b44a' },
+  },
+  {
+    id: 'glasses-masquerade',
+    slot: 'glasses',
+    name: 'Loup de bal',
+    price: 0,
+    house: 'Paillette',
+    lift: 3,
+    pixels: ['..........pw', '.........pp.', 'g.......gp.g', 'vvvvvvvvvvvv', 'vv..vvvv..vv', 'vv..vggv..vv', '.dvvd..dvvd.'],
+    colors: { v: '#8a5cd0', d: '#56358f', g: '#f6cd4c', p: '#ff9ec7', w: '#ffffff' },
   },
 ];
 
@@ -744,6 +938,15 @@ const NECKS: WornItem[] = [
     house: 'Mirabelle',
     pixels: ['g............g', '.yy.g....g.yy.', '.yy..yyyy..yy.', '......yy......'],
     colors: { y: '#f6cd4c', g: '#5f9e57' },
+  },
+  {
+    id: 'neck-diamonds',
+    slot: 'neck',
+    name: 'Rivière de diamants',
+    price: 1200,
+    legendary: true,
+    pixels: ['.d..........d.', '..wb......bw..', '....bwddwb....', '.....dwwd.....', '......dd......'],
+    colors: { w: '#ffffff', b: '#a8dcf7', d: '#5fa8d9' },
   },
 ];
 
@@ -844,6 +1047,40 @@ const BACKGROUNDS: BackgroundItem[] = [
     css:
       'radial-gradient(ellipse at 20% 70%, rgb(255 255 255 / 0.9) 0 18%, transparent 40%), radial-gradient(ellipse at 80% 40%, rgb(255 255 255 / 0.8) 0 16%, transparent 38%), ' +
       'linear-gradient(#c9d3e6, #eef1f8)',
+  },
+  {
+    id: 'bg-snowfall',
+    slot: 'background',
+    name: 'Neige qui tombe',
+    price: 1000,
+    legendary: true,
+    motion: 'snowfall',
+    css:
+      'radial-gradient(ellipse at 18% 104%, #ffffff 0 30%, transparent 31%), radial-gradient(ellipse at 84% 108%, #f1f6ff 0 34%, transparent 35%), ' +
+      'linear-gradient(#9fc2e6, #d6e7f8 74%, #f4f8ff 74%)',
+  },
+  {
+    id: 'bg-fireflies',
+    slot: 'background',
+    name: 'Lucioles',
+    price: 1200,
+    legendary: true,
+    motion: 'fireflies',
+    css:
+      'radial-gradient(circle at 8% 84%, #1c3a2c 0 24%, transparent 25%), radial-gradient(circle at 94% 80%, #183426 0 26%, transparent 27%), ' +
+      'linear-gradient(#1b2546, #2b3f5e 60%, #23443a 78%)',
+  },
+  {
+    id: 'bg-shooting-stars',
+    slot: 'background',
+    name: 'Étoiles filantes',
+    price: 1500,
+    legendary: true,
+    motion: 'shooting-stars',
+    css:
+      'radial-gradient(circle at 14% 72%, #fff 0 1px, transparent 2px), radial-gradient(circle at 30% 30%, #fff 0 1px, transparent 2px), ' +
+      'radial-gradient(circle at 80% 62%, #ffe9a0 0 1.5px, transparent 2.5px), radial-gradient(circle at 62% 86%, #fff 0 1px, transparent 2px), ' +
+      'radial-gradient(circle at 88% 20%, #fff 0 1px, transparent 2px), linear-gradient(#0d0b2b, #241d5c 70%, #3b2a72)',
   },
 ];
 

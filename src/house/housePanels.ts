@@ -2,7 +2,7 @@ import { el } from '../dom';
 import { companionCanvas } from '../companion/companionArt';
 import { findItem } from '../companion/catalog';
 import { startCafe } from '../games/tea/teaScreen';
-import { FURNITURE_ART, coinIcon, spriteCanvas } from './houseArt';
+import { FURNITURE_ART, coinIcon, furnitureArt, luxeArt, spriteCanvas, type Sprite } from './houseArt';
 import { reputationStars } from './houseCafe';
 import {
   CHAPTER_STARS,
@@ -21,6 +21,7 @@ import {
   STAPLE_PACK,
   currentSeason,
   dish,
+  luxePrice,
   ingredient,
   plant,
   type Character,
@@ -36,6 +37,7 @@ import {
   MINUTE_MS,
   availablePoses,
   buyFurniture,
+  buyLuxe,
   buyPlot,
   buyStaple,
   chaptersUnlocked,
@@ -52,6 +54,7 @@ import {
   sow,
   sowBlock,
   spend,
+  toggleLuxe,
   upgradeKitchen,
   water,
 } from './houseLogic';
@@ -97,6 +100,9 @@ const ROOM_ICONS: Record<RoomId, string> = {
   greenhouse: '🪴',
   atelier: '🎨',
   bathroom: '🛁',
+  playroom: '🎲',
+  cinema: '🍿',
+  ballroom: '💃',
 };
 
 const ROOM_GUIDES: Record<RoomId, string> = {
@@ -109,6 +115,9 @@ const ROOM_GUIDES: Record<RoomId, string> = {
   greenhouse: 'Avec la serre, toutes les graines se sèment au jardin, même hors saison.',
   atelier: 'Un atelier sous le toit pour peindre, coudre et modeler : certains visiteurs ne viennent que s’il est ouvert.',
   bathroom: 'Bain moussant et petits soins : certains visiteurs ne viennent que si elle est ouverte.',
+  playroom: 'Petits chevaux, baby-foot et borne d’arcade : tes visiteurs adorent y faire une partie.',
+  cinema: 'Un canapé, un projecteur et du pop-corn : tes visiteurs viennent y voir un film.',
+  ballroom: 'Une salle de bal rien qu’à toi : une danseuse timide ne vient que si elle est ouverte.',
 };
 
 const ROOM_PITCHES: Partial<Record<RoomId, string>> = {
@@ -117,6 +126,9 @@ const ROOM_PITCHES: Partial<Record<RoomId, string>> = {
   greenhouse: 'Toutes les graines se sèment, même hors saison. Elle attire un visiteur qui aime le calme.',
   atelier: 'Sous le toit, un atelier plein de lumière : chevalet, couture, poterie… Il attire une visiteuse qui ne vient pas sans lui.',
   bathroom: 'Sous le toit, une salle de bain toute douce, avec une baignoire à pattes. Elle attire un visiteur qui ne vient pas sans elle.',
+  playroom: 'Sous la maison, une salle de jeux : petits chevaux, baby-foot, borne d’arcade… De nouvelles poses pour tes visiteurs.',
+  cinema: 'Sous la maison, un petit cinéma avec un canapé moelleux, un projecteur et du pop-corn. De nouvelles poses pour tes visiteurs.',
+  ballroom: 'Sous la maison, une salle de bal avec un lustre et une boîte à musique géante. Elle attire une visiteuse qui ne vient pas sans elle.',
 };
 
 const SEASON_ICONS: Record<Season, string> = { spring: '🌸', summer: '☀️', autumn: '🍂', winter: '❄️' };
@@ -129,7 +141,7 @@ export function panel(ctx: PanelContext, id: PanelId, now: number): HTMLElement[
   const body =
     id === 'garden' ? gardenPart(ctx, now) : id === 'kitchen' ? kitchenPart(ctx, now) : id === 'cafe' ? cafePart(ctx) : id === 'living' ? livingPart(ctx) : [];
   // The guide comes last: a reminder, never between the player and the actions.
-  return [title, ...body, ...decorPart(ctx, id), ...(id === 'garden' ? [] : stylePart(ctx, id)), guide(ROOM_GUIDES[id])];
+  return [title, ...body, ...decorPart(ctx, id), ...luxePart(ctx, id), ...(id === 'garden' ? [] : stylePart(ctx, id)), guide(ROOM_GUIDES[id])];
 }
 
 function guide(text: string): HTMLElement {
@@ -659,7 +671,7 @@ function decorPart(ctx: PanelContext, room: RoomId): HTMLElement[] {
       'button',
       { class: `house-decor-spot${current ? '' : ' is-empty'}${picking ? ' is-active' : ''}`, type: 'button' },
       ...(current
-        ? [spriteCanvas(FURNITURE_ART[current], 1.2), el('strong', { text: furnitureName(current) }), el('small', { text: `Pose : ${POSES[pieceOf(current).pose].name}` })]
+        ? [spriteCanvas(furnitureArt(current, save.luxeOn.includes(current)), 1.2), el('strong', { text: furnitureName(current) }), el('small', { text: `Pose : ${POSES[pieceOf(current).pose].name}` })]
         : [el('b', { text: '+' }), el('small', { text: 'Emplacement libre' })]),
     );
     button.addEventListener('click', () => {
@@ -703,6 +715,51 @@ function decorPart(ctx: PanelContext, room: RoomId): HTMLElement[] {
     parts.push(el('div', { class: 'house-seeds' }, ...choices), remove);
   }
   return parts;
+}
+
+// -----------------------------------------------
+// LUXURY VERSIONS: bought once, then switched on and off at will
+// -----------------------------------------------
+
+/** Largest side of a sprite in the luxury cards, in CSS pixels. */
+const LUXE_CARD_SIZE = 64;
+
+function fitted(sprite: Sprite): HTMLCanvasElement {
+  const side = Math.max(sprite.pixels.length, ...sprite.pixels.map((row) => row.length));
+  return spriteCanvas(sprite, Math.min(1.8, LUXE_CARD_SIZE / side));
+}
+
+function luxePart(ctx: PanelContext, room: RoomId): HTMLElement[] {
+  const { save } = ctx;
+  const pieces = FURNITURE.filter((f) => f.room === room && save.owned.includes(f.id));
+  if (pieces.length === 0) return [];
+  const cards = pieces.map((piece) => {
+    const bought = save.luxe.includes(piece.id);
+    const on = save.luxeOn.includes(piece.id);
+    const card = el(
+      'button',
+      { class: 'house-luxe-card', type: 'button' },
+      fitted(bought && !on ? FURNITURE_ART[piece.id] : luxeArt(piece.id)),
+      el('span', {}, el('strong', { text: piece.name }), el('small', { text: !bought ? 'Version de luxe' : on ? 'Version de luxe : touche pour remettre l’autre' : 'Version simple : touche pour remettre le luxe' })),
+      bought ? el('span', { text: on ? '✨' : '' }) : price(luxePrice(piece)),
+    );
+    card.addEventListener('click', () => {
+      if (bought) {
+        toggleLuxe(save, piece.id);
+        ctx.commit(true);
+        return;
+      }
+      if (!confirm(`Acheter la version de luxe « ${piece.name} » pour ${luxePrice(piece)} pièces ?`)) return;
+      if (!buyLuxe(save, piece.id)) {
+        ctx.say(`Il te manque ${luxePrice(piece) - coins()} pièces.`);
+        return;
+      }
+      ctx.say(`${piece.name} : version de luxe ! ✨`);
+      ctx.commit(true);
+    });
+    return card;
+  });
+  return [sectionTitle('✨ Version de luxe'), el('div', { class: 'house-luxe-list' }, ...cards)];
 }
 
 // -----------------------------------------------

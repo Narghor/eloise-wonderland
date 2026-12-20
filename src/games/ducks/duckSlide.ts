@@ -359,6 +359,64 @@ export interface TrickyTier extends SlideTier {
   turns: number;
   /** The player measured is a little wiser: when nobody can leave, it walks a family that lets another one leave, if there is one. */
   wise?: boolean;
+  /**
+   * The player measured thinks two walks ahead: it never takes a walk that gets stuck right after,
+   * and picks the one that sends the most families to the pond. Eloise plays like it, and found
+   * Expert too easy against the wise one (it won 72 % of those meadows).
+   */
+  deep?: { tries: number; turns: number; minWalks: number };
+}
+
+/** Sends every family that can leave to the pond, again and again. */
+function leaveAll(tracks: readonly Track[], places: number[], cellCount: number): number[] {
+  for (;;) {
+    const { leaving } = movable(tracks, places, cellCount);
+    if (leaving.length === 0) return places;
+    places = places.map((place, f) => (leaving.includes(f) ? GONE : place));
+  }
+}
+
+const goneCount = (places: readonly number[]) => places.filter((place) => place === GONE).length;
+
+/** How well a meadow looks to a player who sees `depth` more walks ahead. */
+function lookAhead(tracks: readonly Track[], places: number[], cellCount: number, depth: number): number {
+  places = leaveAll(tracks, places, cellCount);
+  if (places.every((place) => place === GONE)) return 1000;
+  const { walking } = movable(tracks, places, cellCount);
+  if (walking.length === 0) return -1000;
+  if (depth === 0) return goneCount(places);
+  let best = -Infinity;
+  for (const f of walking) best = Math.max(best, lookAhead(tracks, afterTap(tracks, places, f, cellCount)!, cellCount, depth - 1));
+  return best;
+}
+
+/** One game of the player who thinks two walks ahead: won, and how many walks it took. */
+function deepGame(tracks: readonly Track[], cellCount: number, random: () => number): { won: boolean; walks: number } {
+  let places = tracks.map(() => 0);
+  let walks = 0;
+  for (;;) {
+    places = leaveAll(tracks, places, cellCount);
+    if (places.every((place) => place === GONE)) return { won: true, walks };
+    const { walking } = movable(tracks, places, cellCount);
+    if (walking.length === 0) return { won: false, walks };
+    const values = walking.map((f) => lookAhead(tracks, afterTap(tracks, places, f, cellCount)!, cellCount, 1));
+    const best = Math.max(...values);
+    const pool = walking.filter((_, i) => values[i] === best);
+    places = afterTap(tracks, places, pool[Math.floor(random() * pool.length)], cellCount)!;
+    walks++;
+  }
+}
+
+/** The deep player's failure rate, and the walks of its games (a meadow that asks for few walks is quick). */
+export function deepFailures(tracks: readonly Track[], cellCount: number, random: () => number, tries: number): { failures: number; walks: number } {
+  let failures = 0;
+  let walks = 0;
+  for (let k = 0; k < tries; k++) {
+    const game = deepGame(tracks, cellCount, random);
+    if (!game.won) failures++;
+    walks += game.walks;
+  }
+  return { failures: failures / tries, walks: walks / tries };
 }
 
 /** Families still stuck when only leaving is allowed: how many walks the meadow asks for, roughly. */
@@ -400,7 +458,7 @@ export function trickyMeadow(tier: TrickyTier, random: () => number): number[][]
     const made = harden(tier, random);
     const better = !best || (made.stuck > 0 && best.stuck === 0) || ((made.stuck > 0) === (best.stuck > 0) && made.score > best.score);
     if (better) best = made;
-    if (best!.stuck > 0 && best!.score >= tier.target * (tier.wise ? 1 : 0.6)) break;
+    if (best!.stuck > 0 && best!.score >= tier.target * (tier.wise || tier.deep ? 1 : 0.6)) break;
   }
   return best!.families;
 }
@@ -430,5 +488,33 @@ function harden(tier: TrickyTier, random: () => number): { families: number[][];
       stuck = nextStuck;
     }
   }
+  if (tier.deep) return hardenDeep(tier, tier.deep, families, random);
   return { families, score: hastyFailures(tracks, cellCount, random, 48, tier.wise), stuck };
+}
+
+/** Second round against the player who thinks two walks ahead; it also wants many walks, not a quick meadow. */
+function hardenDeep(tier: TrickyTier, deep: NonNullable<TrickyTier['deep']>, families: number[][], random: () => number): { families: number[][]; score: number; stuck: number } {
+  const { cols, rows } = tier;
+  const cellCount = cols * rows;
+  const value = (measure: { failures: number; walks: number }) => measure.failures + 0.15 * Math.min(1, measure.walks / deep.minWalks);
+  let tracks = tracksOf(families, cols, rows);
+  let measure = deepFailures(tracks, cellCount, random, deep.tries);
+  let stuck = stuckWithoutWalking(tracks, cellCount);
+  for (let turn = 0; turn < deep.turns && (measure.failures < tier.target || measure.walks < deep.minWalks); turn++) {
+    const next = families.map((family) => [...family]);
+    next[Math.floor(random() * next.length)].reverse();
+    const nextTracks = tracksOf(next, cols, rows);
+    const nextStuck = stuckWithoutWalking(nextTracks, cellCount);
+    if (nextStuck === 0) continue;
+    if (!solve(nextTracks, nextTracks.map(() => 0), cellCount, 4000).taps) continue;
+    const nextMeasure = deepFailures(nextTracks, cellCount, random, deep.tries);
+    if (value(nextMeasure) >= value(measure)) {
+      families = next;
+      tracks = nextTracks;
+      measure = nextMeasure;
+      stuck = nextStuck;
+    }
+  }
+  const final = deepFailures(tracks, cellCount, random, deep.tries * 2);
+  return { families, score: final.failures, stuck };
 }

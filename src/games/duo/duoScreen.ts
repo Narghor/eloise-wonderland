@@ -3,6 +3,7 @@ import { el, topBar } from '../../dom';
 import { DIFFICULTY_NAMES, difficultyName, difficultyPicker, type Difficulty } from '../../difficulty';
 import { CHALLENGE_DIFFICULTY } from '../../daily/daily';
 import { navigate } from '../../navigation';
+import { showLoading } from '../../loading';
 import { newSeed } from '../../random';
 import { DuoGame } from './duoGame';
 import { DUO_GEN, DUO_TIERS, generateDuo } from './duoLogic';
@@ -17,7 +18,7 @@ export function renderDuo(root: HTMLElement, params: string[]): () => void {
   const save = loadDuo();
   const current = save.current;
   if (params[0] === 'jouer' && current) {
-    const game = new DuoGame(root, save, current, { nextGrid: (onWait) => startGrid(save, onWait), restartGrid: () => navigate(PLAY_ROUTE) });
+    const game = new DuoGame(root, save, current, { nextGrid: () => startGrid(save), restartGrid: () => navigate(PLAY_ROUTE) });
     prepareNext(save);
     return () => game.dispose();
   }
@@ -67,26 +68,37 @@ function prepareNext(save: DuoSave): void {
   worker.postMessage(request);
 }
 
-/** `onWait`: told when the grid is still being made in the background. */
-function startGrid(save: DuoSave, onWait?: () => void, patient = true): void {
+/** Said in the loading popup while a grid is being made. */
+const WAIT_TEXT = 'Je prépare une grille bien rusée…';
+
+/** The grid made in advance, else (`patient`) the one the worker is making, said in the loading popup, else one made at once. */
+function startGrid(save: DuoSave, patient = true): void {
   const difficulty = save.difficulty;
   if (patient && save.next?.difficulty !== difficulty && preparingFor === difficulty) {
     if (whenReady) return;
-    onWait?.();
     const go = () => {
       if (!location.hash.startsWith('#/duo')) return;
-      startGrid(live ?? save, undefined, false);
+      startGrid(live ?? save, false);
     };
     const timer = window.setTimeout(() => {
       whenReady = null;
       go();
     }, WAIT_MS);
+    showLoading(WAIT_TEXT, {
+      // In its menu frame: the tokens take their size from it.
+      icon: el('span', { class: 'duo-menu-icon' }, duoIcon()),
+      onCancel: () => {
+        window.clearTimeout(timer);
+        whenReady = null;
+      },
+    });
     whenReady = () => {
       window.clearTimeout(timer);
       go();
     };
     return;
   }
+  // Made at once, a grid takes under a tenth of a second on PC: no popup.
   playGrid(save, difficulty);
 }
 
@@ -136,14 +148,9 @@ function renderMenu(root: HTMLElement, save: DuoSave): void {
     );
   }
   const size = DUO_TIERS[save.difficulty].size;
-  const newCard: HTMLButtonElement = menuCard(`Grille n°${save.gridsDone + 1}`, `${difficultyName(save.difficulty)} · ${size} × ${size} cases`, () => {
-    if (newCard.disabled || (save.current && !confirm('Abandonner la grille en cours ?'))) return;
-    startGrid(save, () => {
-      newCard.disabled = true;
-      newCard.classList.add('is-loading');
-      const hint = newCard.querySelector('.menu-card-hint');
-      if (hint) hint.textContent = 'Je prépare une grille bien rusée…';
-    });
+  const newCard = menuCard(`Grille n°${save.gridsDone + 1}`, `${difficultyName(save.difficulty)} · ${size} × ${size} cases`, () => {
+    if (save.current && !confirm('Abandonner la grille en cours ?')) return;
+    startGrid(save);
   });
   menu.append(
     el('p', { class: 'duo-welcome', text: `Range Eloise et ${pet} dans la grille : jamais trois pareils à la suite, et autant de chacun dans chaque ligne et chaque colonne.` }),

@@ -5,14 +5,27 @@ import { planks } from './houseStyle';
 // -----------------------------------------------
 // ROOMS
 // -----------------------------------------------
-// The house is a doll's house seen from the front: two floors, the attic under the roof, the garden beside them.
+// The house is a doll's house seen from the front: two floors, the attic under the roof, the cellar under the ground,
+// the garden beside them.
 
-export type RoomId = 'living' | 'kitchen' | 'cafe' | 'garden' | 'bedroom' | 'library' | 'greenhouse' | 'atelier' | 'bathroom';
+export type RoomId =
+  | 'living'
+  | 'kitchen'
+  | 'cafe'
+  | 'garden'
+  | 'bedroom'
+  | 'library'
+  | 'greenhouse'
+  | 'atelier'
+  | 'bathroom'
+  | 'playroom'
+  | 'cinema'
+  | 'ballroom';
 
 export interface Room {
   id: RoomId;
   name: string;
-  /** 0 for the ground floor, 2 for the attic. */
+  /** 0 for the ground floor, 2 for the attic, -1 for the cellar. */
   floor: number;
   /** Coins to open it; 0 for the rooms given at the start. */
   price: number;
@@ -25,11 +38,14 @@ export const ROOMS: Room[] = [
   { id: 'kitchen', name: 'Cuisine', floor: 0, price: 0, wall: 'repeating-linear-gradient(0deg, #fff6e0 0 18px, #f6ead0 18px 20px)', ground: planks('#d9b48a', '#c09a6e', '#e6c59f') },
   { id: 'cafe', name: 'Café', floor: 0, price: 0, wall: 'repeating-linear-gradient(90deg, #fbe3d0 0 26px, #f6d6bf 26px 28px)', ground: planks('#9a6a48', '#7f5438', '#ad7d5a') },
   { id: 'garden', name: 'Jardin', floor: 0, price: 0, wall: 'linear-gradient(#cdefff, #e8f8ff)', ground: '#9ed98a' },
-  { id: 'bedroom', name: 'Chambre', floor: 1, price: 250, wall: 'repeating-linear-gradient(90deg, #e6e0ff 0 30px, #ddd5fb 30px 32px)', ground: planks('#c9a68a', '#b08e72', '#d8b89e') },
-  { id: 'library', name: 'Bibliothèque', floor: 1, price: 500, wall: 'linear-gradient(#e7f3e4, #d6ead1)', ground: planks('#b88f6e', '#9c7656', '#c8a080') },
-  { id: 'greenhouse', name: 'Serre', floor: 1, price: 350, wall: 'repeating-linear-gradient(90deg, #e9fbf0 0 26px, #cdeedd 26px 28px)', ground: '#a7cf8f' },
-  { id: 'atelier', name: 'Atelier', floor: 2, price: 600, wall: 'repeating-linear-gradient(90deg, #fbf6ee 0 34px, #efe6d8 34px 36px)', ground: planks('#d2b48e', '#b4946e', '#e0c6a4') },
-  { id: 'bathroom', name: 'Salle de bain', floor: 2, price: 450, wall: 'repeating-conic-gradient(#e4f6f6 0 25%, #f4fbfb 0 50%) 0 0 / 28.8px 28.8px', ground: 'repeating-conic-gradient(#ffffff 0 25%, #f7c9d8 0 50%) 0 0 / 21.6px 21.6px' },
+  { id: 'bedroom', name: 'Chambre', floor: 1, price: 500, wall: 'repeating-linear-gradient(90deg, #e6e0ff 0 30px, #ddd5fb 30px 32px)', ground: planks('#c9a68a', '#b08e72', '#d8b89e') },
+  { id: 'library', name: 'Bibliothèque', floor: 1, price: 1000, wall: 'linear-gradient(#e7f3e4, #d6ead1)', ground: planks('#b88f6e', '#9c7656', '#c8a080') },
+  { id: 'greenhouse', name: 'Serre', floor: 1, price: 700, wall: 'repeating-linear-gradient(90deg, #e9fbf0 0 26px, #cdeedd 26px 28px)', ground: '#a7cf8f' },
+  { id: 'atelier', name: 'Atelier', floor: 2, price: 1200, wall: 'repeating-linear-gradient(90deg, #fbf6ee 0 34px, #efe6d8 34px 36px)', ground: planks('#d2b48e', '#b4946e', '#e0c6a4') },
+  { id: 'bathroom', name: 'Salle de bain', floor: 2, price: 900, wall: 'repeating-conic-gradient(#e4f6f6 0 25%, #f4fbfb 0 50%) 0 0 / 28.8px 28.8px', ground: 'repeating-conic-gradient(#ffffff 0 25%, #f7c9d8 0 50%) 0 0 / 21.6px 21.6px' },
+  { id: 'playroom', name: 'Salle de jeux', floor: -1, price: 2000, wall: 'repeating-linear-gradient(90deg, #fff3d6 0 20px, #ffe9bf 20px 40px)', ground: 'repeating-conic-gradient(#8fd3b0 0 25%, #bfe8d2 0 50%) 0 0 / 24px 24px' },
+  { id: 'cinema', name: 'Petit cinéma', floor: -1, price: 2500, wall: 'linear-gradient(#5b3a5e, #7a4a72)', ground: 'repeating-linear-gradient(0deg, #a8325f 0 6px, #8f2a52 6px 12px)' },
+  { id: 'ballroom', name: 'Salle de bal', floor: -1, price: 3000, wall: 'repeating-linear-gradient(90deg, #fbf1ff 0 30px, #f1e2fb 30px 32px)', ground: 'repeating-linear-gradient(45deg, #e0b07a 0 10px, #c98a52 10px 20px)' },
 ];
 
 /** Furniture spots per room: each holds one piece. */
@@ -74,7 +90,16 @@ export type PoseId =
   | 'sew'
   | 'pottery'
   | 'bubbles'
-  | 'pamper';
+  | 'pamper'
+  | 'boardgame'
+  | 'foosball'
+  | 'arcade'
+  | 'movie'
+  | 'shadow'
+  | 'popcorn'
+  | 'waltz'
+  | 'harp'
+  | 'disco';
 
 export interface Pose {
   name: string;
@@ -112,6 +137,15 @@ export const POSES: Record<PoseId, Pose> = {
   pottery: { name: 'Mains dans l’argile', motion: 'squash', icon: '◉' },
   bubbles: { name: 'Bain moussant', motion: 'hop', icon: '☁' },
   pamper: { name: 'Petit soin', motion: 'wiggle', icon: '✧' },
+  boardgame: { name: 'Partie de petits chevaux', motion: 'lean', icon: '◇' },
+  foosball: { name: 'But !', motion: 'hop', icon: '●' },
+  arcade: { name: 'Record battu', motion: 'wiggle', icon: '▶' },
+  movie: { name: 'Séance de cinéma', motion: 'squash', icon: '✶' },
+  shadow: { name: 'Ombres chinoises', motion: 'sway', icon: '❦' },
+  popcorn: { name: 'Pop-corn !', motion: 'hop', icon: '✱' },
+  waltz: { name: 'Petite valse', motion: 'sway', icon: '♩' },
+  harp: { name: 'Arpège', motion: 'lean', icon: '♪' },
+  disco: { name: 'Disco !', motion: 'wiggle', icon: '✸' },
 };
 
 // -----------------------------------------------
@@ -147,7 +181,16 @@ export type FurnitureId =
   | 'sewing'
   | 'potteryWheel'
   | 'bathtub'
-  | 'vanity';
+  | 'vanity'
+  | 'boardGames'
+  | 'foosball'
+  | 'arcade'
+  | 'sofa'
+  | 'projector'
+  | 'popcornMachine'
+  | 'musicBox'
+  | 'harp'
+  | 'discoBall';
 
 export interface Furniture {
   id: FurnitureId;
@@ -159,35 +202,50 @@ export interface Furniture {
 
 export const FURNITURE: Furniture[] = [
   { id: 'cushion', name: 'Coussin', room: 'living', price: 0, pose: 'nap' },
-  { id: 'armchair', name: 'Fauteuil', room: 'living', price: 60, pose: 'read' },
-  { id: 'rug', name: 'Tapis de danse', room: 'living', price: 90, pose: 'dance' },
-  { id: 'piano', name: 'Piano', room: 'living', price: 200, pose: 'music' },
+  { id: 'armchair', name: 'Fauteuil', room: 'living', price: 120, pose: 'read' },
+  { id: 'rug', name: 'Tapis de danse', room: 'living', price: 180, pose: 'dance' },
+  { id: 'piano', name: 'Piano', room: 'living', price: 400, pose: 'music' },
   { id: 'table', name: 'Table', room: 'kitchen', price: 0, pose: 'eat' },
-  { id: 'pot', name: 'Marmite', room: 'kitchen', price: 80, pose: 'taste' },
+  { id: 'pot', name: 'Marmite', room: 'kitchen', price: 160, pose: 'taste' },
   { id: 'flowerbed', name: 'Parterre de fleurs', room: 'garden', price: 0, pose: 'sniff' },
-  { id: 'swing', name: 'Balançoire', room: 'garden', price: 120, pose: 'swing' },
-  { id: 'pond', name: 'Petit bassin', room: 'garden', price: 150, pose: 'splash' },
+  { id: 'swing', name: 'Balançoire', room: 'garden', price: 240, pose: 'swing' },
+  { id: 'pond', name: 'Petit bassin', room: 'garden', price: 300, pose: 'splash' },
   { id: 'bed', name: 'Lit douillet', room: 'bedroom', price: 0, pose: 'sleep' },
-  { id: 'mirror', name: 'Miroir', room: 'bedroom', price: 100, pose: 'mirror' },
+  { id: 'mirror', name: 'Miroir', room: 'bedroom', price: 200, pose: 'mirror' },
   { id: 'desk', name: 'Bureau', room: 'library', price: 0, pose: 'study' },
-  { id: 'telescope', name: 'Télescope', room: 'library', price: 250, pose: 'stars' },
+  { id: 'telescope', name: 'Télescope', room: 'library', price: 500, pose: 'stars' },
   { id: 'wateringCan', name: 'Arrosoir', room: 'greenhouse', price: 0, pose: 'tend' },
-  { id: 'hammock', name: 'Hamac', room: 'greenhouse', price: 180, pose: 'sunbathe' },
+  { id: 'hammock', name: 'Hamac', room: 'greenhouse', price: 360, pose: 'sunbathe' },
   { id: 'teaTable', name: 'Table à thé', room: 'cafe', price: 0, pose: 'sip' },
-  { id: 'cakeStand', name: 'Présentoir à gâteaux', room: 'cafe', price: 140, pose: 'treat' },
-  { id: 'fireplace', name: 'Cheminée', room: 'living', price: 240, pose: 'warm' },
-  { id: 'worktop', name: 'Plan de travail', room: 'kitchen', price: 130, pose: 'knead' },
-  { id: 'birdhouse', name: 'Nichoir', room: 'garden', price: 110, pose: 'birds' },
-  { id: 'toyChest', name: 'Coffre à jouets', room: 'bedroom', price: 130, pose: 'play' },
-  { id: 'globe', name: 'Globe terrestre', room: 'library', price: 170, pose: 'travel' },
-  { id: 'bench', name: 'Banc fleuri', room: 'greenhouse', price: 150, pose: 'daydream' },
-  { id: 'gramophone', name: 'Gramophone', room: 'cafe', price: 190, pose: 'listen' },
+  { id: 'cakeStand', name: 'Présentoir à gâteaux', room: 'cafe', price: 280, pose: 'treat' },
+  { id: 'fireplace', name: 'Cheminée', room: 'living', price: 480, pose: 'warm' },
+  { id: 'worktop', name: 'Plan de travail', room: 'kitchen', price: 260, pose: 'knead' },
+  { id: 'birdhouse', name: 'Nichoir', room: 'garden', price: 220, pose: 'birds' },
+  { id: 'toyChest', name: 'Coffre à jouets', room: 'bedroom', price: 260, pose: 'play' },
+  { id: 'globe', name: 'Globe terrestre', room: 'library', price: 340, pose: 'travel' },
+  { id: 'bench', name: 'Banc fleuri', room: 'greenhouse', price: 300, pose: 'daydream' },
+  { id: 'gramophone', name: 'Gramophone', room: 'cafe', price: 380, pose: 'listen' },
   { id: 'easel', name: 'Chevalet', room: 'atelier', price: 0, pose: 'paint' },
-  { id: 'sewing', name: 'Machine à coudre', room: 'atelier', price: 210, pose: 'sew' },
-  { id: 'potteryWheel', name: 'Tour de potier', room: 'atelier', price: 180, pose: 'pottery' },
+  { id: 'sewing', name: 'Machine à coudre', room: 'atelier', price: 420, pose: 'sew' },
+  { id: 'potteryWheel', name: 'Tour de potier', room: 'atelier', price: 360, pose: 'pottery' },
   { id: 'bathtub', name: 'Baignoire à pattes', room: 'bathroom', price: 0, pose: 'bubbles' },
-  { id: 'vanity', name: 'Coiffeuse', room: 'bathroom', price: 160, pose: 'pamper' },
+  { id: 'vanity', name: 'Coiffeuse', room: 'bathroom', price: 320, pose: 'pamper' },
+  { id: 'boardGames', name: 'Coffre de jeux de société', room: 'playroom', price: 0, pose: 'boardgame' },
+  { id: 'foosball', name: 'Baby-foot', room: 'playroom', price: 700, pose: 'foosball' },
+  { id: 'arcade', name: 'Borne d’arcade', room: 'playroom', price: 900, pose: 'arcade' },
+  { id: 'sofa', name: 'Canapé moelleux', room: 'cinema', price: 0, pose: 'movie' },
+  { id: 'projector', name: 'Projecteur', room: 'cinema', price: 800, pose: 'shadow' },
+  { id: 'popcornMachine', name: 'Machine à pop-corn', room: 'cinema', price: 700, pose: 'popcorn' },
+  { id: 'musicBox', name: 'Boîte à musique géante', room: 'ballroom', price: 0, pose: 'waltz' },
+  { id: 'harp', name: 'Harpe', room: 'ballroom', price: 900, pose: 'harp' },
+  { id: 'discoBall', name: 'Boule à facettes', room: 'ballroom', price: 800, pose: 'disco' },
 ];
+
+/** Price of a piece's luxury version: twice the piece, or a set price for the pieces given with their room. */
+export const LUXE_FREE_PRICE = 400;
+export function luxePrice(item: Furniture): number {
+  return item.price > 0 ? item.price * 2 : LUXE_FREE_PRICE;
+}
 
 export function furniture(id: FurnitureId): Furniture {
   return FURNITURE.find((item) => item.id === id)!;
@@ -278,7 +336,7 @@ export function plant(id: PlantId): Plant {
 export const STARTING_PLOTS = 3;
 export const MAX_PLOTS = 6;
 /** Price of the 4th, 5th and 6th plots. */
-export const PLOT_PRICES = [60, 120, 200];
+export const PLOT_PRICES = [120, 240, 400];
 
 /** Watering takes this share off the time left, once per sowing. */
 export const WATERING_SHARE = 0.5;
@@ -539,8 +597,8 @@ export interface KitchenLevel {
 
 export const KITCHEN_LEVELS: KitchenLevel[] = [
   { name: 'Petite casserole', burners: 1, ingredients: 2, price: 0 },
-  { name: 'Four', burners: 2, ingredients: 3, price: 150 },
-  { name: 'Grand fourneau', burners: 3, ingredients: 4, price: 400 },
+  { name: 'Four', burners: 2, ingredients: 3, price: 300 },
+  { name: 'Grand fourneau', burners: 3, ingredients: 4, price: 800 },
 ];
 
 /** Plates the kitchen table holds. */
@@ -606,7 +664,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Noisette',
     look: look('fox', { color: 'coat-caramel', hat: 'hat-cap', neck: 'neck-scarf' }),
     tagline: 'Une voyageuse qui ne reste jamais longtemps',
-    poses: ['sniff', 'swing', 'stars', 'read', 'sunbathe', 'travel', 'birds'],
+    poses: ['sniff', 'swing', 'stars', 'read', 'sunbathe', 'travel', 'birds', 'foosball'],
     favourite: 'pumpkinSoup',
     rhythm: 700,
     needs: [],
@@ -618,7 +676,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Biscotte',
     look: look('bear', { color: 'coat-chocolate', hat: 'hat-chef', neck: 'neck-heart' }),
     tagline: 'Un pâtissier qui a perdu sa boutique',
-    poses: ['nap', 'eat', 'taste', 'treat', 'knead', 'pottery'],
+    poses: ['nap', 'eat', 'taste', 'treat', 'knead', 'pottery', 'popcorn', 'boardgame'],
     favourite: 'blackberryTart',
     rhythm: 1000,
     needs: [],
@@ -629,7 +687,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Plume',
     look: look('chick', { color: 'coat-lemon', hat: 'hat-bow', neck: 'neck-tie' }),
     tagline: 'Une poétesse trop timide pour lire ses poèmes',
-    poses: ['read', 'study', 'sniff', 'nap', 'sip', 'daydream', 'birds', 'paint'],
+    poses: ['read', 'study', 'sniff', 'nap', 'sip', 'daydream', 'birds', 'paint', 'shadow', 'boardgame'],
     favourite: 'bread',
     rhythm: 850,
     needs: [],
@@ -640,7 +698,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Mirabelle',
     look: look('rabbit', { color: 'coat-peach', hat: 'hat-flowers', neck: 'neck-lei' }),
     tagline: 'Une jardinière qui parle à ses plantes',
-    poses: ['sniff', 'splash', 'dance', 'eat', 'tend', 'knead', 'birds', 'sew'],
+    poses: ['sniff', 'splash', 'dance', 'eat', 'tend', 'knead', 'birds', 'sew', 'waltz'],
     favourite: 'carrotSalad',
     rhythm: 800,
     needs: [],
@@ -651,7 +709,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Brindille',
     look: look('frog', { color: 'coat-pistachio', hat: 'hat-straw', neck: 'neck-bell' }),
     tagline: 'Une musicienne qui cherche la mélodie parfaite',
-    poses: ['music', 'dance', 'splash', 'swing', 'listen', 'bubbles'],
+    poses: ['music', 'dance', 'splash', 'swing', 'listen', 'bubbles', 'harp', 'disco'],
     favourite: 'mintLemonade',
     rhythm: 650,
     needs: [],
@@ -663,7 +721,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Flocon',
     look: look('penguin', { hat: 'hat-top', glasses: 'glasses-monocle', neck: 'neck-bowtie' }),
     tagline: 'Un majordome très poli, ancien de grand hôtel',
-    poses: ['eat', 'mirror', 'read', 'taste', 'warm', 'listen', 'travel'],
+    poses: ['eat', 'mirror', 'read', 'taste', 'warm', 'listen', 'travel', 'movie', 'waltz'],
     favourite: 'lemonTart',
     rhythm: 750,
     needs: ['bedroom'],
@@ -675,7 +733,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Comète',
     look: look('dragon', { color: 'coat-dusk', hat: 'hat-star', neck: 'neck-bell' }),
     tagline: 'Un petit dragon qui a peur du noir',
-    poses: ['stars', 'sleep', 'swing', 'dance', 'play', 'warm'],
+    poses: ['stars', 'sleep', 'swing', 'dance', 'play', 'warm', 'arcade', 'disco'],
     favourite: 'pumpkinCake',
     rhythm: 550,
     needs: ['library'],
@@ -686,7 +744,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Brume',
     look: look('ghost', { color: 'coat-ice', hat: 'hat-halo', neck: 'neck-pearls' }),
     tagline: 'Un fantôme qui a oublié qui il était',
-    poses: ['sleep', 'mirror', 'stars', 'music', 'daydream', 'listen'],
+    poses: ['sleep', 'mirror', 'stars', 'music', 'daydream', 'listen', 'movie', 'harp'],
     favourite: 'fruitCharlotte',
     rhythm: 600,
     needs: ['bedroom', 'library'],
@@ -697,7 +755,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Butine',
     look: look('cat', { color: 'coat-sorbet', hat: 'hat-flower', glasses: 'glasses-hearts' }),
     tagline: 'Une apicultrice qui parle à ses abeilles',
-    poses: ['sniff', 'tend', 'swing', 'taste', 'sip', 'pamper', 'daydream'],
+    poses: ['sniff', 'tend', 'swing', 'taste', 'sip', 'pamper', 'daydream', 'popcorn'],
     favourite: 'honeyTart',
     rhythm: 800,
     needs: [],
@@ -709,7 +767,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Bambou',
     look: look('panda', { hat: 'hat-leaf', neck: 'neck-bandana' }),
     tagline: 'Un maître de thé qui ne se presse jamais',
-    poses: ['nap', 'sunbathe', 'tend', 'read', 'sip', 'warm', 'pottery'],
+    poses: ['nap', 'sunbathe', 'tend', 'read', 'sip', 'warm', 'pottery', 'boardgame'],
     favourite: 'thymeRisotto',
     rhythm: 950,
     needs: ['greenhouse'],
@@ -720,7 +778,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Opaline',
     look: look('unicorn', { color: 'coat-lilac', hat: 'hat-tiara', glasses: 'glasses-stars' }),
     tagline: 'Une magicienne qui n’a jamais osé monter sur scène',
-    poses: ['mirror', 'dance', 'music', 'stars', 'play', 'pamper', 'paint'],
+    poses: ['mirror', 'dance', 'music', 'stars', 'play', 'pamper', 'paint', 'shadow', 'waltz'],
     favourite: 'cremeBrulee',
     rhythm: 650,
     needs: ['bedroom'],
@@ -731,7 +789,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Givrette',
     look: look('fox', { color: 'coat-snow', hat: 'hat-beanie', neck: 'neck-medal' }),
     tagline: 'Une renarde des neiges qui ne vient qu’en hiver',
-    poses: ['nap', 'read', 'stars', 'sniff', 'warm', 'sew', 'bubbles'],
+    poses: ['nap', 'read', 'stars', 'sniff', 'warm', 'sew', 'bubbles', 'movie'],
     favourite: 'mandarinChocolate',
     rhythm: 750,
     needs: [],
@@ -743,7 +801,7 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Pastel',
     look: look('cat', { color: 'coat-snow', hat: 'hat-flower', glasses: 'glasses-round', neck: 'neck-scarf' }),
     tagline: 'Une peintre qui n’a jamais fini un tableau',
-    poses: ['paint', 'sew', 'pottery', 'daydream', 'sniff', 'read'],
+    poses: ['paint', 'sew', 'pottery', 'daydream', 'sniff', 'read', 'shadow'],
     favourite: 'applePie',
     rhythm: 800,
     needs: ['atelier'],
@@ -754,11 +812,22 @@ const VISITORS: Omit<Character, keyof Story>[] = [
     name: 'Bulle',
     look: look('penguin', { color: 'coat-sky', hat: 'hat-bow', neck: 'neck-bell' }),
     tagline: 'Un petit pingouin qui n’a jamais su nager',
-    poses: ['bubbles', 'splash', 'pamper', 'play', 'eat', 'nap'],
+    poses: ['bubbles', 'splash', 'pamper', 'play', 'eat', 'nap', 'arcade', 'foosball'],
     favourite: 'raspberrySmoothie',
     rhythm: 700,
     needs: ['bathroom'],
     gift: 'coat-bubbles',
+  },
+  {
+    id: 'paillette',
+    name: 'Paillette',
+    look: look('axolotl', { hat: 'hat-tiara', neck: 'neck-pearls' }),
+    tagline: 'Une danseuse qui ne danse plus devant personne',
+    poses: ['waltz', 'harp', 'disco', 'dance', 'mirror', 'pamper', 'listen'],
+    favourite: 'sugaredStrawberries',
+    rhythm: 650,
+    needs: ['ballroom'],
+    gift: 'glasses-masquerade',
   },
 ];
 

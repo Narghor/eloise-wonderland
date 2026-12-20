@@ -100,3 +100,240 @@
 .shop-card.is-locked .shop-card-tag {
   color: #b58900;
 }
+
+/* ----------------------------------------------- */
+/* LEGENDARY ITEMS                                 */
+/* ----------------------------------------------- */
+/* A golden card with a soft light sweeping across it now and then. */
+
+.shop-card.is-legendary {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(160deg, #fffdf3, #fff3d1);
+  box-shadow: var(--shadow), inset 0 0 0 2px #e6c25a;
+}
+
+.shop-card.is-legendary.is-worn {
+  box-shadow: var(--shadow), inset 0 0 0 2px #e6c25a, 0 0 0 3px var(--accent-strong);
+}
+
+.shop-card.is-legendary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 250 225 / 0.55) 50%, transparent 65%);
+  transform: translateX(-100%);
+  animation: legendary-shimmer 7s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.shop-card.is-legendary .shop-card-tag {
+  color: #a57a00;
+}
+
+@keyframes legendary-shimmer {
+  0%,
+  70% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* ----------------------------------------------- */
+/* MOVING BACKGROUNDS                              */
+/* ----------------------------------------------- */
+/* Set by companionPortrait wherever the companion stands on its background. Calm motion only:
+   slow snow, fireflies glowing over seconds, a shooting star now and then. */
+
+.companion-portrait.has-motion {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  /* Moving layers can escape overflow's rounded corners; the border box clips along the radius. */
+  clip-path: border-box;
+}
+
+.companion-portrait.has-motion > .companion-canvas {
+  position: relative;
+  z-index: 1;
+}
+
+.companion-portrait.has-motion::before,
+.companion-portrait.has-motion::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+
+/* Snow: each layer is two cards tall, one card per tile, and slides down one card to loop. */
+.motion-snowfall::before,
+.motion-snowfall::after {
+  left: -10%;
+  right: -10%;
+  top: -100%;
+  height: 200%;
+  background-size: 100% 50%;
+}
+
+.motion-snowfall::before {
+  background-image:
+    radial-gradient(circle at 10% 12%, #fff 0 1.3%, transparent 2%), radial-gradient(circle at 38% 44%, #fff 0 1.3%, transparent 2%),
+    radial-gradient(circle at 70% 20%, #fff 0 1.3%, transparent 2%), radial-gradient(circle at 86% 64%, #fff 0 1.3%, transparent 2%),
+    radial-gradient(circle at 24% 80%, #fff 0 1.3%, transparent 2%), radial-gradient(circle at 56% 90%, #fff 0 1.3%, transparent 2%),
+    radial-gradient(circle at 4% 52%, #fff 0 1.3%, transparent 2%), radial-gradient(circle at 52% 28%, #fff 0 1.1%, transparent 1.8%),
+    radial-gradient(circle at 78% 86%, #fff 0 1.1%, transparent 1.8%);
+  animation: companion-snow-sway 16s linear infinite;
+}
+
+.motion-snowfall::after {
+  background-image:
+    radial-gradient(circle at 22% 30%, rgb(255 255 255 / 0.9) 0 2%, transparent 2.8%), radial-gradient(circle at 60% 58%, rgb(255 255 255 / 0.9) 0 2%, transparent 2.8%),
+    radial-gradient(circle at 90% 8%, rgb(255 255 255 / 0.9) 0 2%, transparent 2.8%), radial-gradient(circle at 46% 6%, rgb(255 255 255 / 0.9) 0 1.6%, transparent 2.4%);
+  animation: companion-snow-sway 11s linear -4s infinite;
+}
+
+@keyframes companion-snow-sway {
+  0% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(2.5%, 12.5%);
+  }
+  50% {
+    transform: translate(0, 25%);
+  }
+  75% {
+    transform: translate(-2.5%, 37.5%);
+  }
+  100% {
+    transform: translate(0, 50%);
+  }
+}
+
+/* Fireflies: two swarms glowing up and down over seconds, drifting slowly, out of step. */
+.motion-fireflies::before,
+.motion-fireflies::after {
+  inset: 0;
+  opacity: 0.8;
+}
+
+.motion-fireflies::before {
+  background:
+    radial-gradient(circle at 18% 34%, #fffbd0 0 1.6%, rgb(240 255 140 / 0.5) 2.6%, transparent 6%),
+    radial-gradient(circle at 74% 24%, #fffbd0 0 1.6%, rgb(240 255 140 / 0.5) 2.6%, transparent 6%),
+    radial-gradient(circle at 58% 70%, #fffbd0 0 1.6%, rgb(240 255 140 / 0.5) 2.6%, transparent 6%);
+  animation:
+    companion-glow 3.6s ease-in-out infinite alternate,
+    companion-drift 13s ease-in-out infinite alternate;
+}
+
+.motion-fireflies::after {
+  background:
+    radial-gradient(circle at 34% 58%, #fffbd0 0 1.6%, rgb(240 255 140 / 0.5) 2.6%, transparent 6%),
+    radial-gradient(circle at 86% 50%, #fffbd0 0 1.6%, rgb(240 255 140 / 0.5) 2.6%, transparent 6%),
+    radial-gradient(circle at 12% 74%, #fffbd0 0 1.6%, rgb(240 255 140 / 0.5) 2.6%, transparent 6%),
+    radial-gradient(circle at 46% 16%, #fffbd0 0 1.3%, rgb(240 255 140 / 0.45) 2.2%, transparent 5%);
+  animation:
+    companion-glow 4.4s ease-in-out -2.2s infinite alternate,
+    companion-drift 17s ease-in-out -6s infinite alternate-reverse;
+}
+
+@keyframes companion-glow {
+  from {
+    opacity: 0.15;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes companion-drift {
+  0% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(4%, -5%);
+  }
+  100% {
+    transform: translate(-3%, -2%);
+  }
+}
+
+/* Shooting stars: one streak at a time crosses the sky, then the sky stays still for seconds. */
+.motion-shooting-stars::before,
+.motion-shooting-stars::after {
+  left: -30%;
+  width: 34%;
+  height: max(1px, 1.2%);
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.5) 60%, #fff 92%, #fff8d0);
+  opacity: 0;
+  transform-origin: left center;
+}
+
+.motion-shooting-stars::before {
+  top: 10%;
+  animation: companion-shooting-star 11s ease-in infinite;
+}
+
+.motion-shooting-stars::after {
+  top: 32%;
+  animation: companion-shooting-star-low 11s ease-in 5.5s infinite backwards;
+}
+
+@keyframes companion-shooting-star {
+  0% {
+    opacity: 0;
+    transform: rotate(22deg) translateX(0);
+  }
+  2% {
+    opacity: 1;
+  }
+  13% {
+    opacity: 0;
+    transform: rotate(22deg) translateX(420%);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(22deg) translateX(420%);
+  }
+}
+
+@keyframes companion-shooting-star-low {
+  0% {
+    opacity: 0;
+    transform: rotate(14deg) translateX(0);
+  }
+  2% {
+    opacity: 0.85;
+  }
+  12% {
+    opacity: 0;
+    transform: rotate(14deg) translateX(400%);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(14deg) translateX(400%);
+  }
+}
+
+/* Still pictures for whoever asked their device for less motion: the snow stays, the fireflies glow
+   softly, one shooting star hangs in the sky. */
+@media (prefers-reduced-motion: reduce) {
+  .shop-card.is-legendary::after {
+    animation: none;
+    display: none;
+  }
+
+  .companion-portrait.has-motion::before,
+  .companion-portrait.has-motion::after {
+    animation: none;
+  }
+
+  .motion-shooting-stars::before {
+    opacity: 0.9;
+    transform: rotate(22deg) translateX(190%);
+  }
+}

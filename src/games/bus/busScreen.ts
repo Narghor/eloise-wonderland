@@ -3,6 +3,7 @@ import { el, topBar } from '../../dom';
 import { difficultyName, difficultyPicker, type Difficulty } from '../../difficulty';
 import { CHALLENGE_DIFFICULTY } from '../../daily/daily';
 import { navigate } from '../../navigation';
+import { showLoading } from '../../loading';
 import { newSeed } from '../../random';
 import { BusGame } from './busGame';
 import { BUS_TIERS, generateBus, startState } from './busLogic';
@@ -74,17 +75,26 @@ function prepareNext(save: BusSave): void {
   worker.postMessage(request);
 }
 
-/** `onWait`: told when the level is still being chosen in the background (a few seconds at most). */
-function startRide(save: BusSave, onWait?: () => void, patient = true): void {
+/** Said in the loading popup while a level is being made. */
+const WAIT_TEXT = 'Je choisis un bon niveau…';
+
+/** The level made in advance, else (`patient`) the one the worker is making (a few seconds at most, said in the loading popup), else one made at once. */
+function startRide(save: BusSave, patient = true): void {
   const difficulty = save.difficulty;
   if (patient && save.next?.difficulty !== difficulty && preparingFor === difficulty) {
     if (whenReady) return;
-    onWait?.();
     const go = (wait: boolean) => {
       // Gone elsewhere meanwhile: nothing to start.
       if (!location.hash.startsWith('#/bus')) return;
-      startRide(live ?? save, undefined, wait);
+      startRide(live ?? save, wait);
     };
+    showLoading(WAIT_TEXT, {
+      icon: busIcon(),
+      onCancel: () => {
+        window.clearTimeout(waitTimer);
+        whenReady = null;
+      },
+    });
     waitTimer = window.setTimeout(() => {
       whenReady = null;
       go(false);
@@ -100,7 +110,7 @@ function startRide(save: BusSave, onWait?: () => void, patient = true): void {
   beginRide(save, difficulty, ready);
 }
 
-/** `ready`: a level made in advance, or null to make one at once. */
+/** `ready`: a level made in advance, or null to make one at once (fewer tries: under a tenth of a second on PC, no popup). */
 function beginRide(save: BusSave, difficulty: Difficulty, ready: SavedLevel | null, challenge?: string): void {
   const made = ready ? null : generateBus(BUS_TIERS[difficulty], newSeed());
   const level = ready ? levelOf(ready) : made!.level;
@@ -142,11 +152,7 @@ function renderMenu(root: HTMLElement, save: BusSave): void {
   const best = save.bestStars[save.difficulty];
   const newRide = menuCard(`Niveau ${save.ridesDone + 1}`, `${difficultyName(save.difficulty)} · environ ${people} passagers, ${tier.roadCap} bus sur la route${tier.mystery > 0 ? ', bus mystère' : ''}`, () => {
     if (save.current && !confirm('Abandonner le niveau en cours ?')) return;
-    startRide(save, () => {
-      newRide.disabled = true;
-      const hint = newRide.querySelector('.menu-card-hint');
-      if (hint) hint.textContent = 'Je choisis un bon niveau…';
-    });
+    startRide(save);
   });
   menu.append(
     difficultyPicker(save.difficulty, (difficulty) => {

@@ -1,11 +1,14 @@
 import { darken, lighten } from '../color';
 import { el } from '../dom';
-import { NECK_Y, SPECIES_HEIGHT, SPRITE_WIDTH, findItem, speciesOf, type WornItem } from './catalog';
+import { NECK_Y, SPECIES_HEIGHT, SPRITE_WIDTH, findItem, speciesOf, type ColorItem, type WornItem } from './catalog';
 import type { Look } from './companionSave';
 
 /** Room above the species for the tallest hats. */
 const HEADROOM = 2;
 export const SPRITE_HEIGHT = SPECIES_HEIGHT + HEADROOM;
+
+/** How far the belly moves towards white when the coat does not say. */
+const BELLY_LIGHT = 0.55;
 
 const FACE_COLORS: Record<string, string> = {
   i: '#f7a6c1',
@@ -16,6 +19,9 @@ const FACE_COLORS: Record<string, string> = {
   k: '#3b2a3f',
   y: '#f6c45a',
   p: '#ff9ec7',
+  g: '#ef6f9c',
+  f: '#ffa53d',
+  r: '#e8453c',
 };
 
 /** The companion on a pixel canvas, scaled up by CSS (`image-rendering: pixelated`). */
@@ -29,25 +35,33 @@ export function companionCanvas(look: Look, height: number): HTMLCanvasElement {
   return canvas;
 }
 
-/** A square card: the companion on its background. */
+/** A square card: the companion on its background; a moving background gets its motion class (companion.css). */
 export function companionPortrait(look: Look, size: number): HTMLElement {
   const portrait = el('div', { class: 'companion-portrait' }, companionCanvas(look, Math.round(size * 0.86)));
   portrait.style.width = portrait.style.height = `${size}px`;
   const background = findItem(look.background);
-  if (background?.slot === 'background') portrait.style.background = background.css;
+  if (background?.slot === 'background') {
+    portrait.style.background = background.css;
+    if (background.motion) portrait.classList.add('has-motion', `motion-${background.motion}`);
+  }
   return portrait;
 }
 
 function drawCompanion(context: CanvasRenderingContext2D, look: Look): void {
   const species = speciesOf(look.species);
-  const coat = findItem(look.color);
-  const bands = coat?.slot === 'color' ? (coat.bands ?? [coat.color]) : [species.color];
+  const item = findItem(look.color);
+  const coat = item?.slot === 'color' ? item : undefined;
+  const bands = coat ? (coat.bands ?? [coat.color]) : [species.color];
   const top = species.pixels.findIndex((row) => /[^.]/.test(row));
   const height = species.pixels.length - top;
   species.pixels.forEach((row, y) => {
-    const body = bands[Math.max(0, Math.floor(((y - top) * bands.length) / height))];
-    const colors = { ...FACE_COLORS, b: body, o: darken(body, 0.5), l: lighten(body, 0.55) };
-    paint(context, [row], colors, 0, HEADROOM + y);
+    const base = bands[Math.max(0, Math.floor(((y - top) * bands.length) / height))];
+    [...row].forEach((char, x) => {
+      const color = char === 'o' || char === 'b' || char === 'l' ? coatColor(char, base, coat, x, y) : FACE_COLORS[char];
+      if (!color) return;
+      context.fillStyle = color;
+      context.fillRect(x, HEADROOM + y, 1, 1);
+    });
   });
 
   const worn = (id: string | null) => {
@@ -55,11 +69,20 @@ function drawCompanion(context: CanvasRenderingContext2D, look: Look): void {
     return item && (item.slot === 'hat' || item.slot === 'glasses' || item.slot === 'neck') ? (item as WornItem) : undefined;
   };
   const neck = worn(look.neck);
-  if (neck) paint(context, neck.pixels, neck.colors, centred(neck), NECK_Y + HEADROOM);
+  if (neck) paint(context, neck.pixels, neck.colors, centred(neck), NECK_Y + HEADROOM - (neck.lift ?? 0));
   const glasses = worn(look.glasses);
-  if (glasses) paint(context, glasses.pixels, glasses.colors, 2, species.eyeY - 1 + HEADROOM);
+  if (glasses) paint(context, glasses.pixels, glasses.colors, 2, species.eyeY - 1 + HEADROOM - (glasses.lift ?? 0));
   const hat = worn(look.hat);
   if (hat) paint(context, hat.pixels, hat.colors, centred(hat), species.hatY + HEADROOM - (hat.pixels.length - 1));
+}
+
+/** Outline, body or belly at one pixel: the band's colour, under the pattern's mark if there is one. */
+function coatColor(char: string, base: string, coat: ColorItem | undefined, x: number, y: number): string {
+  if (char === 'o') return darken(base, 0.5);
+  const tile = coat?.pattern?.tile;
+  const mark = tile ? coat.pattern!.colors[tile[y % tile.length][x % tile[0].length]] : undefined;
+  const body = mark ?? base;
+  return char === 'b' ? body : lighten(body, coat?.belly ?? BELLY_LIGHT);
 }
 
 function centred(item: WornItem): number {

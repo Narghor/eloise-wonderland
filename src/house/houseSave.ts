@@ -94,6 +94,10 @@ export interface HouseSave {
   style: Record<RoomId, RoomStyle>;
   /** Wallpapers, floors and wall decorations bought. */
   ownedStyles: string[];
+  /** Pieces of furniture whose luxury version was bought. */
+  luxe: FurnitureId[];
+  /** Of those, the ones shown in their luxury version. */
+  luxeOn: FurnitureId[];
 }
 
 export interface RoomStyle {
@@ -211,6 +215,7 @@ export function loadHouse(): HouseSave {
     duos: Object.fromEntries(Object.entries(asRecord(data.duos)).filter(([, stars]) => isCount(stars) && stars <= 3)) as Record<string, number>,
     snackVisit: typeof data.snackVisit === 'number' ? data.snackVisit : 0,
     ...readStyles(data),
+    ...readLuxe(data, owned),
     gifts: asArray(data.gifts).flatMap((value) => {
       const gift = asRecord(value);
       if (typeof gift.from !== 'string' || !isCount(gift.coins)) return [];
@@ -241,6 +246,12 @@ function readStyles(data: Record<string, unknown>): { style: Record<RoomId, Room
     };
   }
   return { style, ownedStyles };
+}
+
+function readLuxe(data: Record<string, unknown>, owned: Set<FurnitureId>): { luxe: FurnitureId[]; luxeOn: FurnitureId[] } {
+  const luxe = [...new Set(asArray(data.luxe).filter((id): id is FurnitureId => isOneOf(id, FURNITURE_IDS) && owned.has(id)))];
+  const luxeOn = [...new Set(asArray(data.luxeOn).filter((id): id is FurnitureId => isOneOf(id, FURNITURE_IDS) && luxe.includes(id)))];
+  return { luxe, luxeOn };
 }
 
 function readLost(value: unknown): LostItem | null {

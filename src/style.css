@@ -160,11 +160,6 @@ a {
   cursor: pointer;
 }
 
-.menu-card.is-loading {
-  opacity: 0.6;
-  pointer-events: none;
-}
-
 .menu-card-text {
   display: grid;
   gap: 2px;
@@ -198,6 +193,163 @@ a {
 .detail-dialog h2 {
   margin-top: 12px;
   color: var(--accent-strong);
+}
+
+/* ----------------------------------------------- */
+/* LOADING POPUP (a level being made, loading.ts)  */
+/* ----------------------------------------------- */
+
+/* Blocks taps at once, but only shows after a short moment: a quick wait does not flash it. */
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(59 42 63 / 0.35);
+  animation: loading-in 0.25s ease-out 0.25s both;
+}
+
+.loading-overlay.is-at-once {
+  animation-delay: 0s;
+}
+
+@keyframes loading-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.loading-card {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(300px, 100%);
+  padding: 24px 24px 20px;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: 0 12px 40px rgb(80 30 60 / 0.25);
+  text-align: center;
+  animation: loading-pop 0.3s cubic-bezier(0.3, 1.5, 0.6, 1) 0.25s both;
+}
+
+.is-at-once .loading-card {
+  animation-delay: 0s;
+}
+
+@keyframes loading-pop {
+  from {
+    transform: scale(0.85);
+  }
+}
+
+/* Transform-only animations: they keep moving even while a generator holds the page. */
+.loading-icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  animation: loading-bob 1s ease-in-out infinite alternate;
+}
+
+/* A canvas icon (a sand bottle) keeps the size it was drawn at. */
+.loading-icon > :not(canvas) {
+  width: 100%;
+  height: 100%;
+}
+
+.loading-icon.is-spinner {
+  width: 48px;
+  height: 48px;
+  border: 5px solid var(--accent-soft);
+  border-top-color: var(--accent-strong);
+  border-radius: 50%;
+  animation: loading-spin 0.9s linear infinite;
+}
+
+@keyframes loading-bob {
+  from {
+    transform: translateY(3px) rotate(-4deg);
+  }
+  to {
+    transform: translateY(-5px) rotate(4deg);
+  }
+}
+
+@keyframes loading-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.loading-text {
+  margin: 0;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.loading-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.loading-dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: loading-dot 0.9s ease-in-out infinite;
+}
+
+.loading-dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.loading-dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes loading-dot {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0) scale(0.8);
+  }
+  30% {
+    transform: translateY(-6px) scale(1);
+  }
+}
+
+.loading-later {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.loading-later.is-shown {
+  opacity: 1;
+}
+
+.loading-cancel {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--muted);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-icon,
+  .loading-dots i {
+    animation: none;
+  }
 }
 
 /* ----------------------------------------------- */

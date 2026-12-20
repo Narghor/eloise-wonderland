@@ -73,14 +73,21 @@ function shopCards(save: CompanionSave, slot: Slot, refresh: () => void, status:
   }
 
   const challenges = challengesDone();
-  for (const item of itemsOf(slot)) {
+  // Legendary items close each tab (a stable sort keeps the catalogue's order otherwise).
+  const items = itemsOf(slot).sort((a, b) => Number(!!a.legendary) - Number(!!b.legendary));
+  for (const item of items) {
     const owned = isOwned(save, item, challenges);
     const worn = currentId(save.look, slot) === item.id;
-    const price = item.house ? `🏠 ${item.house}` : item.challenges === undefined ? `${item.price} 🪙` : `🏅 ${item.challenges} défis`;
+    const price = item.house
+      ? `🏠 ${item.house}`
+      : item.challenges !== undefined
+        ? `🏅 ${item.challenges} défis`
+        : `${item.legendary ? '✨ ' : ''}${item.price} 🪙`;
     const tag = worn ? 'Porté' : owned ? 'À toi' : price;
     const element = card(withItem(save.look, slot, item.id), item.name, tag);
     element.classList.toggle('is-worn', worn);
     element.classList.toggle('is-locked', !owned);
+    element.classList.toggle('is-legendary', !!item.legendary);
     element.addEventListener('click', () => {
       if (owned) {
         // Tapping a worn accessory takes it off; a species always stays on.

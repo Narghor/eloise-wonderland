@@ -26,6 +26,7 @@ import {
   VISIT_MINUTES,
   WATERING_SHARE,
   furniture,
+  luxePrice,
   plant,
   type Character,
   type DishId,
@@ -76,6 +77,20 @@ export function buyFurniture(save: HouseSave, id: FurnitureId): boolean {
   if (save.owned.includes(id) || !spend(furniture(id).price)) return false;
   save.owned.push(id);
   return true;
+}
+
+/** Buys a piece's luxury version and shows it at once; false when coins are missing. */
+export function buyLuxe(save: HouseSave, id: FurnitureId): boolean {
+  if (!save.owned.includes(id) || save.luxe.includes(id) || !spend(luxePrice(furniture(id)))) return false;
+  save.luxe.push(id);
+  save.luxeOn.push(id);
+  return true;
+}
+
+/** Switches a piece between its usual and its luxury version. */
+export function toggleLuxe(save: HouseSave, id: FurnitureId): void {
+  if (!save.luxe.includes(id)) return;
+  save.luxeOn = save.luxeOn.includes(id) ? save.luxeOn.filter((other) => other !== id) : [...save.luxeOn, id];
 }
 
 /** Puts a piece on a spot of its room; a piece stands on one spot at most. */

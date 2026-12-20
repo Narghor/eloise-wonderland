@@ -14,8 +14,8 @@ import { saveDuo, type CurrentDuo, type DuoMode, type DuoSave } from './duoSave'
 // -----------------------------------------------
 
 interface DuoActions {
-  /** `onWait`: told when the grid is still being made in the background. */
-  nextGrid(onWait?: () => void): void;
+  /** A grid still being made in the background says so in the loading popup. */
+  nextGrid(): void;
   /** Plays the same grid again from scratch. */
   restartGrid(): void;
 }
@@ -468,12 +468,7 @@ export class DuoGame {
     playChime();
     this.later(350, playFanfare);
     const next = el('button', { class: 'button', type: 'button' }, 'Grille suivante');
-    next.addEventListener('click', () =>
-      this.actions.nextGrid(() => {
-        next.disabled = true;
-        next.textContent = 'Je prépare la grille…';
-      }),
-    );
+    next.addEventListener('click', () => this.actions.nextGrid());
     this.controls.replaceChildren(
       el(
         'div',
