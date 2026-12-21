@@ -18,6 +18,11 @@ interface Update {
 
 const UPDATES: Update[] = [
   {
+    id: '2026-12-21-canetons-expert',
+    date: '21 décembre',
+    news: ['🦆 Canetons pressés : les prés Expert ont été repensés de fond en comble. Cliquer vite ne suffira plus, il va falloir comprendre qui attend qui !'],
+  },
+  {
     id: '2026-12-20-maison-sous-sol-pompon',
     date: '20 décembre (tard le soir)',
     news: [

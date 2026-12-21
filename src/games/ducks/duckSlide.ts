@@ -360,63 +360,13 @@ export interface TrickyTier extends SlideTier {
   /** The player measured is a little wiser: when nobody can leave, it walks a family that lets another one leave, if there is one. */
   wise?: boolean;
   /**
-   * The player measured thinks two walks ahead: it never takes a walk that gets stuck right after,
-   * and picks the one that sends the most families to the pond. Eloise plays like it, and found
-   * Expert too easy against the wise one (it won 72 % of those meadows).
+   * Expert: a meadow that clicking does not empty, but thinking does. It is hardened against two
+   * players who do not think (the hasty one, and one who taps anybody who can move), and kept only
+   * if those win at most `maxHasty` of their games while a reader (see readerWins) wins at least
+   * `minReader`; else another is made, `tries` at most, and the closest is kept. After `seconds`
+   * (a phone is slower), no new one is started.
    */
-  deep?: { tries: number; turns: number; minWalks: number };
-}
-
-/** Sends every family that can leave to the pond, again and again. */
-function leaveAll(tracks: readonly Track[], places: number[], cellCount: number): number[] {
-  for (;;) {
-    const { leaving } = movable(tracks, places, cellCount);
-    if (leaving.length === 0) return places;
-    places = places.map((place, f) => (leaving.includes(f) ? GONE : place));
-  }
-}
-
-const goneCount = (places: readonly number[]) => places.filter((place) => place === GONE).length;
-
-/** How well a meadow looks to a player who sees `depth` more walks ahead. */
-function lookAhead(tracks: readonly Track[], places: number[], cellCount: number, depth: number): number {
-  places = leaveAll(tracks, places, cellCount);
-  if (places.every((place) => place === GONE)) return 1000;
-  const { walking } = movable(tracks, places, cellCount);
-  if (walking.length === 0) return -1000;
-  if (depth === 0) return goneCount(places);
-  let best = -Infinity;
-  for (const f of walking) best = Math.max(best, lookAhead(tracks, afterTap(tracks, places, f, cellCount)!, cellCount, depth - 1));
-  return best;
-}
-
-/** One game of the player who thinks two walks ahead: won, and how many walks it took. */
-function deepGame(tracks: readonly Track[], cellCount: number, random: () => number): { won: boolean; walks: number } {
-  let places = tracks.map(() => 0);
-  let walks = 0;
-  for (;;) {
-    places = leaveAll(tracks, places, cellCount);
-    if (places.every((place) => place === GONE)) return { won: true, walks };
-    const { walking } = movable(tracks, places, cellCount);
-    if (walking.length === 0) return { won: false, walks };
-    const values = walking.map((f) => lookAhead(tracks, afterTap(tracks, places, f, cellCount)!, cellCount, 1));
-    const best = Math.max(...values);
-    const pool = walking.filter((_, i) => values[i] === best);
-    places = afterTap(tracks, places, pool[Math.floor(random() * pool.length)], cellCount)!;
-    walks++;
-  }
-}
-
-/** The deep player's failure rate, and the walks of its games (a meadow that asks for few walks is quick). */
-export function deepFailures(tracks: readonly Track[], cellCount: number, random: () => number, tries: number): { failures: number; walks: number } {
-  let failures = 0;
-  let walks = 0;
-  for (let k = 0; k < tries; k++) {
-    const game = deepGame(tracks, cellCount, random);
-    if (!game.won) failures++;
-    walks += game.walks;
-  }
-  return { failures: failures / tries, walks: walks / tries };
+  human?: { tries: number; turns: number; maxHasty: number; minReader: number; seconds: number };
 }
 
 /** Families still stuck when only leaving is allowed: how many walks the meadow asks for, roughly. */
@@ -429,14 +379,14 @@ export function stuckWithoutWalking(tracks: readonly Track[], cellCount: number)
   }
 }
 
-function hastyFailures(tracks: readonly Track[], cellCount: number, random: () => number, tries: number, wise = false): number {
+function hastyFailures(tracks: readonly Track[], cellCount: number, random: () => number, tries: number, wise = false, anybody = false): number {
   let failures = 0;
   for (let k = 0; k < tries; k++) {
     let places = tracks.map(() => 0);
     for (;;) {
       if (places.every((place) => place === GONE)) break;
       const { leaving, walking } = movable(tracks, places, cellCount);
-      let pool = leaving.length > 0 ? leaving : walking;
+      let pool = anybody ? [...leaving, ...walking] : leaving.length > 0 ? leaving : walking;
       if (wise && leaving.length === 0) {
         const opening = walking.filter((f) => movable(tracks, afterTap(tracks, places, f, cellCount)!, cellCount).leaving.length > 0);
         if (opening.length > 0) pool = opening;
@@ -453,12 +403,13 @@ function hastyFailures(tracks: readonly Track[], cellCount: number, random: () =
 
 /** A few meadows are hardened; the first close enough to the target is kept, else the trickiest. */
 export function trickyMeadow(tier: TrickyTier, random: () => number): number[][] {
+  if (tier.human) return humanMeadow(tier, tier.human, random);
   let best: { families: number[][]; score: number; stuck: number } | null = null;
   for (let attempt = 0; attempt < 4; attempt++) {
     const made = harden(tier, random);
     const better = !best || (made.stuck > 0 && best.stuck === 0) || ((made.stuck > 0) === (best.stuck > 0) && made.score > best.score);
     if (better) best = made;
-    if (best!.stuck > 0 && best!.score >= tier.target * (tier.wise || tier.deep ? 1 : 0.6)) break;
+    if (best!.stuck > 0 && best!.score >= tier.target * (tier.wise ? 1 : 0.6)) break;
   }
   return best!.families;
 }
@@ -488,33 +439,135 @@ function harden(tier: TrickyTier, random: () => number): { families: number[][];
       stuck = nextStuck;
     }
   }
-  if (tier.deep) return hardenDeep(tier, tier.deep, families, random);
   return { families, score: hastyFailures(tracks, cellCount, random, 48, tier.wise), stuck };
 }
 
-/** Second round against the player who thinks two walks ahead; it also wants many walks, not a quick meadow. */
-function hardenDeep(tier: TrickyTier, deep: NonNullable<TrickyTier['deep']>, families: number[][], random: () => number): { families: number[][]; score: number; stuck: number } {
-  const { cols, rows } = tier;
-  const cellCount = cols * rows;
-  const value = (measure: { failures: number; walks: number }) => measure.failures + 0.15 * Math.min(1, measure.walks / deep.minWalks);
-  let tracks = tracksOf(families, cols, rows);
-  let measure = deepFailures(tracks, cellCount, random, deep.tries);
-  let stuck = stuckWithoutWalking(tracks, cellCount);
-  for (let turn = 0; turn < deep.turns && (measure.failures < tier.target || measure.walks < deep.minWalks); turn++) {
-    const next = families.map((family) => [...family]);
-    next[Math.floor(random() * next.length)].reverse();
-    const nextTracks = tracksOf(next, cols, rows);
-    const nextStuck = stuckWithoutWalking(nextTracks, cellCount);
-    if (nextStuck === 0) continue;
-    if (!solve(nextTracks, nextTracks.map(() => 0), cellCount, 4000).taps) continue;
-    const nextMeasure = deepFailures(nextTracks, cellCount, random, deep.tries);
-    if (value(nextMeasure) >= value(measure)) {
-      families = next;
-      tracks = nextTracks;
-      measure = nextMeasure;
-      stuck = nextStuck;
+// -----------------------------------------------
+// EXPERT: CLICKING IS NOT ENOUGH
+// -----------------------------------------------
+// Eloise emptied Expert meadows in 30 to 40 seconds. Measured, the meadows were a matter of luck,
+// not of thought: the hasty player won 39 % of them, and looking further ahead hardly helped, but a
+// player who checks before each tap that nobody is left who can never get out won 88 %. Most
+// walks were harmless, the others showed at once.
+//
+// Expert meadows are now hardened against clicking: they keep the turns that trap the hasty
+// player and the one who taps anybody who can move. A meadow is kept only if a reader still wins
+// most of the time: thinking is what empties it, not luck.
+
+/**
+ * True when some family can never reach the pond, read from the meadow as it stands: each family
+ * walks as far as it could ever get, a cell being passable when the duck on it could one day walk
+ * off it. It forgets about timing, so when it says "never", it is never.
+ */
+export function doomed(tracks: readonly Track[], places: readonly number[], cellCount: number): boolean {
+  const occ = occupancyOf(tracks, places, cellCount);
+  // How far each family could get, Infinity once it can reach the pond.
+  const reach = [...places];
+  /** Where `cell` is along family g's track, under g as it stands. */
+  const under = (g: number, cell: number): number => {
+    const { cells, length } = tracks[g];
+    for (let i = places[g]; i < places[g] + length; i++) if (cells[i] === cell) return i;
+    return -1;
+  };
+  let changed = true;
+  while (changed) {
+    changed = false;
+    places.forEach((place, f) => {
+      if (place === GONE || reach[f] === Infinity) return;
+      const { cells, length } = tracks[f];
+      for (;;) {
+        const next = reach[f] + length;
+        if (next >= cells.length) {
+          reach[f] = Infinity;
+          changed = true;
+          return;
+        }
+        const cell = cells[next];
+        // Its own ducklings would still stand there.
+        const own = cells.indexOf(cell, reach[f] + 1);
+        if (own >= 0 && own < next) return;
+        const g = occ[cell];
+        if (g >= 0 && g !== f && reach[g] !== Infinity && reach[g] <= under(g, cell)) return;
+        reach[f]++;
+        changed = true;
+      }
+    });
+  }
+  return places.some((place, f) => place !== GONE && reach[f] !== Infinity);
+}
+
+/**
+ * The reader: before each tap, it checks that the meadow does not get doomed, now or with the walk
+ * that comes after (sending families to the pond on the way costs it nothing to foresee). Among
+ * the taps that look fine, it sends a family to the pond by reflex, three times out of four.
+ */
+function readerWins(tracks: readonly Track[], cellCount: number, random: () => number, tries: number): number {
+  const memo = new Map<string, boolean>();
+  /** No doom in sight: leaving as many families as wanted, then `walks` more walks. */
+  const fine = (places: number[], walks: number): boolean => {
+    if (places.every((place) => place === GONE)) return true;
+    if (doomed(tracks, places, cellCount)) return false;
+    if (walks < 0) return true;
+    const key = `${places.join(',')}|${walks}`;
+    const known = memo.get(key);
+    if (known !== undefined) return known;
+    if (memo.size > 50000) memo.clear();
+    memo.set(key, false);
+    const { leaving, walking } = movable(tracks, places, cellCount);
+    const result =
+      leaving.some((f) => fine(afterTap(tracks, places, f, cellCount)!, walks)) ||
+      walking.some((f) => fine(afterTap(tracks, places, f, cellCount)!, walks - 1));
+    memo.set(key, result);
+    return result;
+  };
+  let wins = 0;
+  for (let k = 0; k < tries; k++) {
+    let places = tracks.map(() => 0);
+    for (;;) {
+      if (places.every((place) => place === GONE)) {
+        wins++;
+        break;
+      }
+      const { leaving, walking } = movable(tracks, places, cellCount);
+      if (leaving.length === 0 && walking.length === 0) break;
+      const looksFine = (f: number) => fine(afterTap(tracks, places, f, cellCount)!, 0);
+      const leave = leaving.filter(looksFine);
+      const walk = walking.filter(looksFine);
+      const pool = leave.length > 0 && (random() < 0.75 || walk.length === 0) ? leave : walk.length > 0 ? walk : [...leaving, ...walking];
+      places = afterTap(tracks, places, pool[Math.floor(random() * pool.length)], cellCount)!;
     }
   }
-  const final = deepFailures(tracks, cellCount, random, deep.tries * 2);
-  return { families, score: final.failures, stuck };
+  return wins / tries;
+}
+
+function humanMeadow(tier: TrickyTier, human: NonNullable<TrickyTier['human']>, random: () => number): number[][] {
+  const { cols, rows } = tier;
+  const cellCount = cols * rows;
+  const base: TrickyTier = { ...tier, human: undefined };
+  /** How often clicking loses: the hasty player, and half the one who taps anybody. */
+  const value = (tracks: readonly Track[]) => hastyFailures(tracks, cellCount, random, 16) + 0.5 * hastyFailures(tracks, cellCount, random, 16, false, true);
+  const start = Date.now();
+  let best: { families: number[][]; miss: number } | null = null;
+  for (let attempt = 0; attempt < human.tries && (attempt === 0 || Date.now() - start < human.seconds * 1000); attempt++) {
+    let families = trickyMeadow(base, random);
+    let current = value(tracksOf(families, cols, rows));
+    for (let turn = 0; turn < human.turns; turn++) {
+      const next = families.map((family) => [...family]);
+      next[Math.floor(random() * next.length)].reverse();
+      const nextTracks = tracksOf(next, cols, rows);
+      if (stuckWithoutWalking(nextTracks, cellCount) === 0) continue;
+      const nextValue = value(nextTracks);
+      if (nextValue < current) continue;
+      if (!solve(nextTracks, nextTracks.map(() => 0), cellCount, 4000).taps) continue;
+      families = next;
+      current = nextValue;
+    }
+    const tracks = tracksOf(families, cols, rows);
+    const hasty = 1 - hastyFailures(tracks, cellCount, random, 40);
+    const reader = readerWins(tracks, cellCount, random, 16);
+    const miss = Math.max(0, hasty - human.maxHasty) + Math.max(0, human.minReader - reader);
+    if (!best || miss < best.miss) best = { families, miss };
+    if (miss === 0) break;
+  }
+  return best!.families;
 }

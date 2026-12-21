@@ -39,8 +39,9 @@ let worker: Worker | null = null;
 let preparingFor: number | null = null;
 let whenReady: (() => void) | null = null;
 let waitTimer = 0;
-// An Expert meadow takes about 10 s on a computer, more on a phone: better wait than make one at once.
-const WAIT_MS = 60000;
+// An Expert meadow takes about 15 s on a computer (its search stops starting new tries after 25 s),
+// more on a phone: better wait than make one at once.
+const WAIT_MS = 90000;
 
 function prepareNext(save: DuckSave): void {
   live = save;

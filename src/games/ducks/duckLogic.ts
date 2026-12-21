@@ -27,14 +27,12 @@ export const DUCK_TIERS: Record<Difficulty, TrickyTier> = {
   1: { cols: 6, rows: 8, minLen: 2, maxLen: 4, fill: 0.85, choices: 8, target: 0.25, turns: 200 },
   2: { cols: 8, rows: 10, minLen: 2, maxLen: 5, fill: 0.88, choices: 8, target: 0.4, turns: 250 },
   3: { cols: 9, rows: 12, minLen: 2, maxLen: 6, fill: 0.9, choices: 8, target: 0.55, turns: 300 },
-  // Expert is hardened against a player who thinks two walks ahead (see TrickyTier.deep): Eloise
-  // farmed it for coins. That player now wins about 22 % of the meadows (72 % before), which ask
-  // for about 10 walks instead of 6.
-  4: { cols: 11, rows: 14, minLen: 2, maxLen: 7, fill: 0.92, choices: 8, target: 0.7, turns: 60, wise: true, deep: { tries: 6, turns: 200, minWalks: 10 } },
+  // Expert must not be emptied by clicking (Eloise did it in 30 to 40 s): see TrickyTier.human.
+  4: { cols: 11, rows: 14, minLen: 2, maxLen: 7, fill: 0.92, choices: 8, target: 0.7, turns: 60, wise: true, human: { tries: 4, turns: 400, maxHasty: 0.2, minReader: 0.65, seconds: 25 } },
 };
 
 /** Bumped when the tiers change: a meadow made in advance with older ones is thrown away. */
-export const DUCK_GEN = 2;
+export const DUCK_GEN = 3;
 
 export function generateDucks(tier: TrickyTier, seed: number): DuckLevel {
   return { cols: tier.cols, rows: tier.rows, families: trickyMeadow(tier, mulberry32(seed)) };
