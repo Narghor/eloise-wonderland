@@ -1,0 +1,78 @@
+/* Styles des salles du chapitre 4 (la serre). */
+
+/* Lumignon : battement d'ailes */
+.c4-wings { animation: c4-flap 0.18s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes c4-flap { from { transform: scaleY(1); } to { transform: scaleY(0.55); } }
+
+/* Salle 1 : la toile */
+.c4-spray { opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+.c4-spray.on { opacity: 1; }
+.c4-spray.on path { animation: c4-spray-dash 0.5s linear infinite; }
+@keyframes c4-spray-dash { to { stroke-dashoffset: -16; } }
+.c4-valve { transition: transform 0.5s; transform-box: fill-box; transform-origin: 50% 30%; }
+.c4-valve.turned { transform: rotate(90deg); }
+.c4-spider { transition: transform 1.4s ease-in, opacity 1.4s ease-in; }
+.c4-spider.fleeing { transform: translate(40px, -160px); opacity: 0; }
+.c4-web .c4-web-drops { opacity: 0; transition: opacity 0.6s; }
+.c4-web.wet .c4-web-drops { opacity: 1; }
+.c4-web { transition: opacity 0.8s; }
+.c4-web.torn { opacity: 0; pointer-events: none; }
+
+/* Tuyaux */
+.pipe-turn { transition: transform 0.18s ease-out; }
+.pipe-water { opacity: 0; transition: opacity 0.25s; }
+.pipe-tile.wet .pipe-water { opacity: 1; }
+
+/* Fontaines */
+.c4-fountain .fountain-water,
+.c4-fountain .fountain-jet { opacity: 0; transition: opacity 0.6s; }
+.c4-fountain.flowing .fountain-water,
+.c4-fountain.flowing .fountain-jet { opacity: 1; }
+.c4-fountain.flowing .fountain-jet { animation: c4-jet 0.6s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes c4-jet { from { transform: scaleY(0.85); } to { transform: scaleY(1.08); } }
+.c4-fountain-pond .c4-jet { transition: opacity 1s; }
+.c4-fountain-pond.off .c4-jet { opacity: 0; }
+.c4-reflection { opacity: 0.85; transition: opacity 1s; }
+.c4-reflection.rippling { opacity: 0.55; }
+
+/* Gouttes */
+.c4-splash { animation: c4-splash 0.5s ease-out forwards; transform-box: fill-box; transform-origin: 50% 50%; }
+@keyframes c4-splash { from { transform: scale(1); opacity: 1; } to { transform: scale(4); opacity: 0; } }
+
+/* Nénuphars */
+.lily .lily-pad { transition: transform 0.4s, opacity 0.4s; transform-box: fill-box; transform-origin: 50% 50%; }
+.lily.sunk { pointer-events: none; }
+.lily.sunk .lily-pad { transform: scale(0.3); opacity: 0; }
+.lily.sunk ellipse { opacity: 0; transition: opacity 0.4s; }
+
+/* Pots de belles-de-nuit */
+.c4-pot .c4-bloom { opacity: 0; transform: scale(0.2); transition: opacity 0.4s, transform 0.4s; transform-box: fill-box; transform-origin: 50% 100%; }
+.c4-pot.bloomed .c4-bloom { opacity: 1; transform: scale(1); }
+
+/* Papillon */
+.c4-butterfly-wings { animation: c4-butterfly 0.16s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 50%; }
+.c4-butterfly.landed .c4-butterfly-wings { animation-duration: 0.9s; }
+@keyframes c4-butterfly { from { transform: scaleX(1); } to { transform: scaleX(0.25); } }
+
+/* Barque */
+.c4-boat.blinking { animation: c4-blink 0.2s steps(2) infinite; }
+@keyframes c4-blink { 50% { opacity: 0.3; } }
+
+/* Boss : Gourmande */
+.gourmande-head .jaw-top { transition: transform 0.25s; transform-box: fill-box; transform-origin: 50% 100%; }
+.gourmande-head .jaw-bottom { transition: transform 0.25s; transform-box: fill-box; transform-origin: 50% 0%; }
+.gourmande-head.snapping .jaw-top { animation: c4-snap-top 0.5s ease-in-out infinite alternate; }
+.gourmande-head.snapping .jaw-bottom { animation: c4-snap-bottom 0.5s ease-in-out infinite alternate; }
+@keyframes c4-snap-top { from { transform: translateY(0); } to { transform: translateY(-8px) rotate(-6deg); } }
+@keyframes c4-snap-bottom { from { transform: translateY(0); } to { transform: translateY(6px); } }
+.gourmande-head.open .jaw-top { transform: translateY(-12px); }
+.gourmande-head.open .jaw-bottom { transform: translateY(8px); }
+.gourmande-head .eyelid { opacity: 0; transition: opacity 0.4s; }
+.gourmande-head.sleepy .eyelid,
+.gourmande-head.asleep .eyelid { opacity: 1; }
+.gourmande-head.sleepy .pupil,
+.gourmande-head.asleep .pupil { opacity: 0; }
+.gourmande-head { transition: transform 1.2s; transform-box: fill-box; transform-origin: 50% 100%; }
+.gourmande-head.asleep { transform: translateY(14px) rotate(8deg); }
+.c4-food { display: inline-flex; align-items: center; gap: 4px; }
+.c4-food svg { width: 22px; height: 22px; }

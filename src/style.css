@@ -766,6 +766,21 @@ a {
   background: #e8763a;
 }
 
+/* Scotty: the hero drawn by the game itself (public/scotty/icon.svg), on its night sky. */
+.game-card-icon.is-scotty {
+  grid-template-columns: auto;
+  place-items: center;
+  width: 69px;
+  height: 69px;
+  padding: 4px;
+  background: linear-gradient(#0c0e24, #1f2350 60%, #4a3d6e);
+}
+
+.game-card-icon.is-scotty img {
+  width: 100%;
+  height: 100%;
+}
+
 .game-card-icon.is-pixel-art {
   background: #fdeede;
 }

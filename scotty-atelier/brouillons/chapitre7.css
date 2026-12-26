@@ -1,0 +1,157 @@
+/* Styles des salles du chapitre 7 (la tour de l’alchimiste). */
+
+/* ---------- Animations communes ---------- */
+
+/* Les effets de décor ne captent jamais un toucher. */
+.c7-countdown, .c7-hiccup, .c7-pop-ring, .c7-rise, .c7-puff, .c7-steam, .c7-lumignon, .zzz { pointer-events: none; }
+
+.c7-pop { animation: c7-pop 0.35s ease-out; transform-box: fill-box; transform-origin: center; }
+@keyframes c7-pop { from { transform: scale(1.5); opacity: 0.4; } to { transform: scale(1); opacity: 1; } }
+
+/* Petites bulles dans les fioles. */
+.c7-fizz { animation: c7-fizz 1.8s ease-in infinite; }
+.c7-fizz.late { animation-delay: -0.9s; }
+@keyframes c7-fizz { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: 0.8; } 100% { transform: translateY(-9px); opacity: 0; } }
+
+/* Bulles qui crèvent à la surface d’un chaudron. */
+.c7-bubble { transform-box: fill-box; transform-origin: center; animation: c7-bubble 1.6s ease-in-out infinite; }
+.c7-bubble.late { animation-delay: -0.6s; }
+.c7-bubble.later { animation-delay: -1.1s; }
+@keyframes c7-bubble { 0% { transform: translateY(2px) scale(0.3); opacity: 0; } 50% { opacity: 1; } 85% { transform: translateY(-3px) scale(1.15); opacity: 1; } 100% { transform: translateY(-4px) scale(1.4); opacity: 0; } }
+
+/* Lumignon : vol sur place, dérive, sommeil, réveil. */
+.c7-lumignon .c7-hover { animation: c7-hover 1.6s ease-in-out infinite; }
+.c7-lumignon.c7-idle .c7-hover { animation: c7-drift 5s ease-in-out infinite; }
+.c7-wing { transform-box: fill-box; transform-origin: center bottom; animation: c7-wing 0.18s ease-in-out infinite alternate; }
+.c7-lumignon.c7-asleep .c7-hover { animation: none; opacity: 0.55; }
+.c7-lumignon.c7-asleep .c7-wing { animation: none; }
+.c7-lumignon.c7-asleep .c7-lumignon-body { fill: #a8a070; }
+.c7-lumignon.c7-awake .c7-hover { animation: c7-hover 0.6s ease-in-out infinite; filter: drop-shadow(0 0 6px #fff7a0); }
+@keyframes c7-hover { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(0, -3px); } }
+@keyframes c7-drift { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(5px, -4px); } 50% { transform: translate(-2px, -7px); } 75% { transform: translate(-5px, -2px); } }
+@keyframes c7-wing { from { transform: scaleY(1); } to { transform: scaleY(0.45); } }
+
+/* Personnages : Grimoald respire, ronfle, s’élance, titube. */
+.c7-body { transform-box: fill-box; transform-origin: center bottom; }
+.c7-snoring > .c7-body { animation: c7-snore 3s ease-in-out infinite; }
+@keyframes c7-snore { 50% { transform: scale(1.03, 0.97); } }
+.c7-wind-up > .c7-body { animation: c7-wind-up 0.5s ease-in-out 2; }
+@keyframes c7-wind-up { 30% { transform: rotate(-4deg); } 70% { transform: rotate(3deg); } }
+.c7-stagger > .c7-body { animation: c7-stagger 0.5s ease-in-out; }
+@keyframes c7-stagger { 30% { transform: translateX(8px) rotate(6deg); } 70% { transform: translateX(3px) rotate(-3deg); } }
+.c7-appear > .c7-body { animation: c7-appear 0.6s ease-out; }
+@keyframes c7-appear { from { transform: scale(0.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.c7-swim { transform-box: fill-box; transform-origin: center; animation: c7-swim 2.4s ease-in-out infinite; }
+@keyframes c7-swim { 0%, 100% { transform: translate(-3px, 0); } 50% { transform: translate(3px, -3px); } }
+.cat.c7-splashed { animation: c7-splashed 0.9s ease-in-out; }
+@keyframes c7-splashed { 30% { filter: hue-rotate(120deg) saturate(2.5); } 100% { filter: none; } }
+.c7-hiccup { animation: c7-hiccup 1.6s ease-out forwards; }
+@keyframes c7-hiccup { to { transform: translateY(-60px); opacity: 0; } }
+
+/* ---------- Boutons de couleur (présentoir et boss) ---------- */
+
+.c7-color-button {
+  min-width: 84px; padding: 10px 14px; border-radius: 14px; border: 2px solid #ffffff22;
+  background: var(--color); color: #fff;
+  font-weight: 700; text-shadow: 0 1px 2px #000a; box-shadow: inset 0 -6px 0 #0003, 0 3px 0 #0c0d16; cursor: pointer;
+}
+.c7-color-button.selected { border-color: #fff; box-shadow: 0 0 0 3px var(--gold), 0 0 14px #f2c14e88; transform: translateY(2px); }
+
+/* ---------- Salle 2 : le présentoir ---------- */
+
+.c7-order { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.c7-order-title { font-size: 13px; color: var(--muted); }
+.c7-order-grid { display: grid; grid-template-columns: repeat(var(--size), 22px); gap: 5px; padding: 8px; border-radius: 10px; background: #e8dcbc; }
+.c7-order-dot { width: 22px; height: 22px; border-radius: 50%; border: 1px solid #0004; box-shadow: inset 0 -3px 0 #0002; }
+.c7-poured { animation: c7-poured 0.4s ease-out; }
+@keyframes c7-poured { 40% { filter: brightness(1.6); } }
+
+/* ---------- Salle 3 : les bulles numérotées ---------- */
+
+.c7-num-bubble { cursor: pointer; }
+.c7-num-bubble.c7-wrong circle { stroke: #e0483e; stroke-width: 3; }
+.c7-pop-ring { transform-box: fill-box; transform-origin: center; animation: c7-ring 0.4s ease-out forwards; }
+@keyframes c7-ring { to { transform: scale(1.8); opacity: 0; } }
+
+/* ---------- Salle 4 : les symboles ---------- */
+
+.c7-labels { display: flex; flex-direction: column; gap: 5px; width: min(100%, 360px); }
+.c7-label-row { display: flex; align-items: center; gap: 10px; background: #262940; border: 1px solid #ffffff12; border-radius: 10px; padding: 4px 10px; }
+.c7-label-name { font-size: 12px; color: var(--muted); width: 54px; flex: none; }
+.c7-label-glyphs { display: flex; gap: 3px; color: #f1e6d0; }
+.c7-safe-row { background: #3a3220; border-color: #f2c14e55; }
+.c7-glyph { display: block; }
+.c7-slots { display: flex; gap: 5px; }
+.c7-slot { width: 30px; height: 36px; border-radius: 8px; background: #262940; border: 2px solid #ffffff22; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; }
+.c7-slot.filled { border-color: var(--gold); color: var(--gold); }
+.c7-keyboard { display: grid; grid-template-columns: repeat(6, 44px); gap: 6px; }
+.c7-letter { height: 38px; border-radius: 10px; border: none; background: var(--card-light); font-weight: 700; box-shadow: 0 3px 0 #0c0d16; cursor: pointer; }
+.c7-letter:active { transform: translateY(2px); box-shadow: 0 1px 0 #0c0d16; }
+
+/* ---------- Salle 5 : la marmite ---------- */
+
+.c7-steam { opacity: 0; transition: opacity 0.6s; }
+.c7-steam.visible { opacity: 1; animation: c7-steam 1.4s ease-in-out infinite; }
+@keyframes c7-steam { 50% { transform: translateY(-8px); } }
+.c7-pot.boiling .c7-pot-liquid { animation: c7-boil 0.3s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+@keyframes c7-boil { to { transform: scale(1.06, 1.5); } }
+.c7-pot.blink .c7-pot-eyes { animation: c7-blink 0.35s ease-in-out; transform-box: fill-box; transform-origin: center bottom; }
+@keyframes c7-blink { 50% { transform: scaleY(0.15); } }
+.c7-fire.roaring { animation: c7-roar 0.8s ease-out; transform-box: fill-box; transform-origin: center bottom; }
+@keyframes c7-roar { 40% { transform: scale(1.4, 1.7); } }
+
+/* ---------- Salle 6 : la fiole à secouer ---------- */
+
+.c7-flask { cursor: grab; }
+.c7-flask-body { transition: transform 0.15s; }
+.c7-jiggle { animation: c7-jiggle 0.2s ease-in-out; }
+@keyframes c7-jiggle { 30% { transform: translateX(-4px) rotate(-4deg); } 70% { transform: translateX(4px) rotate(4deg); } }
+.c7-cork { transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.3, 1), opacity 0.6s 0.4s; transform-box: fill-box; transform-origin: center; }
+.c7-cork.popped { transform: translate(40px, -160px) rotate(220deg); opacity: 0; }
+.c7-fizz-bar .progress-fill { background: linear-gradient(90deg, #8a7a9a, #f2c84b); }
+
+/* ---------- Salle 7 : les constellations ---------- */
+
+.c7-guide { stroke: #c9d4ff; stroke-width: 1.2; stroke-dasharray: 3 4; opacity: 0.4; }
+.c7-trace { stroke: #f2c14e; stroke-width: 3; stroke-linecap: round; opacity: 0; transition: opacity 0.2s; filter: drop-shadow(0 0 3px #f2c14e); }
+.c7-line.drawn .c7-trace { opacity: 1; }
+.c7-star { cursor: pointer; }
+.c7-star .c7-star-glow { transition: opacity 0.2s; }
+.c7-star.current .c7-star-glow { opacity: 0.9; fill: #f2c14e; }
+.complete .c7-trace { animation: c7-shine 0.6s ease-in-out 3 alternate; }
+@keyframes c7-shine { to { stroke: #fff6c8; } }
+
+/* ---------- Salle 8 : l’alambic ---------- */
+
+.c7-drop { opacity: 0; }
+.c7-drop.dripping { animation: c7-drip 0.7s ease-in infinite; }
+@keyframes c7-drip { 0% { transform: translateY(0); opacity: 1; } 90% { transform: translateY(46px); opacity: 1; } 100% { transform: translateY(48px); opacity: 0; } }
+
+/* ---------- Salle 9 : la recette secrète ---------- */
+
+.c7-history { display: flex; flex-direction: column; gap: 3px; width: min(100%, 320px); }
+.c7-history-row { display: flex; align-items: center; gap: 8px; background: #262940; border-radius: 8px; padding: 2px 8px; }
+.c7-history-number { width: 16px; font-size: 12px; color: var(--muted); }
+.c7-history-icons { display: flex; gap: 2px; }
+.c7-history-icons svg { display: block; }
+.c7-score { display: flex; gap: 3px; margin-left: auto; align-items: center; }
+.c7-dot { width: 11px; height: 11px; border-radius: 50%; }
+.c7-dot.gold { background: radial-gradient(circle at 35% 35%, #fff2b0, #f2c14e 60%, #b8902a); }
+.c7-dot.silver { background: radial-gradient(circle at 35% 35%, #ffffff, #c8ccd8 60%, #8a90a8); }
+.c7-none { font-size: 12px; color: var(--muted); }
+.c7-current { display: flex; gap: 8px; }
+.c7-recipe-slot { width: 44px; height: 44px; border-radius: 12px; border: 2px dashed #ffffff33; background: #1d1f30; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
+.c7-ingredients { display: grid; grid-template-columns: repeat(6, 46px); gap: 6px; }
+.c7-ingredient { height: 46px; border-radius: 12px; border: none; background: var(--card-light); box-shadow: 0 3px 0 #0c0d16; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
+.c7-ingredient:active { transform: translateY(2px); box-shadow: 0 1px 0 #0c0d16; }
+.c7-rise { animation: c7-rise 2.2s ease-out forwards; opacity: 0; }
+@keyframes c7-rise { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(-110px); opacity: 0; } }
+
+/* ---------- Salle 10 : le boss ---------- */
+
+.c7-thrown { pointer-events: none; }
+.c7-puff { transform-box: fill-box; transform-origin: center; animation: c7-puff 0.9s ease-out forwards; }
+@keyframes c7-puff { from { transform: scale(0.4); opacity: 1; } to { transform: scale(2); opacity: 0; } }
+.c7-cup .c7-cup-glow { opacity: 0; transition: opacity 0.3s; }
+.c7-cup.glowing .c7-cup-glow { opacity: 1; }
+.c7-timer .progress-fill { background: linear-gradient(90deg, #d64541, #f2c14e); }

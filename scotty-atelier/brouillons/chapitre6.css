@@ -1,0 +1,84 @@
+/* Styles des salles du chapitre 6 (la salle d’armes). */
+
+/* Bannières qui ondulent doucement */
+.c6-banner { transform-box: fill-box; transform-origin: 50% 0; animation: c6-banner 5s ease-in-out infinite; }
+@keyframes c6-banner { 50% { transform: skewX(2deg); } }
+
+/* Lumignon : vol sur place et battement d'ailes */
+.c6-hover { animation: c6-hover 2.4s ease-in-out infinite; }
+@keyframes c6-hover { 50% { transform: translateY(-4px); } }
+.c6-wing { transform-box: fill-box; transform-origin: 50% 100%; animation: c6-flap 0.18s ease-in-out infinite alternate; }
+@keyframes c6-flap { to { transform: scaleY(0.5); } }
+
+/* Personnages dessinés avec drawFigure : on anime toujours .c6-body, jamais le groupe placé */
+.c6-body { transform-box: fill-box; transform-origin: 50% 100%; }
+.c6-squeak .c6-body { animation: c6-squeak 0.45s ease-in-out; }
+@keyframes c6-squeak { 20% { transform: rotate(-6deg); } 50% { transform: rotate(5deg); } 80% { transform: rotate(-3deg); } }
+.c6-hop .c6-body { animation: c6-hop 0.7s ease-out; }
+@keyframes c6-hop { 30% { transform: translateY(-14px) rotate(-6deg); } 60% { transform: translateY(0) rotate(4deg); } 80% { transform: translateY(-5px); } }
+.c6-oiled .c6-knee { fill: #d9b45a; transition: fill 0.6s; }
+.c6-clang .c6-body { animation: c6-clang 0.3s ease-out; }
+@keyframes c6-clang { 30% { transform: translateX(5px) rotate(2deg); } 70% { transform: translateX(-2px); } }
+.c6-panting .c6-body { animation: c6-pant 1.2s ease-in-out infinite; }
+@keyframes c6-pant { 50% { transform: scaleY(0.94) translateY(2px); } }
+.c6-defeated .c6-body { transition: transform 1.2s ease-in; transform: rotate(80deg) translateY(10px) scale(0.9); }
+.c6-dropped { opacity: 0; transition: opacity 0.6s; }
+
+/* Scotty pendant le duel : seulement des effets de couleur, sa position est gérée par le moteur */
+.c6-hurt { animation: c6-hurt 0.5s steps(2) 2; }
+@keyframes c6-hurt { 50% { opacity: 0.35; } }
+.c6-parry-pose { animation: c6-flash 0.25s ease-out; }
+.c6-dodge { animation: c6-flash 0.25s ease-out; }
+@keyframes c6-flash { 40% { filter: brightness(1.6) drop-shadow(0 0 6px #fff3a0); } }
+
+/* Salle 1 : la visière qui se relève */
+.c6-visor { transform-box: fill-box; transform-origin: 50% 0; transition: transform 0.35s ease-out; }
+.open .c6-visor { transform: translateY(-12px) scaleY(0.35); }
+
+/* Salle 3 : boucliers miroirs, gemmes et rayon de lumière */
+.c6-mirror-face { transition: transform 0.2s ease-out; }
+.c6-gem-glow { transition: opacity 0.3s; }
+.c6-gem.lit .c6-gem-glow { opacity: 0.55; }
+.c6-gem.lit path { fill: #9fe8ff; }
+.c6-beam { pointer-events: none; }
+.c6-beam-core { stroke-dasharray: 6 4; animation: c6-beam 0.6s linear infinite; }
+@keyframes c6-beam { to { stroke-dashoffset: -10; } }
+
+/* Salle 4 : le coffre qui s'ouvre */
+.c6-chest-lid { transform-box: fill-box; transform-origin: 0% 100%; transition: transform 0.8s ease-out; }
+.open .c6-chest-lid { transform: rotate(-24deg) translateY(-4px); }
+
+/* Salle 5 : les armures dominos */
+.c6-domino { transition: transform 0.32s ease-in; }
+.c6-fall-right .c6-domino { transform: rotate(90deg); }
+.c6-fall-left .c6-domino { transform: rotate(-90deg); }
+.c6-selected .c6-domino { filter: drop-shadow(0 0 4px #f2c14e) drop-shadow(0 0 1px #fff); }
+.c6-push:disabled { opacity: 0.45; }
+
+/* Salle 7 : boucliers des lances */
+.c6-lance-shield .c6-shield-face { transition: fill 0.2s; }
+.c6-lance-shield.full .c6-shield-face { fill: #8a6a1e; }
+.c6-lance-shield.over .c6-shield-face { fill: #8a2a2a; }
+
+/* Salle 8 : heaumes qui dégringolent */
+.c6-target-helmet { transform-box: fill-box; transform-origin: 50% 50%; }
+.c6-knocked { animation: c6-tumble 0.9s ease-in forwards; }
+@keyframes c6-tumble { to { transform: translate(14px, 70px) rotate(220deg); opacity: 0; } }
+
+/* Salle 9 : engrenages et herse */
+.c6-spin-target { transform-box: fill-box; transform-origin: 50% 50%; }
+.c6-spin-cw { animation: c6-spin-cw 2s linear infinite; }
+.c6-spin-ccw { animation: c6-spin-ccw 2s linear infinite; }
+@keyframes c6-spin-cw { to { transform: rotate(360deg); } }
+@keyframes c6-spin-ccw { to { transform: rotate(-360deg); } }
+.c6-jam { animation: c6-flash 0.3s ease-out 2; }
+.c6-portcullis { transition: transform 1.6s ease-in-out; }
+.raised .c6-portcullis { transform: translateY(-70px); }
+
+/* Salle 10 : les sangles de Sire Cliquetis */
+.c6-strap-glint { opacity: 0; }
+.c6-strap.glint .c6-strap-glint { animation: c6-glint 0.5s ease-in-out infinite alternate; }
+@keyframes c6-glint { from { opacity: 0.4; } to { opacity: 1; } }
+.c6-strap.cut { opacity: 0.25; }
+.c6-tell { pointer-events: none; }
+.c6-parry { min-width: 54px; }

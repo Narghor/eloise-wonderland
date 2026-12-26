@@ -18,6 +18,11 @@ interface Update {
 
 const UPDATES: Update[] = [
   {
+    id: '2026-12-27-scotty',
+    date: '27 décembre',
+    news: ['🐱 Nouveau jeu : Scotty, chat de cape et d’épée ! Le Baron Ronchon a volé l’horloge qui fait lever le soleil… Aide Scotty à la reprendre, des remparts jusqu’aux cuisines du château. Chaque salle réussie rapporte des pièces à ton compagnon. Certaines énigmes sont vraiment coriaces : les indices sont là si besoin.'],
+  },
+  {
     id: '2026-12-21-canetons-expert',
     date: '21 décembre',
     news: ['🦆 Canetons pressés : les prés Expert ont été repensés de fond en comble. Cliquer vite ne suffira plus, il va falloir comprendre qui attend qui !'],

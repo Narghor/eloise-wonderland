@@ -33,6 +33,7 @@ import { loadLeaves } from './games/leaves/leavesSave';
 import { loadAquarium } from './games/aquarium/aquariumSave';
 import { loadOrigami } from './games/origami/origamiSave';
 import { grantCasinoGifts } from './games/casino/casinoScreen';
+import { grantScottyCoins } from './games/scotty/scottyCoins';
 import { loadFarm } from './games/farm/farmSave';
 import { readyCount } from './games/farm/farmProduction';
 import { spriteImage, uiIcon } from './games/farm/farmArt';
@@ -112,6 +113,7 @@ function levelInProgress(entry: GameEntry): { number: number | null } | null {
 
 export function renderHome(root: HTMLElement): () => void {
   grantCasinoGifts();
+  grantScottyCoins();
   const sections = SECTIONS.map(({ title, games }) =>
     homeSection(title, games.map((id) => gameTile(GAMES[id])), leadingTiles(title)),
   );
@@ -141,7 +143,7 @@ export function renderHome(root: HTMLElement): () => void {
 /** Games outside the daily challenge rotation, shown first in their family. */
 function leadingTiles(title: string): HTMLElement[] {
   if (title === 'Création') return [gardenTile(), pixelArtTile(), coloringBookTile(), origamiTile()];
-  if (title === 'Réflexion') return [catNapTile(), busTile(), ducksTile(), yarnTile(), screwsTile(), islandsTile(), hiveTile(), duoTile()];
+  if (title === 'Réflexion') return [scottyTile(), catNapTile(), busTile(), ducksTile(), yarnTile(), screwsTile(), islandsTile(), hiveTile(), duoTile()];
   return [];
 }
 
@@ -216,6 +218,12 @@ function coloringBookTile(): HTMLElement {
   if (book.pages.model || book.pages.free) progress = 'En cours';
   else if (book.pagesDone > 0) progress = book.pagesDone === 1 ? '1 coloriage' : `${book.pagesDone} coloriages`;
   return tile('#/coloriage', icon, 'Coloriage', progress);
+}
+
+/** Scotty is a separate page (public/scotty/), with its own save: the tile is only a link. */
+function scottyTile(): HTMLElement {
+  const icon = el('span', { class: 'game-card-icon is-scotty', 'aria-hidden': 'true' }, el('img', { src: './scotty/icon.svg', alt: '' }));
+  return tile('./scotty/index.html', icon, 'Scotty', 'Énigmes');
 }
 
 function catNapTile(): HTMLElement {

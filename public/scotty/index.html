@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12131f">
+<title>Scotty, chat de cape et d’épée</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- Dégradés et motifs communs à tous les dessins -->
+<svg class="shared-defs" width="0" height="0" aria-hidden="true">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0c0e24"/>
+      <stop offset="0.55" stop-color="#1f2350"/>
+      <stop offset="1" stop-color="#4a3d6e"/>
+    </linearGradient>
+    <radialGradient id="moon-glow">
+      <stop offset="0" stop-color="#fff6d5" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#fff6d5" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="stones" width="60" height="16" patternUnits="userSpaceOnUse">
+      <rect width="60" height="16" fill="#202336"/>
+      <rect x="1" y="1" width="28" height="6.4" rx="1.6" fill="#4b5270"/>
+      <rect x="31" y="1" width="28" height="6.4" rx="1.6" fill="#444a66"/>
+      <rect x="-14" y="9" width="28" height="6" rx="1.6" fill="#40465f"/>
+      <rect x="16" y="9" width="28" height="6" rx="1.6" fill="#4e5576"/>
+      <rect x="46" y="9" width="28" height="6" rx="1.6" fill="#40465f"/>
+      <path d="M2 1.8 H28 M32 1.8 H58 M-13 9.8 H13 M17 9.8 H43 M47 9.8 H73" stroke="#6e779a" stroke-width="0.8" opacity="0.7"/>
+      <path d="M2 7 H28 M32 7 H58 M-13 14.6 H13 M17 14.6 H43 M47 14.6 H73" stroke="#151726" stroke-width="0.9" opacity="0.7"/>
+      <circle cx="9" cy="4" r="0.7" fill="#2e3248"/><circle cx="41" cy="5" r="0.6" fill="#2e3248"/><circle cx="25" cy="12" r="0.7" fill="#2e3248"/>
+    </pattern>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#26457a"/>
+      <stop offset="1" stop-color="#132443"/>
+    </linearGradient>
+    <pattern id="wood" width="40" height="60" patternUnits="userSpaceOnUse">
+      <rect width="40" height="60" fill="#76502f"/>
+      <path d="M4 0 Q7 20 4 40 T4 60 M14 0 Q11 25 15 45 T14 60 M26 0 Q29 18 25 38 T26 60 M35 0 Q33 22 36 42 T35 60" stroke="#5c3c22" stroke-width="1.2" fill="none" opacity="0.8"/>
+      <path d="M9 0 Q11 30 9 60 M31 0 Q29 30 31 60" stroke="#8f6640" stroke-width="1.6" fill="none" opacity="0.6"/>
+      <ellipse cx="20" cy="30" rx="2.2" ry="4" fill="#5c3c22" opacity="0.7"/>
+    </pattern>
+    <radialGradient id="warm-window">
+      <stop offset="0" stop-color="#ffe3a0"/>
+      <stop offset="1" stop-color="#e0902f"/>
+    </radialGradient>
+    <pattern id="tiles" width="48" height="48" patternUnits="userSpaceOnUse">
+      <rect width="48" height="48" fill="#3e3026"/>
+      <rect x="1" y="1" width="22" height="22" rx="2" fill="#5c4936"/>
+      <rect x="25" y="1" width="22" height="22" rx="2" fill="#584533"/>
+      <rect x="1" y="25" width="22" height="22" rx="2" fill="#56432f"/>
+      <rect x="25" y="25" width="22" height="22" rx="2" fill="#5e4b38"/>
+      <path d="M3 9 V4 Q3 3 4 3 H9 M27 9 V4 Q27 3 28 3 H33 M3 33 V28 Q3 27 4 27 H9 M27 33 V28 Q27 27 28 27 H33" stroke="#fff" stroke-width="1.2" fill="none" opacity="0.13"/>
+    </pattern>
+    <pattern id="checker" width="40" height="40" patternUnits="userSpaceOnUse">
+      <rect width="40" height="40" fill="#2c2019"/>
+      <rect width="20" height="20" fill="#43302a"/>
+      <rect x="20" y="20" width="20" height="20" fill="#43302a"/>
+      <path d="M2 3 H12 M22 23 H32" stroke="#fff" stroke-width="1" opacity="0.08"/>
+    </pattern>
+    <pattern id="cobbles" width="40" height="20" patternUnits="userSpaceOnUse">
+      <rect width="40" height="20" fill="#1b1c2b"/>
+      <rect x="1" y="1" width="17" height="8" rx="4" fill="#33364d"/>
+      <rect x="20" y="1" width="19" height="8" rx="4" fill="#2e3146"/>
+      <rect x="-9" y="11" width="18" height="8" rx="4" fill="#2e3146"/>
+      <rect x="11" y="11" width="17" height="8" rx="4" fill="#363950"/>
+      <rect x="30" y="11" width="18" height="8" rx="4" fill="#2e3146"/>
+      <path d="M4 2.6 H14 M23 2.6 H35 M14 12.6 H24" stroke="#4d516c" stroke-width="0.8" opacity="0.8"/>
+    </pattern>
+    <radialGradient id="fire-glow">
+      <stop offset="0" stop-color="#ffb347" stop-opacity="0.6"/>
+      <stop offset="1" stop-color="#ffb347" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f4332"/>
+      <stop offset="1" stop-color="#1c2a20"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<section id="screen-home" class="screen active">
+  <!-- Retour vers l'accueil du site Wonderland, et son du jeu (même réglage que le site) -->
+  <div class="home-topbar">
+    <a class="icon-button site-back" href="../">‹ Wonderland</a>
+    <button class="icon-button" id="sound-toggle"></button>
+  </div>
+  <div class="home-head">
+    <svg class="home-cat" viewBox="-34 -68 66 72" aria-hidden="true"><g id="home-cat"></g></svg>
+    <h1>Scotty</h1>
+    <p class="home-subtitle">chat de cape et d’épée</p>
+  </div>
+  <div class="adventure-list" id="adventure-list"></div>
+</section>
+
+<section id="screen-adventure" class="screen">
+  <div class="topbar">
+    <button class="icon-button" id="adventure-back">‹ Accueil</button>
+    <div class="topbar-title" id="adventure-name"></div>
+    <span class="topbar-spacer"></span>
+  </div>
+  <div class="chapter-list" id="chapter-list"></div>
+</section>
+
+<section id="screen-story" class="screen">
+  <div class="story">
+    <svg class="story-cat" viewBox="-34 -68 66 72" aria-hidden="true"><g id="story-cat"></g></svg>
+    <div class="story-label" id="story-label"></div>
+    <h2 class="story-title" id="story-title"></h2>
+    <p class="story-text" id="story-text"></p>
+    <button class="button" id="story-button">Continuer</button>
+  </div>
+</section>
+
+<section id="screen-room" class="screen">
+  <div class="topbar">
+    <button class="icon-button" id="room-back">‹ Chapitres</button>
+    <div class="topbar-title small" id="room-label"></div>
+    <button class="icon-button" id="hint-button">Indice</button>
+  </div>
+  <div class="goal">
+    <div class="goal-meta">
+      <span class="room-type" id="room-type"></span>
+      <span class="room-difficulty" id="room-difficulty"></span>
+    </div>
+    <div class="room-goal" id="room-goal"></div>
+  </div>
+  <div class="scene-wrap" id="scene-wrap"><svg id="scene"></svg></div>
+  <div class="bag" id="bag"></div>
+  <div class="panel" id="panel"></div>
+</section>
+
+<div class="overlay" id="victory">
+  <div class="card">
+    <h2 id="victory-title">Bien joué !</h2>
+    <p id="victory-text"></p>
+    <p class="victory-coins" id="victory-coins"></p>
+    <button class="button" id="victory-button">Continuer</button>
+  </div>
+</div>
+
+<div class="overlay" id="hint-modal">
+  <div class="card">
+    <h2 id="hint-title"></h2>
+    <p id="hint-text"></p>
+    <div class="row">
+      <button class="button" id="hint-next">Indice suivant</button>
+      <button class="button secondary" id="hint-close">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Moteur -->
+<script src="js/core.js"></script>
+<script src="js/kit.js"></script>
+<script src="js/logic/lock.js"></script>
+<script src="js/logic/tiles.js"></script>
+
+<!-- Aventures : pour en ajouter une, ajouter son dossier et ses lignes ici -->
+<script src="adventures/chateau/adventure.js"></script>
+<script src="adventures/chateau/chapitre1.js"></script>
+<script src="adventures/chateau/chapitre2.js"></script>
+<!-- Chapitres 3 à 5 pas encore publiés : Eloise et Florian essaient d'abord les 20 premières salles -->
+
+<!-- Démarrage, toujours en dernier -->
+<script src="js/engine.js"></script>
+</body>
+</html>

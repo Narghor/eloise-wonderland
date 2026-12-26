@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scotty : tous les niveaux (test)</title>
+</head>
+<body>
+<!--
+  Page de test, jamais publiée : à ouvrir avec Lancer.cmd, à l'adresse /scotty-atelier/tous-les-niveaux.html
+  Elle reprend la vraie page du jeu (public/scotty/index.html), y ajoute les chapitres pas encore publiés
+  et ouvre le mode test (?dev) : toutes les salles débloquées, #idSalle ouvre une salle précise.
+-->
+<script>
+  // Les chapitres pas encore publiés, dans l'ordre. Publier un chapitre : le retirer d'ici (voir README.md).
+  const UNPUBLISHED_STYLES = [
+    'a-publier/chapitre4.css',
+    'a-publier/chapitre5.css',
+    'brouillons/chapitre6.css',
+    'brouillons/chapitre7.css',
+  ];
+  const UNPUBLISHED_SCRIPTS = [
+    'a-publier/chapitre3.js',
+    'a-publier/chapitre4.js',
+    'a-publier/chapitre5.js',
+    'brouillons/chapitre6.js',
+    'brouillons/chapitre7.js',
+  ];
+
+  const GAME_FOLDER = '/scotty/';
+  const WORKSHOP_FOLDER = '/scotty-atelier/';
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = src;
+      // Téléchargés ensemble, mais exécutés dans l'ordre où ils sont ajoutés.
+      script.async = false;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error('Fichier introuvable : ' + src));
+      document.body.appendChild(script);
+    });
+  }
+
+  function addStyle(href) {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    document.head.appendChild(link);
+  }
+
+  async function openAllLevels() {
+    const response = await fetch(GAME_FOLDER + 'index.html');
+    const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+
+    // Les chemins de la page du jeu sont relatifs à son dossier.
+    const base = document.createElement('base');
+    base.href = GAME_FOLDER;
+    document.head.appendChild(base);
+
+    for (const link of page.querySelectorAll('link[rel="stylesheet"]')) addStyle(link.getAttribute('href'));
+    for (const href of UNPUBLISHED_STYLES) addStyle(WORKSHOP_FOLDER + href);
+
+    // Les écrans du jeu d'abord, puis ses scripts, les chapitres pas encore publiés juste avant engine.js.
+    const scripts = [];
+    for (const node of [...page.body.childNodes]) {
+      if (node.nodeName === 'SCRIPT') scripts.push(node.getAttribute('src'));
+      else document.body.appendChild(document.importNode(node, true));
+    }
+    const engineIndex = scripts.indexOf('js/engine.js');
+    const unpublished = UNPUBLISHED_SCRIPTS.map(src => WORKSHOP_FOLDER + src);
+    scripts.splice(engineIndex, 0, ...unpublished);
+    await Promise.all(scripts.map(loadScript));
+  }
+
+  if (new URLSearchParams(location.search).has('dev')) {
+    openAllLevels().catch(error => {
+      document.body.textContent = error.message;
+    });
+  } else {
+    location.replace('?dev' + location.hash);
+  }
+</script>
+</body>
+</html>

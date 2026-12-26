@@ -258,7 +258,7 @@ function giftSection(root: HTMLElement, balance: number, sentGifts: string[]): H
   );
 }
 
-function showGiftToast(...messages: string[]): void {
+export function showGiftToast(...messages: string[]): void {
   const toast = el(
     'div',
     { class: 'casino-gift-toast', role: 'status' },
