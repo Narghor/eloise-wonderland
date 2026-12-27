@@ -203,7 +203,33 @@
     } catch (error) {
       // Pas de son disponible : le jeu continue sans.
     }
+    if (VIBRATIONS[name]) Game.vibrate(VIBRATIONS[name]);
   };
+
+  /* ---------- Vibration ---------- */
+
+  // Un petit coup quand on touche un élément du jeu, un plus marqué avec certains sons (durées en millisecondes).
+  // Android seulement : Safari sur iPhone ne laisse pas une page faire vibrer le téléphone.
+  const TOUCH_VIBRATION = 10;
+  const VIBRATIONS = {
+    pick: 25,
+    wrong: [40, 60, 40],
+    win: [30, 50, 30, 50, 80],
+  };
+  const TOUCHABLE = '#scene .tap, #scene .draggable, button, .slot';
+
+  Game.vibrate = function (pattern) {
+    try {
+      if (navigator.vibrate) navigator.vibrate(pattern);
+    } catch (error) {
+      // Pas de vibration : le jeu continue sans.
+    }
+  };
+
+  window.addEventListener('pointerdown', event => {
+    const target = event.target;
+    if (target.closest && target.closest(TOUCHABLE)) Game.vibrate(TOUCH_VIBRATION);
+  }, { passive: true, capture: true });
 
   /* ---------- Écran allumé ---------- */
 

@@ -60,10 +60,10 @@ const victory = `(async () => { const end = Date.now() + 10000; while (!document
 const click = `el => el.dispatchEvent(new MouseEvent('click', { bubbles: true }))`;
 // Salle 1 (facile, 5 pièces) : le buisson puis le levier.
 const solveDrawbridge = `(() => { (${click})(document.querySelector('.bush')); (${click})(document.querySelector('.lever-handle')); })()`;
-// Salle 3 (difficile, 15 pièces) : le code du cadenas, calculé comme le jeu.
-const solveParchment = `(() => { const secret = Game.logic.lock.generate({ digitCount: 4, isHardPick: true, isPruned: true }, Game.createRandom(Game.hashText('c1-parchemin'))).secret;
+// Salle 3 (facile depuis la version douce, 5 pièces) : le code du cadenas, calculé comme le jeu.
+const solveParchment = `(() => { const secret = Game.logic.lock.generate({ digitCount: 3, isHardPick: false, isPruned: true }, Game.createRandom(Game.hashText('c1-parchemin'))).secret;
   const wheels = document.querySelectorAll('.wheel');
-  for (let p = 0; p < 4; p++) { for (let k = 0; k < Number(secret[p]); k++) (${click})(wheels[p].querySelector('.arrow')); }
+  for (let p = 0; p < 3; p++) { for (let k = 0; k < Number(secret[p]); k++) (${click})(wheels[p].querySelector('.arrow')); }
   (${click})(document.querySelector('.lock .button')); })()`;
 // Passer la salle : tous les indices, puis « passer ».
 const skipRoom = `(() => { document.getElementById('hint-button').click(); for (let i = 0; i < 10 && document.getElementById('hint-modal').classList.contains('visible'); i++) document.getElementById('hint-next').click();
@@ -85,20 +85,20 @@ await check('4-salle-passee', skipRoom, { victoire: true, titre: 'Salle passée'
 
 await open(game + 'c1-parchemin');
 await run(solveParchment);
-await check('5-passee-puis-reussie', victory, { victoire: true, pieces: '+15 pièces pour ton compagnon', compteur: 20 });
+await check('5-passee-puis-reussie', victory, { victoire: true, pieces: '+5 pièces pour ton compagnon', compteur: 10 });
 
 await open(siteUrl);
-await check('6-accueil-verse', siteState, { pieces: 20, verse: 20, bandeau: '🎁Scotty t’a rapporté +20 pièces !' });
+await check('6-accueil-verse', siteState, { pieces: 10, verse: 10, bandeau: '🎁Scotty t’a rapporté +10 pièces !' });
 
 await open(siteUrl);
-await check('7-accueil-une-seule-fois', siteState, { pieces: 20, verse: 20, bandeau: '' });
+await check('7-accueil-une-seule-fois', siteState, { pieces: 10, verse: 10, bandeau: '' });
 
 await run(`localStorage.removeItem('scotty-v1')`);
 await open(game + 'c1-pont-levis');
 await run(solveDrawbridge);
 await check('8-scotty-remis-a-zero', victory, { victoire: true, pieces: '+5 pièces pour ton compagnon', compteur: 5 });
 await open(siteUrl);
-await check('9-pas-de-nouveau-versement', siteState, { pieces: 20, verse: 20, bandeau: '' });
+await check('9-pas-de-nouveau-versement', siteState, { pieces: 10, verse: 10, bandeau: '' });
 
 console.log(failures === 0 ? 'TOUT EST BON' : failures + ' ÉCHEC(S)');
 socket.close();

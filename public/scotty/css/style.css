@@ -351,6 +351,9 @@ svg .hinted { animation: svg-hint 1s ease-in-out infinite; }
 .bush.moved { transform: translate(-72px, 6px) rotate(-8deg); }
 
 .darkness-layer { opacity: 0.9; transition: opacity 1.2s; }
+.cloud.stuck { filter: brightness(0.55); cursor: not-allowed; }
+.duel-status.refilling { animation: refill-blink 0.8s ease-in-out infinite; }
+@keyframes refill-blink { 50% { opacity: 0.35; } }
 .darkness-layer.faded { opacity: 0.12; }
 .paw-prints { opacity: 0; transition: opacity 1.2s 0.5s; }
 .paw-prints.visible { opacity: 0.9; }
@@ -515,7 +518,15 @@ svg .hinted { animation: svg-hint 1s ease-in-out infinite; }
 
 .beam { transform-box: view-box; transform-origin: 150px 43px; transition: transform 0.6s ease-in-out; }
 .scale-pan { transition: transform 0.6s ease-in-out; }
+/* Bocal (chapitre 2) : la flèche qui montre comment dévisser, sans gêner le geste. */
+.unscrew-arrow { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
+.unscrew-arrow.visible { opacity: 1; }
+.unscrew-arrow.visible path { animation: unscrew-sway 1.6s ease-in-out infinite; transform-origin: 0 0; }
+@keyframes unscrew-sway { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-35deg); } }
+@media (prefers-reduced-motion: reduce) { .unscrew-arrow.visible path { animation: none; } }
+
 .cheese-grid { display: grid; grid-template-columns: repeat(6, 44px); gap: 7px; }
+.cheese-grid.three-by-three { grid-template-columns: repeat(3, 44px); }
 .cheese {
   height: 40px;
   border: 2px solid #b8902c;

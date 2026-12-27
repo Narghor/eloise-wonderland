@@ -57,6 +57,10 @@ Types de salle (`type`) : `astuce`, `logique`, `minijeu`, `capteur` (affiché «
 
 ## Règles à garder
 
+- Dosage (retours d'Eloise et Florian, 2026-12-27) : une énigme se résout de tête ou en tâtonnant, jamais avec un calepin ni cinq minutes de calcul. Les chapitres 1 et 2 restent plutôt faciles mais amusants ; à partir du chapitre 3, des salles vraiment difficiles de réflexion ou d'essais, et des mini-jeux qui changent tout (comme IQ Dungeon). Les salles trop dures mises de côté sont dans `salles-difficiles.js`.
+- Le hasard ne doit pas gagner : toucher n'importe quoi en boucle ne résout pas une salle (sauf les toutes premières, qui apprennent à toucher et à glisser). Une erreur coûte quelque chose de visible (le nuage revient, la jauge se remplit, le chef reprend sa clé). Vérifier avec `tests/hasard.mjs`.
+- Quand le joueur touche quelque chose, un visuel (mouvement, flèche, tremblement, son, vibration) plutôt qu'un message.
+
 - L'`id` d'une salle ne change jamais une fois publiée : la sauvegarde s'appuie dessus.
 - Alterner salles faciles et difficiles dans un chapitre ; la dernière est un boss.
 - Chaque salle « Téléphone » garde une solution tactile, pour jouer sur ordinateur.
@@ -77,6 +81,7 @@ Edge : `C:/Program Files (x86)/Microsoft/EdgeCore/159.0.4402.78/msedge.exe`. Tou
 | `hitcheck2.js`, `taqcheck.js` | à passer à `shoot.mjs` : objets touchables cachés ou hors écran, position des tuiles du taquin |
 | `parcours.mjs` | sur le site construit : accueil, tuile, jeu, fin du chapitre 2, retour, son, écran allumé |
 | `espion-sons.js` | utilisé par `parcours.mjs` pour compter les sons joués |
+| `hasard.mjs` | le joueur qui fait n'importe quoi pendant 45 secondes par salle : une salle qu'il gagne se résout sans réfléchir |
 | `barres.mjs` | barre d'état et barre de navigation simulées (application installée sur Android) : la salle doit rester entre les deux |
 | `pieces.mjs` | sur le site construit : pièces à la première réussite, salle rejouée ou passée, versement par l'accueil une seule fois |
 | `enigmes/` | solveurs écrits à la conception des énigmes logiques (unicité des solutions) ; ils contiennent les grilles de l'époque, à comparer au chapitre avant de s'y fier |

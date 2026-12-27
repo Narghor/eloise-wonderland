@@ -31,9 +31,9 @@ const tests = {
     }
     await __wait(3500); return __won(); })()`,
   'c1-parchemin': `(async () => {
-    const secret = Game.logic.lock.generate({ digitCount: 4, isHardPick: true, isPruned: true }, Game.createRandom(Game.hashText('c1-parchemin'))).secret;
+    const secret = Game.logic.lock.generate({ digitCount: 3, isHardPick: false, isPruned: true }, Game.createRandom(Game.hashText('c1-parchemin'))).secret;
     const wheels = document.querySelectorAll('.wheel');
-    for (let p = 0; p < 4; p++) { for (let k = 0; k < Number(secret[p]); k++) __click(wheels[p].querySelector('.arrow')); }
+    for (let p = 0; p < 3; p++) { for (let k = 0; k < Number(secret[p]); k++) __click(wheels[p].querySelector('.arrow')); }
     __click([...document.querySelectorAll('.lock .button')][0]); await __wait(1500); return secret + ' ' + __won(); })()`,
   'c1-labyrinthe': `(async () => {
     const ball = document.querySelector('#scene circle[fill="url(#marble)"]');
@@ -45,7 +45,7 @@ const tests = {
   'c1-nuage': `(async () => {
     const cloud = document.querySelector('.cloud'); const c = __center(cloud);
     await __drag(cloud, { x: c.x + 130, y: c.y + 10 }); await __wait(300);
-    __click(__tapIn('cx="74"')); await __wait(1500); return __won(); })()`,
+    __click(__tapIn('cx="101"')); await __wait(1500); return __won(); })()`,
   'c1-paves': `(async () => {
     const board = Game.logic.tiles.generate({ width: 4, height: 4, length: 15 }, Game.createRandom(Game.hashText('c1-paves')));
     const cells = document.querySelectorAll('.tile-cell');
@@ -149,13 +149,13 @@ const tests = {
     await __wait(1500); return solution.length + ' glissades / ' + __won(); })()`,
   'c2-faux-fromage': `(async () => {
     const byText = text => [...document.querySelectorAll('.panel .button')].find(b => b.textContent.startsWith(text));
-    let hyps = []; for (let c = 1; c <= 12; c++) { hyps.push([c, true]); hyps.push([c, false]); }
+    let hyps = []; for (let c = 1; c <= 9; c++) { hyps.push([c, true]); }
     const outcome = (h, L, R) => { const l = L.includes(h[0]), r = R.includes(h[0]); if (!l && !r) return 'equal'; return (l && h[1]) || (r && !h[1]) ? 'left' : 'right'; };
-    for (let left = 3; left >= 1; left--) {
+    for (let left = 2; left >= 1; left--) {
       const limit = Math.pow(3, left - 1); let best = null;
-      for (let code = 0; code < 531441 && !best; code++) {
+      for (let code = 0; code < 19683 && !best; code++) {
         let x = code; const L = [], R = [];
-        for (let c = 1; c <= 12; c++) { const d = x % 3; x = Math.floor(x / 3); if (d === 1) L.push(c); if (d === 2) R.push(c); }
+        for (let c = 1; c <= 9; c++) { const d = x % 3; x = Math.floor(x / 3); if (d === 1) L.push(c); if (d === 2) R.push(c); }
         if (L.length === 0 || L.length !== R.length) continue;
         const counts = { left: 0, right: 0, equal: 0 }; for (const h of hyps) counts[outcome(h, L, R)]++;
         if (counts.left <= limit && counts.right <= limit && counts.equal <= limit) best = [L, R];
@@ -172,7 +172,7 @@ const tests = {
     }
     if (hyps.length !== 1) return 'reste ' + hyps.length;
     __click(byText('Désigner')); __click(document.querySelectorAll('.cheese')[hyps[0][0] - 1]);
-    __click(byText(hyps[0][1] ? 'Il est plus lourd' : 'Il est plus léger'));
+    __click(byText('C’est lui'));
     await __wait(1500); return 'n°' + hyps[0][0] + (hyps[0][1] ? ' lourd' : ' léger') + ' / ' + __won(); })()`,
   'c2-lait': `(async () => {
     const svg = document.getElementById('scene'); const r = svg.getBoundingClientRect(); const p = { x: r.left + 50, y: r.top + 50 };

@@ -27,7 +27,9 @@
     holder.setAttribute('transform', 'translate(' + x + ' ' + y + ')');
     const cloud = svgGroup(Game.CLOUD_MARKUP, holder, 'cloud');
     let isUncovered = false;
-    Game.makeDraggable(api.scene, cloud, {
+    let isStuck = false;
+    const drag = Game.makeDraggable(api.scene, cloud, {
+      canDrag: () => !isStuck,
       onDrop(point, offset) {
         if (!isUncovered && Math.hypot(offset.x, offset.y) > 45) {
           isUncovered = true;
@@ -39,6 +41,17 @@
         api.toast('Un gros nuage. Il a l’air léger…');
       },
     });
+    // Le nuage revient cacher la lune et reste bloqué, assombri, pendant stuckMs (une salle s'en sert comme punition).
+    cloud.coverMoonAgain = function (stuckMs) {
+      isUncovered = false;
+      isStuck = true;
+      cloud.classList.add('stuck');
+      drag.setOffset(0, 0, 900);
+      api.later(() => {
+        isStuck = false;
+        cloud.classList.remove('stuck');
+      }, stuckMs);
+    };
     return cloud;
   }
 
@@ -390,7 +403,9 @@
     id: 'c1-parchemin',
     goal: 'Trouve le code du cadenas.',
     type: 'logique',
-    difficulty: 3,
+    // Version douce, à trois chiffres : au début du jeu, une énigme se résout de tête. La version à quatre
+    // chiffres, qui demande un calepin, attend dans scotty-atelier/salles-difficiles.js.
+    difficulty: 1,
     viewBox: '0 0 300 150',
     hints: [
       'Chaque ligne est un essai raté du garde, avec ce qu’il valait. « Bien placé » : bon chiffre au bon endroit. « Mal placé » : le chiffre est dans le code, mais ailleurs. Un seul code respecte toutes les lignes.',
@@ -441,10 +456,10 @@
         <path d="M246 86 v-5 a5 5 0 0 1 10 0 v5" stroke="#c9a24a" stroke-width="3" fill="none"/>
       `, svg);
 
-      tap(guard, () => api.toast('« Zzz… quatre chiffres… zzz… tous différents… »'));
-      tap(door, () => api.toast('Un cadenas à quatre chiffres bloque la porte.'));
+      tap(guard, () => api.toast('« Zzz… trois chiffres… zzz… tous différents… »'));
+      tap(door, () => api.toast('Un cadenas à trois chiffres bloque la porte.'));
 
-      const lock = Game.logic.lock.render(api.panel, { digitCount: 4, isHardPick: true, isPruned: true }, api.random, {
+      const lock = Game.logic.lock.render(api.panel, { digitCount: 3, isHardPick: false, isPruned: true }, api.random, {
         onSolved() {
           door.style.transition = 'opacity 0.8s';
           door.style.opacity = '0.15';
@@ -709,28 +724,25 @@
         ${ivyMarkup(196, 156, 90)}
         <rect x="-300" y="300" width="900" height="60" fill="url(#cobbles)"/>
         <rect x="-300" y="300" width="900" height="4" fill="#000" opacity="0.35"/>
-        <ellipse cx="282" cy="318" rx="16" ry="4" fill="#000" opacity="0.35"/>
-        <path d="M268 318 V292 Q282 286 296 292 V318 Z" fill="url(#wood)"/>
-        <path d="M268 298 H296 M268 312 H296" stroke="#3b3f57" stroke-width="2.5"/>
         ${tuftsMarkup(302, [20, 84, 128, 172, 216, 260])}
       `, svg);
 
-      const doorCenters = [60, 150, 240];
-      const doorMessages = [null, 'Un placard à balais. Scotty éternue.', 'Fermée à double tour.'];
+      // Cinq portes : au hasard, on tombe rarement sur la bonne, et une mauvaise porte fait revenir le nuage.
+      const doorCenters = [30, 90, 150, 210, 270];
+      const RIGHT_DOOR = 1;
       const doors = [];
-      for (let index = 0; index < 3; index += 1) {
-        const x = doorCenters[index];
+      for (const x of doorCenters) {
         const door = svgGroup(
-          '<path d="M' + (x - 25) + ' 300 V232 A25 25 0 0 1 ' + (x + 25) + ' 232 V300 Z" fill="#0b0c18"/>' +
-          '<path d="M' + (x - 30) + ' 300 V232 A30 30 0 0 1 ' + (x + 30) + ' 232 V300" fill="none" stroke="#5e6584" stroke-width="6" stroke-dasharray="7 2"/>' +
-          '<path class="door-leaf" d="M' + (x - 25) + ' 300 V232 A25 25 0 0 1 ' + (x + 25) + ' 232 V300 Z" fill="url(#wood)" stroke="#3b2414" stroke-width="1.5"/>' +
-          '<path d="M' + (x - 25) + ' 250 H' + (x - 5) + ' M' + (x - 25) + ' 284 H' + (x - 5) + '" stroke="#2a2a3a" stroke-width="3" stroke-linecap="round"/>' +
-          '<circle cx="' + (x + 14) + '" cy="268" r="2.5" fill="#c9a24a"/>', svg);
+          '<path d="M' + (x - 20) + ' 300 V240 A20 20 0 0 1 ' + (x + 20) + ' 240 V300 Z" fill="#0b0c18"/>' +
+          '<path d="M' + (x - 24) + ' 300 V240 A24 24 0 0 1 ' + (x + 24) + ' 240 V300" fill="none" stroke="#5e6584" stroke-width="5" stroke-dasharray="7 2"/>' +
+          '<path class="door-leaf" d="M' + (x - 20) + ' 300 V240 A20 20 0 0 1 ' + (x + 20) + ' 240 V300 Z" fill="url(#wood)" stroke="#3b2414" stroke-width="1.5"/>' +
+          '<path d="M' + (x - 20) + ' 256 H' + (x - 4) + ' M' + (x - 20) + ' 286 H' + (x - 4) + '" stroke="#2a2a3a" stroke-width="3" stroke-linecap="round"/>' +
+          '<circle cx="' + (x + 11) + '" cy="272" r="2.2" fill="#c9a24a"/>', svg);
         doors.push(door);
       }
 
       let paws = '';
-      const pawSpots = [[172, 352], [152, 344], [132, 336], [112, 328], [94, 320], [76, 311]];
+      const pawSpots = [[172, 352], [156, 344], [140, 336], [124, 328], [108, 320], [94, 311]];
       for (const spot of pawSpots) {
         paws += '<g transform="translate(' + spot[0] + ' ' + spot[1] + ') rotate(-30)"><ellipse cx="0" cy="0" rx="3" ry="2.5" fill="#cfd3ea"/><circle cx="-3" cy="-3.5" r="1.1" fill="#cfd3ea"/><circle cx="0" cy="-4.5" r="1.1" fill="#cfd3ea"/><circle cx="3" cy="-3.5" r="1.1" fill="#cfd3ea"/></g>';
       }
@@ -746,21 +758,35 @@
         api.toast('La lune éclaire la cour… Des traces de pattes !');
       });
 
-      for (let index = 0; index < 3; index += 1) {
-        tap(doors[index], () => {
+      // Une mauvaise porte tremble, puis le nuage revient cacher la lune et les traces s'effacent.
+      function onWrongDoor(door) {
+        door.classList.remove('shake');
+        void door.getBoundingClientRect();
+        door.classList.add('shake');
+        api.shakeScene();
+        isLit = false;
+        api.later(() => {
+          cloud.coverMoonAgain(5000);
+          darkness.classList.remove('faded');
+          pawPrints.classList.remove('visible');
+        }, 500);
+      }
+
+      doors.forEach((door, index) => {
+        tap(door, () => {
           if (!isLit) {
             api.toast('Il fait trop noir pour choisir une porte.');
             return;
           }
-          if (index === 0) {
-            doors[0].querySelector('.door-leaf').classList.add('open');
-            Game.moveCat(cat, 60, 300, 1000);
+          if (index === RIGHT_DOOR) {
+            door.querySelector('.door-leaf').classList.add('open');
+            Game.moveCat(cat, doorCenters[RIGHT_DOOR], 300, 1000);
             api.solve();
           } else {
-            api.toast(doorMessages[index]);
+            onWrongDoor(door);
           }
         });
-      }
+      });
 
       return {
         showHint(level) {

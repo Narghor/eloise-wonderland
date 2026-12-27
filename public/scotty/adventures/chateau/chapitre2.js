@@ -179,6 +179,12 @@
       `, jar, 'lid');
       const lidHit = Game.svgEl('circle', { cx: 0, cy: -68, r: 36, fill: 'transparent' }, jar);
       const lidBand = lid.querySelector('.lid-band');
+      // Flèche courbe qui montre le geste pour dévisser, une fois la confiture fondue (sens inverse des aiguilles d'une montre).
+      const unscrewArrow = svgGroup(`
+        <path d="M26 -6 A26 26 0 1 0 6 25" fill="none" stroke="#f2c14e" stroke-width="3.5" stroke-linecap="round"/>
+        <path d="M-3 18 L6 25 L-4 31" fill="none" stroke="#f2c14e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+      `, jar, 'unscrew-arrow');
+      unscrewArrow.setAttribute('transform', 'translate(0 -68)');
 
       const cat = Game.drawCat(svg, 150, 352, 0.85);
       let isAtSink = false;
@@ -200,7 +206,7 @@
           return false;
         },
         onTap() {
-          api.toast('Une petite souris tambourine contre le verre.');
+          api.toast('Une petite souris tambourine contre le verre. Le bocal glisse sur le plan de travail.');
         },
       });
 
@@ -217,7 +223,8 @@
           steam.classList.add('visible');
           api.later(() => {
             isHeated = true;
-            api.toast('L’eau chaude coule sur le couvercle… la confiture fond.');
+            unscrewArrow.classList.add('visible');
+            api.toast('La confiture fond : dévisse le couvercle, dans le sens de la flèche !');
           }, 900);
         } else if (!isAtSink) {
           api.toast('De l’eau chaude coule dans l’évier.');
@@ -272,6 +279,7 @@
 
       function openJar() {
         isOpen = true;
+        unscrewArrow.classList.remove('visible');
         lid.style.transition = 'transform 0.7s ease-out';
         lid.style.transform = 'translate(40px, -90px) rotate(50deg)';
         mouse.style.transition = 'transform 0.8s ease-in-out';
@@ -643,7 +651,7 @@
 
   const stoveRoom = {
     id: 'c2-fourneaux',
-    goal: 'Éteins les neuf feux avant que le gaz ne s’épuise.',
+    goal: 'Éteins les neuf feux en quatre pressions de bouton, avant que le gaz ne s’épuise.',
     type: 'logique',
     difficulty: 3,
     viewBox: '0 0 300 200',
@@ -654,7 +662,8 @@
     victory: 'Les neuf feux s’éteignent d’un coup. Dans le silence, Pépite chuchote : « Bravo… le chef, lui, n’y comprend jamais rien. »',
     build(api) {
       const svg = api.scene;
-      const MAX_PRESSES = 6;
+      // Pile le nombre de boutons de la solution (toujours 4) : il faut déduire avant d'appuyer, le hasard ne passe pas.
+      const MAX_PRESSES = 4;
       const puzzle = generateStove(api.random);
       svgGroup(`
         <rect x="-300" y="-600" width="900" height="800" fill="url(#tiles)"/>
@@ -723,15 +732,25 @@
         }
         if (pressCount >= MAX_PRESSES) {
           isLocked = true;
-          api.toast('Plus de gaz ! Les feux se rallument comme au début.');
-          api.later(() => {
-            state = puzzle.initial;
-            pressedMask = 0;
-            pressCount = 0;
-            isLocked = false;
-            refresh();
-          }, 1400);
+          api.shakeScene();
+          refillGas();
         }
+      }
+
+      // Plus de gaz : la jauge se remplit en clignotant pendant 4 secondes, puis les feux repartent comme au début.
+      // Assez long pour qu'appuyer au hasard en boucle ne paie pas ; quelqu'un qui réfléchit ne le voit jamais.
+      function refillGas() {
+        const REFILL_MS = 4000;
+        gas.textContent = 'Plus de gaz… la bonbonne se remplit';
+        gas.classList.add('refilling');
+        api.later(() => {
+          state = puzzle.initial;
+          pressedMask = 0;
+          pressCount = 0;
+          isLocked = false;
+          gas.classList.remove('refilling');
+          refresh();
+        }, REFILL_MS);
       }
 
       return {
@@ -1237,22 +1256,24 @@
   };
 
   /* ------------------------------------------------------------------
-     Salle 8 : le faux fromage (logique, très difficile)
+     Salle 8 : le faux fromage (logique, moyen)
      ------------------------------------------------------------------ */
 
+  // Version douce : 9 fromages, le faux est plus lourd, 2 pesées. Au début du jeu, une énigme se résout de tête ;
+  // la version à 12 fromages (plus lourd ou plus léger, 3 pesées) attend dans scotty-atelier/salles-difficiles.js.
   // Le jeu ne choisit pas le faux fromage à l'avance : après chaque pesée, il garde le résultat
-  // qui laisse le plus de possibilités. Seule une vraie méthode en 3 pesées gagne à coup sûr.
+  // qui laisse le plus de possibilités. Seule la bonne méthode en 2 pesées gagne à coup sûr.
   const cheeseScaleRoom = {
     id: 'c2-faux-fromage',
-    goal: 'Trouve le faux fromage en trois pesées, et dis s’il est plus lourd ou plus léger.',
+    goal: 'Trouve le faux fromage, plus lourd que les autres, en deux pesées.',
     type: 'logique',
-    difficulty: 3,
+    difficulty: 2,
     viewBox: '0 0 300 170',
     hints: [
-      '24 possibilités (12 fromages, plus lourd ou plus léger) et chaque pesée a 3 résultats : 3 × 3 × 3 = 27. C’est tout juste assez, aucune pesée ne doit être gâchée. La chance n’aidera pas : le jeu s’adapte à tes pesées.',
-      'Première pesée : 4 contre 4. Si ça penche, note quels fromages étaient du côté lourd et lesquels du côté léger, puis échange-les et mélange-les avec des fromages sûrs à la deuxième pesée.',
+      'Une pesée a trois résultats : ça penche à gauche, ça penche à droite, ou ça s’équilibre. Et si le faux n’est sur aucun plateau ?',
+      'Fais trois tas de trois. Pèse un tas contre un autre : le faux est dans le tas qui descend, ou dans celui resté de côté si ça s’équilibre. Puis recommence avec ces trois fromages, un contre un.',
     ],
-    victory: 'Démasqué ! Le faux fromage cachait une petite clé dans sa croûte. « Trois pesées, pas une de plus », savoure Scotty.',
+    victory: 'Démasqué ! Le faux fromage cachait une petite clé dans sa croûte. « Deux pesées, pas une de plus », savoure Scotty.',
     build(api) {
       const svg = api.scene;
       svgGroup(`
@@ -1274,9 +1295,10 @@
       const rightPan = makePan(234);
       Game.drawMouse(svg, 150, 168, 1);
 
-      const CHEESE_COUNT = 12;
+      const CHEESE_COUNT = 9;
+      const WEIGHINGS = 2;
       const places = new Array(CHEESE_COUNT + 1).fill('shelf');
-      let weighingsLeft = 3;
+      let weighingsLeft = WEIGHINGS;
       let isAccusing = false;
       let accused = null;
       let hypotheses = [];
@@ -1286,12 +1308,11 @@
         hypotheses = [];
         for (let cheese = 1; cheese <= CHEESE_COUNT; cheese += 1) {
           hypotheses.push({ cheese, isHeavy: true });
-          hypotheses.push({ cheese, isHeavy: false });
         }
       }
       resetHypotheses();
 
-      const grid = Game.el('div', 'cheese-grid');
+      const grid = Game.el('div', 'cheese-grid three-by-three');
       const cheeseButtons = [];
       for (let cheese = 1; cheese <= CHEESE_COUNT; cheese += 1) {
         const button = Game.el('button', 'cheese', String(cheese));
@@ -1307,9 +1328,8 @@
       actions.append(weighButton, clearButton, accuseButton);
       const verdict = Game.el('div', 'row');
       verdict.style.display = 'none';
-      const heavyButton = Game.el('button', 'button small', 'Il est plus lourd');
-      const lightButton = Game.el('button', 'button small', 'Il est plus léger');
-      verdict.append(heavyButton, lightButton);
+      const accuseConfirmButton = Game.el('button', 'button small', 'C’est lui, le faux !');
+      verdict.append(accuseConfirmButton);
       const historyList = Game.el('ol', 'weigh-history');
       api.panel.append(grid, legend, actions, verdict, historyList);
 
@@ -1447,8 +1467,8 @@
           }
         }
         api.shakeScene();
-        api.toast('Raté ! C’était le n°' + truth.cheese + ', plus ' + (truth.isHeavy ? 'lourd' : 'léger') + '. Pépite mélange les fromages : on recommence.', 4500);
-        weighingsLeft = 3;
+        api.toast('Raté ! C’était le n°' + truth.cheese + '. Pépite mélange les fromages : on recommence.', 4500);
+        weighingsLeft = WEIGHINGS;
         isAccusing = false;
         accused = null;
         historyList.replaceChildren();
@@ -1456,8 +1476,7 @@
         setTilt(null);
         refresh();
       }
-      heavyButton.addEventListener('click', () => accuse(true));
-      lightButton.addEventListener('click', () => accuse(false));
+      accuseConfirmButton.addEventListener('click', () => accuse(true));
       refresh();
     },
   };
@@ -1688,9 +1707,10 @@
           isChased = true;
           api.shakeScene();
           api.toast('Le chef grogne dans son sommeil et chasse Scotty d’un revers de louche !');
+          // Assez long pour qu'on ne gagne pas en touchant la clé sans arrêt.
           api.later(() => {
             isChased = false;
-          }, 1500);
+          }, 4000);
         }
       });
       keyHit.classList.add('tap');
@@ -1711,7 +1731,23 @@
         }
       }
 
+      // Mauvaises épices : le chef remue et reprend sa clé ; il faut attendre qu'il regoûte sa soupe.
+      // Sans ça, on essaierait les 81 combinaisons au hasard.
+      function loseKey() {
+        api.shakeScene();
+        api.toast('Le chef remue… et rattrape sa clé !');
+        api.later(() => {
+          entered.length = 0;
+          hasKey = false;
+          chef.classList.remove('no-key');
+          lockNote.remove();
+          slots.remove();
+          spiceButtons.remove();
+        }, 700);
+      }
+
       function showSpiceLock() {
+        spiceButtons.replaceChildren();
         for (const spice of Object.keys(SPICE_LABELS)) {
           const button = Game.el('button', 'button secondary small spice-button spice-' + spice, SPICE_LABELS[spice]);
           button.addEventListener('click', () => {
@@ -1723,11 +1759,7 @@
             if (isRight) {
               api.solve();
             } else {
-              api.toast('Le cadenas reste fermé.');
-              api.later(() => {
-                entered.length = 0;
-                renderSlots();
-              }, 700);
+              loseKey();
             }
           });
           spiceButtons.appendChild(button);
