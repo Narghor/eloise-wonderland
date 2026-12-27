@@ -77,6 +77,18 @@
     Game.storage.save(progress);
   }
 
+  /* ---------- Hauteur de l'écran ---------- */
+
+  // Les écrans prennent la hauteur vraiment visible, barres du navigateur déduites, remesurée quand elles
+  // apparaissent ou disparaissent (voir .screen dans style.css).
+  function measureVisibleHeight() {
+    document.documentElement.style.setProperty('--visible-height', window.innerHeight + 'px');
+  }
+  measureVisibleHeight();
+  window.addEventListener('resize', measureVisibleHeight);
+  window.addEventListener('orientationchange', measureVisibleHeight);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', measureVisibleHeight);
+
   /* ---------- Petits outils d'interface ---------- */
 
   function showScreen(name) {

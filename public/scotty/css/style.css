@@ -28,8 +28,15 @@ button { font: inherit; color: inherit; }
 .screen {
   width: 100%;
   max-width: 480px;
+  /* La hauteur vraiment visible, mesurée par engine.js (--visible-height). La page dessine jusqu'aux bords
+     (viewport-fit=cover) : dans l'application installée sur Android, elle passe sous la barre d'état et la barre
+     de navigation du téléphone, d'où la place gardée pour elles (comme le site). */
   height: 100vh;
   height: 100dvh;
+  height: var(--visible-height, 100dvh);
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  box-sizing: border-box;
   display: none;
   flex-direction: column;
 }
@@ -144,6 +151,7 @@ svg .hinted { outline: none; filter: drop-shadow(0 0 6px #f2c14e) drop-shadow(0 
 
 /* ---------- Histoire ---------- */
 
+#screen-story { overflow-y: auto; }
 .story {
   margin: auto;
   padding: 30px 26px;

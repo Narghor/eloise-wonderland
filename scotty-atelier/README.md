@@ -77,6 +77,7 @@ Edge : `C:/Program Files (x86)/Microsoft/EdgeCore/159.0.4402.78/msedge.exe`. Tou
 | `hitcheck2.js`, `taqcheck.js` | à passer à `shoot.mjs` : objets touchables cachés ou hors écran, position des tuiles du taquin |
 | `parcours.mjs` | sur le site construit : accueil, tuile, jeu, fin du chapitre 2, retour, son, écran allumé |
 | `espion-sons.js` | utilisé par `parcours.mjs` pour compter les sons joués |
+| `barres.mjs` | barre d'état et barre de navigation simulées (application installée sur Android) : la salle doit rester entre les deux |
 | `pieces.mjs` | sur le site construit : pièces à la première réussite, salle rejouée ou passée, versement par l'accueil une seule fois |
 | `enigmes/` | solveurs écrits à la conception des énigmes logiques (unicité des solutions) ; ils contiennent les grilles de l'époque, à comparer au chapitre avant de s'y fier |
 
