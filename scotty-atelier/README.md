@@ -15,11 +15,11 @@ public/scotty/                  le jeu publié, à l'adresse /scotty/ du site
   js/kit.js                     briques des salles : Scotty, ciel, glisser-déposer, cadenas, capteurs, sons, écran allumé
   js/logic/                     énigmes de logique générées (cadenas à indices, dalles)
   js/engine.js                  déroulement : accueil, chapitres, histoire, indices, victoire
-  adventures/chateau/           aventure 1 : adventure.js (histoire des 10 chapitres, objets du sac) et les chapitres publiés
+  adventures/chateau/           aventure 1 : adventure.js (histoire des 10 chapitres, objets du sac) et les chapitres publiés (1 à 5)
 
 scotty-atelier/                 jamais publié
-  a-publier/                    chapitres écrits et testés, en attente de publication (3 à 5)
-  brouillons/                   chapitres écrits mais pas encore testés (6 et 7)
+  a-publier/                    chapitres écrits et testés, en attente de publication (vide : les chapitres 3 à 5 sont publiés depuis le 2026-12-27)
+  brouillons/                   chapitres 6 et 7, joués jusqu'à la victoire par play_c6 et play_c7, pas encore essayés par la joueuse
   tous-les-niveaux.html         page de test : le jeu avec tous les chapitres, toutes les salles ouvertes
   tests/                        scripts de test dans Edge headless
 ```
@@ -58,6 +58,11 @@ Types de salle (`type`) : `astuce`, `logique`, `minijeu`, `capteur` (affiché «
 ## Règles à garder
 
 - Dosage (retours d'Eloise et Florian, 2026-12-27) : une énigme se résout de tête ou en tâtonnant, jamais avec un calepin ni cinq minutes de calcul. Les chapitres 1 et 2 restent plutôt faciles mais amusants ; à partir du chapitre 3, des salles vraiment difficiles de réflexion ou d'essais, et des mini-jeux qui changent tout (comme IQ Dungeon). Les salles trop dures mises de côté sont dans `salles-difficiles.js`.
+- Trois sortes de salles, validées avec Florian le 2026-12-27 :
+  - devinette (`astuce`) : une idée à trouver en observant la scène, jamais en essayant tout ; une erreur coûte quelque chose de visible ; une fois l'idée trouvée, le geste est évident ;
+  - réflexion (`logique`) : de tête en une à trois minutes aux chapitres 1 et 2 ; à partir du chapitre 3, quelques salles vraiment difficiles de réflexion ou d'essais (avec annulation), jamais de calcul de toutes les possibilités ;
+  - mini-jeu (`minijeu`, `capteur`) : adresse, réflexes, mémoire, rythme, pour respirer entre deux salles de réflexion.
+  Dans chaque chapitre, on alterne facile, plus dur et mini-jeu ; le boss est la salle la plus dure, mais juste.
 - Le hasard ne doit pas gagner : toucher n'importe quoi en boucle ne résout pas une salle (sauf les toutes premières, qui apprennent à toucher et à glisser). Une erreur coûte quelque chose de visible (le nuage revient, la jauge se remplit, le chef reprend sa clé). Vérifier avec `tests/hasard.mjs`.
 - Quand le joueur touche quelque chose, un visuel (mouvement, flèche, tremblement, son, vibration) plutôt qu'un message.
 
@@ -74,7 +79,7 @@ Edge : `C:/Program Files (x86)/Microsoft/EdgeCore/159.0.4402.78/msedge.exe`. Tou
 | script | rôle |
 |---|---|
 | `play.mjs` | joue chaque salle des chapitres 1 à 3 jusqu'à la victoire |
-| `play_c4.mjs`, `play_c5.mjs` | pareil pour les chapitres 4 et 5 |
+| `play_c4.mjs` à `play_c7.mjs` | pareil pour les chapitres 4 à 7 |
 | `real_c5.mjs` | vraie souris dans la salle des pattes (chapitre 5) |
 | `shoot.mjs` | ouvre des salles, relève les erreurs JavaScript, fait une capture par salle (format téléphone) |
 | `shoot_pc.mjs` | pareil en format ordinateur |
@@ -90,8 +95,10 @@ Exemples, `Lancer.cmd` ouvert (le port est celui qu'affiche Vite) :
 
 ```
 node play.mjs <edge.exe> http://localhost:5173/scotty-atelier/tous-les-niveaux.html <dossier de sortie absolu> c3-noir,c3-taquin
-node shoot.mjs <edge.exe> http://localhost:5173/scotty-atelier/tous-les-niveaux.html <dossier de sortie absolu> c6-xxx,c6-yyy tests/hitcheck2.js
+node shoot.mjs <edge.exe> http://localhost:5173/scotty-atelier/tous-les-niveaux.html <dossier de sortie absolu> c6-xxx,c6-yyy "$(cat hitcheck2.js)"
 ```
+
+Pendant que des fichiers changent (ou pour lancer plusieurs tests à la fois), le serveur de Lancer.cmd recharge la page à chaque modification et interrompt les tests. Mieux vaut alors un serveur simple : un dossier avec deux liens (`scotty` vers `public/scotty`, `scotty-atelier` vers `scotty-atelier`), servi par `python -m http.server 5299`. Chaque script accepte `EDGE_PORT=...` pour tourner en même temps qu'un autre.
 
 Le dernier argument de `play*.mjs` (liste de salles) est facultatif : sans lui, toutes les salles du script sont jouées.
 `parcours.mjs` et `pieces.mjs` attendent l'adresse du site construit (`npm run build`, puis servir `dist/` sous `/eloise-wonderland/`).

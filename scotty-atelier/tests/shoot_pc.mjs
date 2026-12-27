@@ -6,7 +6,8 @@ import { pathToFileURL } from 'node:url';
 
 const [edgePath, indexPath, outDir, idList, extraScript] = process.argv.slice(2);
 mkdirSync(outDir, { recursive: true });
-const port = 9333;
+// Port de Edge : EDGE_PORT pour lancer deux tests en même temps.
+const port = Number(process.env.EDGE_PORT) || 9333;
 const profile = outDir + '/profile';
 const edge = spawn(edgePath, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + profile, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
 

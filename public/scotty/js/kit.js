@@ -186,6 +186,10 @@
     select() {
       note(C_MAJOR[0] * 1.5, 0, 0.08, 'sine', 0.08);
     },
+    nope() {
+      note(310, 0, 0.07, 'triangle', 0.09);
+      note(260, 0.06, 0.08, 'triangle', 0.07);
+    },
     wrong() {
       note(220, 0, 0.12, 'triangle', 0.12);
       note(165, 0.1, 0.2, 'triangle', 0.1);
@@ -206,6 +210,28 @@
     if (VIBRATIONS[name]) Game.vibrate(VIBRATIONS[name]);
   };
 
+  /* ---------- Réactions visuelles (plutôt qu'un message) ---------- */
+
+  // L'élément touché frétille, avec un petit son : « ça ne bouge pas », « pas comme ça ».
+  // isSilent : sans le son, quand ce n'est pas un refus (une feuille qui frémit, un papillon qui esquive).
+  // Animé par la propriété CSS translate, qui s'ajoute à la position de l'élément dans le dessin sans la remplacer.
+  Game.wiggle = function (element, isSilent) {
+    element.classList.remove('wiggle');
+    void element.getBoundingClientRect();
+    element.classList.add('wiggle');
+    // Retirée à la fin : restée sur l'élément, elle empêcherait le clignotement d'un indice (.hinted).
+    element.addEventListener('animationend', () => element.classList.remove('wiggle'), { once: true });
+    if (!isSilent) Game.playSound('nope');
+  };
+
+  // Une petite icône (💤, ❓, ✨, ❗, ❤️…) monte et s'efface au point (x, y) du dessin, puis disparaît.
+  Game.emote = function (svg, x, y, symbol) {
+    const icon = Game.svgEl('text', { x: x, y: y, class: 'emote', 'text-anchor': 'middle', 'font-size': 22 }, svg);
+    icon.textContent = symbol;
+    setTimeout(() => icon.remove(), 1400);
+    return icon;
+  };
+
   /* ---------- Vibration ---------- */
 
   // Un petit coup quand on touche un élément du jeu, un plus marqué avec certains sons (durées en millisecondes).
@@ -219,6 +245,9 @@
   const TOUCHABLE = '#scene .tap, #scene .draggable, button, .slot';
 
   Game.vibrate = function (pattern) {
+    // Le navigateur refuse (avec un avertissement) de vibrer avant le premier vrai toucher de l'écran.
+    const hasBeenTouched = !navigator.userActivation || navigator.userActivation.hasBeenActive;
+    if (!hasBeenTouched) return;
     try {
       if (navigator.vibrate) navigator.vibrate(pattern);
     } catch (error) {

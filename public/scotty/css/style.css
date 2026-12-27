@@ -87,6 +87,26 @@ svg .hinted { outline: none; filter: drop-shadow(0 0 6px #f2c14e) drop-shadow(0 
 @keyframes hint-pulse { 50% { outline-color: transparent; } }
 
 .shake { animation: shake 0.4s; }
+
+/* Réactions visuelles communes (Game.wiggle, Game.emote dans kit.js) */
+.wiggle { animation: wiggle 0.42s ease-in-out; }
+@keyframes wiggle {
+  20% { translate: -3px 0; }
+  40% { translate: 3px 0; }
+  60% { translate: -2px 0; }
+  80% { translate: 1px 0; }
+}
+.emote { pointer-events: none; animation: emote-rise 1.4s ease-out forwards; }
+@keyframes emote-rise {
+  0% { opacity: 0; translate: 0 6px; }
+  20% { opacity: 1; translate: 0 0; }
+  100% { opacity: 0; translate: 0 -22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wiggle { animation: none; }
+  .emote { animation: emote-fade 1.4s ease-out forwards; }
+  @keyframes emote-fade { 20% { opacity: 1; } 100% { opacity: 0; } }
+}
 @keyframes shake {
   20% { transform: translateX(-6px); }
   40% { transform: translateX(6px); }
@@ -524,6 +544,9 @@ svg .hinted { animation: svg-hint 1s ease-in-out infinite; }
 .unscrew-arrow.visible path { animation: unscrew-sway 1.6s ease-in-out infinite; transform-origin: 0 0; }
 @keyframes unscrew-sway { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-35deg); } }
 @media (prefers-reduced-motion: reduce) { .unscrew-arrow.visible path { animation: none; } }
+
+/* Bustes (chapitre 3) : les livres s'assombrissent en douceur pendant le verrouillage. */
+.bust-book { transition: opacity 0.3s; }
 
 .cheese-grid { display: grid; grid-template-columns: repeat(6, 44px); gap: 7px; }
 .cheese-grid.three-by-three { grid-template-columns: repeat(3, 44px); }

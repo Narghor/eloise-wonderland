@@ -371,41 +371,61 @@
 
       let isVisorOpen = false;
       let isOiled = false;
+      let hasAskedForOil = false;
 
       tap(boulon, () => {
         if (isOiled) return;
         if (api.bag.selected() !== 'burette') {
           replayClass(boulon, 'c6-squeak');
           Game.playTone(1400, 80);
-          api.toast('Couiiic ! « Mes genoux sont complètement rouillés. De l’huile, par pitié ! »', 3500);
+          Game.emote(svg, 112, 236, '💧');
+          // La demande d'huile est l'indice : dite une seule fois, ensuite le grincement suffit.
+          if (hasAskedForOil === false) {
+            hasAskedForOil = true;
+            api.toast('Couiiic ! « Mes genoux rouillent. De l’huile, par pitié ! »', 3500);
+          }
           return;
         }
         isOiled = true;
         api.bag.remove('burette');
         boulon.classList.add('c6-oiled');
-        api.toast('Glouglou, un peu d’huile sur chaque genou…');
+        Game.emote(svg, 106, 284, '💧');
+        Game.playSound('select');
+        api.later(() => Game.emote(svg, 118, 284, '💧'), 350);
         api.later(() => replayClass(boulon, 'c6-hop'), 900);
         api.later(() => api.solve(), 2200);
       });
       tap(visor, () => {
         if (isVisorOpen) {
-          api.toast('La visière est déjà relevée.');
+          Game.wiggle(visor, true);
           return;
         }
         isVisorOpen = true;
         visor.classList.add('open');
         oilCan.style.display = '';
         Game.playTone(700, 80);
-        api.toast('Clac ! Quelqu’un a rangé quelque chose dans ce heaume.');
       });
-      tap(helmet, () => api.toast('Un heaume d’apparat. Il sonne un peu creux… mais pas tout à fait.'));
+      // Le heaume sonne creux : il cache quelque chose.
+      tap(helmet, () => {
+        Game.wiggle(helmet, true);
+        Game.playTone(260, 160);
+        Game.emote(svg, 55, 222, '❔');
+      });
       tap(oilCan, () => {
         api.bag.add('burette');
         oilCan.style.display = 'none';
-        api.toast('Une burette d’huile ! Pile ce qu’il faut pour un écuyer grinçant.');
       });
-      tap(lamp, () => api.toast('Une lampe à huile, trop haut. Boulon frémit : « Pas celle-là, je sentirais la friture. »', 3500));
-      tap(bucket, () => api.toast('Un seau d’eau. Scotty y tremperait bien les moustaches… mais l’eau, ça fait rouiller. Boulon recule d’un pas.', 4000));
+      // La lampe et le seau ne conviennent pas : Boulon recule en grinçant.
+      tap(lamp, () => {
+        Game.wiggle(lamp);
+        replayClass(boulon, 'c6-squeak');
+        Game.emote(svg, 112, 236, '😖');
+      });
+      tap(bucket, () => {
+        Game.wiggle(bucket);
+        replayClass(boulon, 'c6-squeak');
+        Game.emote(svg, 160, 262, '💦');
+      });
 
       return {
         showHint(level) {
@@ -424,17 +444,19 @@
 
   const TARGET = { x: 196, y: 168 };
   const RING_STEP = 8;
-  const BOLTS_PER_TRY = 9;
   const BULLS_NEEDED = 3;
+  // Après un raté, Boulon ramasse les carreaux et retend l'arbalète : le tir suivant attend.
+  // Sans ce temps, tirer à l'aveugle en boucle finirait par aligner trois coups chanceux.
+  const RELOAD_MS = 2000;
   const WIND_SEQUENCE = [2, -1, 0, -2, 1, 2, -2, -1, 1, 0];
 
   const crossbowRoom = {
     id: 'c6-tir',
-    goal: 'Plante trois carreaux en plein cœur de la cible, malgré le courant d’air.',
+    goal: 'Plante trois carreaux d’affilée en plein cœur de la cible, malgré le courant d’air.',
     type: 'minijeu',
     difficulty: 2,
     hints: [
-      'Le fanion montre le courant d’air qui sort de la meurtrière : il pousse le carreau sur le côté pendant son vol.',
+      'Le fanion montre le courant d’air qui sort de la meurtrière : il pousse le carreau sur le côté pendant son vol. Il change après chaque tir.',
       'Chaque flèche du vent décale le tir d’un anneau. Avec deux flèches vers la droite, tire quand le viseur est deux anneaux à gauche du centre.',
     ],
     victory: 'Trois carreaux dans le mille, serrés comme des sardines. Boulon en laisse tomber sa mâchoire, ce qui fait un bruit de casserole.',
@@ -486,12 +508,13 @@
       const fireButton = Game.el('button', 'button', 'Tirer !');
       api.panel.append(status, windLine, fireButton);
 
+      // bulls : carreaux dans le mille d'affilée ; un raté remet à zéro.
       let bulls = 0;
-      let boltsLeft = BOLTS_PER_TRY;
       let shotCount = 0;
       let wind = WIND_SEQUENCE[0];
       let phase = 0;
       let isFlying = false;
+      let isReloading = false;
       let sightX = 0;
 
       function windText() {
@@ -513,8 +536,10 @@
       }
 
       function renderStatus() {
-        status.textContent = 'Dans le mille : ' + bulls + ' / ' + BULLS_NEEDED + '   Carreaux : ' + boltsLeft;
+        status.textContent = 'Dans le mille d’affilée : ' + bulls + ' / ' + BULLS_NEEDED;
         windLine.textContent = windText() + '. Le carreau dévie d’un anneau par flèche.';
+        fireButton.disabled = isReloading;
+        fireButton.textContent = isReloading ? 'Boulon recharge…' : 'Tirer !';
       }
 
       api.onFrame(elapsed => {
@@ -526,10 +551,9 @@
       });
 
       function shoot() {
-        if (isFlying || api.isSolved()) return;
+        if (isFlying || isReloading || api.isSolved()) return;
         api.clearHints();
         isFlying = true;
-        boltsLeft -= 1;
         const hitX = TARGET.x + sightX + wind * RING_STEP;
         const distance = Math.abs(hitX - TARGET.x);
         bolt.style.display = '';
@@ -539,15 +563,24 @@
         api.later(() => {
           bolt.style.display = 'none';
           marks.insertAdjacentHTML('beforeend', `<g transform="translate(${hitX.toFixed(1)} ${TARGET.y})"><circle r="2.4" fill="#3a2614"/><path d="M0 0 l-7 3" stroke="#e8dcc0" stroke-width="1.6"/></g>`);
-          if (distance <= RING_STEP - 0.5) {
+          const isBull = distance <= RING_STEP - 0.5;
+          if (isBull) {
             bulls += 1;
             Game.playTone(880, 120);
             replayClass(boulon, 'c6-hop');
-            api.toast(bulls === BULLS_NEEDED ? 'Dans le mille, encore !' : 'Dans le mille !');
+            Game.emote(svg, TARGET.x, TARGET.y - 50, '🎯');
           } else {
-            const ring = Math.ceil(distance / RING_STEP);
-            const side = hitX < TARGET.x ? 'à gauche' : 'à droite';
-            api.toast(ring > 5 ? 'Raté, à côté de la cible !' : 'Anneau ' + ring + ', ' + side + '.');
+            // Raté : la série repart de zéro, Boulon ramasse les carreaux et retend l'arbalète.
+            bulls = 0;
+            isReloading = true;
+            Game.playSound('wrong');
+            Game.wiggle(boulon, true);
+            Game.emote(svg, 260, 300, '🙈');
+            api.later(() => {
+              marks.replaceChildren();
+              isReloading = false;
+              renderStatus();
+            }, RELOAD_MS);
           }
           shotCount += 1;
           wind = WIND_SEQUENCE[shotCount % WIND_SEQUENCE.length];
@@ -555,12 +588,6 @@
           if (bulls >= BULLS_NEEDED) {
             api.solve();
             return;
-          }
-          if (boltsLeft === 0) {
-            api.toast('Plus de carreaux ! Boulon ramasse tout : « On recommence, j’adore ramasser. »', 3500);
-            bulls = 0;
-            boltsLeft = BOLTS_PER_TRY;
-            marks.replaceChildren();
           }
           renderStatus();
           isFlying = false;
@@ -594,20 +621,22 @@
      ------------------------------------------------------------------ */
 
   // Grille de 5 colonnes sur 6 lignes. M = bouclier poli (numéro), G = gemme, B = armure qui arrête la lumière.
-  // Un seul trajet de lumière allume les trois gemmes (vérifié par ordinateur sur les 3^7 positions) :
-  // 5 reflets, et 2 boucliers couchés que la lumière doit survoler.
+  // Un seul trajet de lumière allume les trois gemmes (vérifié par ordinateur sur les 3^10 positions) :
+  // une spirale de 8 reflets, et 2 boucliers couchés que la lumière doit survoler, dont le tout premier.
+  // Dix boucliers : toucher au hasard ne tombe pas sur la bonne position (une chance sur 59 049).
   const MIRROR_GRID = [
-    '. . B . .',
-    '. B M5 . M2',
-    '. . G . .',
-    '. G G . .',
-    '. M6 M0 . .',
-    '. . M1 M3 M4',
+    '. M8 . . M3',
+    'B M5 M0 . G',
+    'M4 . M9 . .',
+    'M7 . . G .',
+    'B . . . .',
+    'M2 . M1 G M6',
   ];
   const MIRROR_START_ROW = 5;
   // Positions : 0 = « / », 1 = « \ », 2 = couché (la lumière passe au-dessus).
-  const MIRROR_SOLUTION = [0, 2, 1, 2, 0, 0, 1];
-  const MIRROR_FIRST = [1, 0, 0, 1, 2, 1, 0];
+  const MIRROR_SOLUTION = [1, 2, 2, 1, 0, 1, 0, 1, 0, 0];
+  // Au départ, le premier bouclier renvoie la lumière droit dans une armure.
+  const MIRROR_FIRST = [2, 0, 0, 2, 1, 2, 1, 2, 1, 1];
   const MIRROR_CELL = 44;
   const MIRROR_ORIGIN = { x: 40, y: 26 };
   const TURN_SLASH = { E: 'N', N: 'E', W: 'S', S: 'W' };
@@ -660,7 +689,7 @@
     difficulty: 3,
     hints: [
       'Touche un bouclier pour le tourner : il renvoie la lumière à angle droit. Touche encore pour le coucher : couché, la lumière passe au-dessus.',
-      'Les trois gemmes doivent être sur un seul et même trajet. Le bouclier qui brille n’est pas encore dans la bonne position.',
+      'Les trois gemmes sont sur un seul trajet, qui fait le tour de la salle. Le bouclier qui brille n’est pas encore dans la bonne position.',
     ],
     victory: 'Les trois gemmes s’embrasent, et la porte au soleil s’ouvre toute seule. Lumignon, ébloui par son propre talent, fait trois loopings.',
     build(api) {
@@ -917,14 +946,19 @@
         }
         wrongTries += 1;
         Game.playTone(196, 400);
+        Game.playSound('wrong');
         api.shakeScene();
+        Game.wiggle(chest, true);
+        // Ces deux phrases sont l'indice (l'heure du vrai monde) : elles ne peuvent pas se dessiner.
         if (wrongTries === 1) {
-          api.toast('Dong… Le coffre ne bronche pas. Boulon se gratte le heaume : « Depuis que le Baron a volé l’horloge du soleil, plus personne ne sait l’heure ici. »', 5000);
+          api.toast('Dong… Le coffre ne bronche pas. Boulon : « Depuis que le Baron a volé l’horloge du soleil, plus personne ne sait l’heure ici. »', 5000);
+        } else if (wrongTries === 2) {
+          api.toast('Dong… Pépite tapote son poignet, là où les humains portent leur montre.', 4000);
         } else {
-          api.toast('Dong… Toujours fermé. Pépite tapote son poignet, là où les humains portent leur montre.', 4000);
+          Game.emote(svg, 96, 300, '⌚');
         }
       });
-      tap(chest, () => api.toast('Un coffre à serrure d’horlogerie, relié à l’horloge par une tige de cuivre.'));
+      tap(chest, () => Game.wiggle(chest));
       renderHands();
 
       return {
@@ -942,13 +976,18 @@
      ------------------------------------------------------------------ */
 
   // Hauteur de chaque armure (0 = case vide). Une armure qui tombe renverse celles à portée : autant de cases que sa hauteur.
-  // Minimum : 3 poussées, vérifié par ordinateur (la case 5 et la case 10 vers la gauche, puis la dernière).
-  // Pousser tout vers la droite en partant de la gauche en demande 5.
-  const DOMINO_HEIGHTS = [2, 1, 0, 2, 1, 0, 1, 0, 2, 1, 0, 1];
+  // Minimum : 3 poussées, vérifié par ordinateur : la case 1 vers la droite, la case 11 vers la gauche
+  // (la petite renverse la grande de la case 9, qui saute le trou), puis la case 13 ou 14 l'une vers l'autre.
+  // Le piège : pousser la grande de la case 9 elle-même laisse toujours une armure debout d'un côté.
+  // Trois poussées au hasard réussissent moins d'une fois sur cent.
+  const DOMINO_HEIGHTS = [3, 1, 2, 0, 1, 0, 1, 0, 3, 1, 1, 0, 1, 2];
+  const DOMINO_SOLUTION_SLOTS = [0, 10, 13];
   const DOMINO_PUSHES = 3;
-  const DOMINO_SLOT = 22;
-  const DOMINO_LEFT = 18;
+  const DOMINO_SLOT = 19;
+  const DOMINO_LEFT = 17;
   const DOMINO_FLOOR = 236;
+  // Taille du dessin selon la hauteur : en tombant, sa tête arrive aussi loin que sa portée.
+  const DOMINO_SCALES = [0, 0.27, 0.5, 0.74];
 
   const dominoRoom = {
     id: 'c6-dominos',
@@ -957,8 +996,8 @@
     difficulty: 2,
     viewBox: '0 0 300 330',
     hints: [
-      'Une armure qui tombe renverse toutes celles qui sont à sa portée : une petite atteint la case d’à côté, une grande va jusqu’à deux cases.',
-      'Pousse vers la gauche, en partant de la droite. Commence par l’armure qui brille.',
+      'Une armure qui tombe renverse celles qui sont à sa portée : une petite atteint la case d’à côté, une moyenne deux cases, une grande trois cases, par-dessus les trous.',
+      'La grande armure du milieu ne va jamais assez loin si on la pousse elle-même : fais-la tomber par une petite. L’armure qui brille est à pousser.',
     ],
     victory: 'Patatras ! Toute la rangée s’écroule dans un vacarme de casseroles. Boulon applaudit, ce qui fait encore plus de bruit.',
     build(api) {
@@ -970,10 +1009,12 @@
         racks: [],
       });
       // L'estrade, découpée en cases.
-      let stage = `<rect x="${DOMINO_LEFT - 6}" y="${DOMINO_FLOOR}" width="${DOMINO_SLOT * 12 + 12}" height="14" rx="2" fill="#5c3c22"/>
-        <rect x="${DOMINO_LEFT - 6}" y="${DOMINO_FLOOR}" width="${DOMINO_SLOT * 12 + 12}" height="2" fill="#9a6a3c"/>
-        <path d="M${DOMINO_LEFT} ${DOMINO_FLOOR + 14} V270 M${DOMINO_LEFT + DOMINO_SLOT * 12} ${DOMINO_FLOOR + 14} V270" stroke="#3a2614" stroke-width="5"/>`;
-      for (let slot = 0; slot < 12; slot += 1) {
+      const slotCount = DOMINO_HEIGHTS.length;
+      const stageWidth = DOMINO_SLOT * slotCount;
+      let stage = `<rect x="${DOMINO_LEFT - 6}" y="${DOMINO_FLOOR}" width="${stageWidth + 12}" height="14" rx="2" fill="#5c3c22"/>
+        <rect x="${DOMINO_LEFT - 6}" y="${DOMINO_FLOOR}" width="${stageWidth + 12}" height="2" fill="#9a6a3c"/>
+        <path d="M${DOMINO_LEFT} ${DOMINO_FLOOR + 14} V270 M${DOMINO_LEFT + stageWidth} ${DOMINO_FLOOR + 14} V270" stroke="#3a2614" stroke-width="5"/>`;
+      for (let slot = 0; slot < slotCount; slot += 1) {
         const x = DOMINO_LEFT + slot * DOMINO_SLOT;
         stage += `<rect x="${x + 1}" y="${DOMINO_FLOOR - 3}" width="${DOMINO_SLOT - 2}" height="3" fill="${slot % 2 === 0 ? '#7a5230' : '#6b4226'}"/>
           <text x="${x + DOMINO_SLOT / 2}" y="${DOMINO_FLOOR + 11}" text-anchor="middle" font-size="7" fill="#e8d6b0" opacity="0.6" font-family="Georgia">${slot + 1}</text>`;
@@ -987,12 +1028,12 @@
           return;
         }
         const x = DOMINO_LEFT + slot * DOMINO_SLOT + DOMINO_SLOT / 2;
-        // Une grande armure mesure deux cases de haut, une petite une case : en tombant, sa tête arrive aussi loin.
-        const scale = height === 1 ? 0.3 : 0.56;
+        const scale = DOMINO_SCALES[height];
+        const plumes = ['', '#d9b45a', '#b8342f', '#7a2ad9'];
         const group = svgGroup(`
           <rect x="${x - DOMINO_SLOT / 2}" y="${DOMINO_FLOOR - 80 * scale - 6}" width="${DOMINO_SLOT}" height="${80 * scale + 6}" fill="transparent"/>
           <g class="c6-domino" style="transform-origin:${x}px ${DOMINO_FLOOR}px">
-            <g transform="translate(${x} ${DOMINO_FLOOR}) scale(${scale})">${armourMarkup({ weapon: height === 1 ? 'epee' : '', plume: height === 1 ? '#d9b45a' : '#b8342f' })}</g>
+            <g transform="translate(${x} ${DOMINO_FLOOR}) scale(${scale})">${armourMarkup({ weapon: height === 1 ? 'epee' : '', plume: plumes[height] })}</g>
           </g>`, svg, 'c6-domino-slot');
         armours.push({ group, slot, height, isDown: false });
       });
@@ -1044,7 +1085,7 @@
       function push(direction) {
         if (selected === null || isBusy) return;
         if (pushes >= DOMINO_PUSHES) {
-          api.toast('Plus de poussées ! Relève tout pour recommencer.');
+          Game.wiggle(resetButton);
           return;
         }
         api.clearHints();
@@ -1060,7 +1101,7 @@
           longest = Math.max(longest, current.depth);
           for (let step = 1; step <= current.armour.height; step += 1) {
             const slot = current.armour.slot + direction * step;
-            if (slot < 0 || slot >= 12) break;
+            if (slot < 0 || slot >= slotCount) break;
             const target = armours[slot];
             if (target !== null && !target.isDown) {
               topple(target, direction, (current.depth + 1) * 220);
@@ -1075,21 +1116,37 @@
           if (standingCount() === 0) {
             api.solve();
           } else if (pushes >= DOMINO_PUSHES) {
-            api.toast('Il en reste debout… « Relève tout et recommence », conseille Boulon.', 3500);
+            // Plus de poussées : il en reste debout, le bouton « Tout relever » frétille.
+            Game.playSound('wrong');
+            Game.wiggle(resetButton, true);
+            Game.emote(svg, 236, 280, '🙈');
           }
         }, (longest + 1) * 220 + 300);
         renderStatus();
       }
 
+      // Boulon relève les armures une à une : recommencer prend un moment, qui se voit.
       function resetAll() {
         if (isBusy) return;
+        isBusy = true;
         pushes = 0;
         selected = null;
+        let delay = 0;
         for (const armour of armours) {
           if (armour === null) continue;
+          armour.group.classList.remove('c6-selected');
+          if (armour.isDown === false) continue;
           armour.isDown = false;
-          armour.group.classList.remove('c6-fall-left', 'c6-fall-right', 'c6-selected');
+          api.later(() => {
+            armour.group.classList.remove('c6-fall-left', 'c6-fall-right');
+            Game.playTone(300 + armour.height * 60, 50);
+          }, delay);
+          delay += 160;
         }
+        api.later(() => {
+          isBusy = false;
+          renderStatus();
+        }, delay + 300);
         renderStatus();
       }
 
@@ -1104,7 +1161,7 @@
       return {
         showHint(level) {
           if (level !== 2) return;
-          for (const slot of [4, 9, 11]) {
+          for (const slot of DOMINO_SOLUTION_SLOTS) {
             const armour = armours[slot];
             if (armour !== null && !armour.isDown) {
               armour.group.classList.add('hinted');
@@ -1162,10 +1219,15 @@
       let bounces = 0;
       let drops = 0;
       let helmets = [];
+      // Après la troisième chute, tout s'arrête le temps que Boulon ramasse : les heaumes encore en l'air
+      // ne doivent plus compter de chute ni relancer la partie une deuxième fois.
+      let isRestarting = false;
 
       function addHelmet(x) {
         const element = svgGroup(HELMET_MARKUP, helmetLayer, 'c6-helmet');
         helmets.push({ element, x, y: -40, vx: 0, vy: 30, spin: 0, isDown: false });
+        // Un ❗ annonce d'où tombe le nouveau heaume.
+        Game.emote(svg, x, 40, '❗');
       }
 
       function renderStatus() {
@@ -1177,6 +1239,7 @@
         helmets = [];
         bounces = 0;
         drops = 0;
+        isRestarting = false;
         addHelmet(150);
         renderStatus();
       }
@@ -1190,7 +1253,7 @@
         Game.playTone(500 + bounces * 12, 50);
         if (JUGGLE_ADD_AT.includes(bounces)) {
           addHelmet(bounces === JUGGLE_ADD_AT[0] ? 80 : 220);
-          api.toast(bounces === JUGGLE_ADD_AT[0] ? 'Boulon lance un deuxième heaume !' : 'Et un troisième !');
+          replayClass(boulon, 'c6-hop');
         }
         renderStatus();
         if (bounces >= JUGGLE_GOAL) {
@@ -1200,7 +1263,7 @@
       }
 
       api.listen(svg, 'pointerdown', event => {
-        if (api.isSolved()) return;
+        if (api.isSolved() || isRestarting) return;
         const point = Game.toSvgPoint(svg, event);
         let nearest = null;
         let nearestDistance = 32;
@@ -1216,7 +1279,7 @@
       });
 
       api.onFrame(elapsed => {
-        if (api.isSolved()) return;
+        if (api.isSolved() || isRestarting) return;
         for (const helmet of helmets) {
           if (helmet.isDown) continue;
           helmet.vy += JUGGLE_GRAVITY * elapsed;
@@ -1233,11 +1296,15 @@
             drops += 1;
             Game.playTone(150, 200);
             api.shakeScene();
+            Game.emote(svg, helmet.x, JUGGLE_FLOOR - 20, '💥');
             if (drops >= JUGGLE_DROPS) {
-              api.toast('Trois heaumes par terre ! Boulon ramasse tout en rougissant. On recommence.', 3500);
-              api.later(restart, 1200);
+              // Trois chutes : Boulon ramasse tout en rougissant, et on recommence à zéro.
+              isRestarting = true;
+              Game.playSound('wrong');
+              replayClass(boulon, 'c6-squeak');
+              Game.emote(svg, 150, 236, '😳');
+              api.later(restart, 1600);
             } else {
-              api.toast('Bong ! Un heaume par terre.');
               api.later(() => {
                 helmet.element.remove();
                 helmets = helmets.filter(other => other !== helmet);
@@ -1438,7 +1505,9 @@
           Game.playTone(990, 220);
           api.later(() => api.solve(), 600);
         } else if (isEveryShieldFull) {
-          api.toast('Tous les nombres sont bons… mais les boucliers ne sont pas tous reliés entre eux.', 3500);
+          // La règle « tout relié » ne se voit pas sur les boucliers : on la rappelle.
+          Game.playSound('wrong');
+          api.toast('Les nombres sont bons, mais tous les boucliers doivent être reliés entre eux.', 3500);
         }
       }
 
@@ -1448,15 +1517,21 @@
           api.clearHints();
           const next = (pair.count + 1) % 3;
           if (next > 0 && pair.count === 0) {
+            // Les lances ne se croisent pas : celle qui barre le passage frétille.
             const blocker = pairs.find(other => other.count > 0 && pairsCross(pair, other));
             if (blocker !== undefined) {
-              api.toast('Les lances ne peuvent pas se croiser.');
+              Game.wiggle(blocker.zone);
               return;
             }
           }
           pair.count = next;
           Game.playTone(next === 0 ? 300 : 480 + next * 120, 60);
           render();
+          // Un bouclier qui reçoit trop de lances rougit et frétille.
+          const totals = shieldTotals();
+          for (const index of [pair.a, pair.b]) {
+            if (totals[index] > LANCE_SHIELDS[index].n) Game.wiggle(shieldElements[index]);
+          }
           checkWin();
         });
       });
@@ -1491,10 +1566,13 @@
   const LAUNCH = { x: 72, y: 250 };
   const LAUNCH_SPEED = 300;
   const LAUNCH_GRAVITY = 260;
+  // Cinq pelotes pour trois heaumes : deux tirs de réglage. Plus de pelote : Boulon remet les heaumes en place.
+  const TREBUCHET_BALLS = 5;
+  const TREBUCHET_RESET_MS = 2200;
   const TREBUCHET_TARGETS = [
-    { x: 158, y: 214, name: 'le heaume sur la caisse' },
-    { x: 204, y: 116, name: 'le heaume tout en haut' },
-    { x: 268, y: 236, name: 'le heaume du fond' },
+    { x: 158, y: 214 },
+    { x: 204, y: 116 },
+    { x: 268, y: 236 },
   ];
 
   const trebuchetRoom = {
@@ -1503,7 +1581,7 @@
     type: 'capteur',
     difficulty: 2,
     hints: [
-      'Penche le téléphone à gauche ou à droite pour régler l’angle du bras, puis lance. Sans capteur, garde le doigt sur les flèches.',
+      'Penche le téléphone à gauche ou à droite pour régler l’angle du bras, puis lance. Sans capteur, garde le doigt sur les flèches. Le pointillé montre le tir d’avant.',
       'Un tir tendu, vers 30°, pour le heaume sur la caisse ; vers 22° pour celui du fond ; et presque à la verticale, vers 62°, pour celui du haut.',
     ],
     victory: 'Bong, bong, bong ! Les trois heaumes roulent par terre. Pépite récupère la pelote : « Je la garde, elle est bien trop douce pour la guerre. »',
@@ -1523,7 +1601,7 @@
         <path d="M248 266 H288 M248 284 H288" stroke="#5c3c22" stroke-width="2"/>`, svg);
       const targets = TREBUCHET_TARGETS.map(target => {
         const group = svgGroup(`<g transform="translate(${target.x} ${target.y})">${HELMET_MARKUP}</g>`, svg, 'c6-target-helmet');
-        return { element: group, x: target.x, y: target.y, name: target.name, isDown: false };
+        return { element: group, x: target.x, y: target.y, isDown: false };
       });
       // Le trébuchet : châssis, bras qui pivote, et la pelote.
       svgGroup(`
@@ -1531,11 +1609,13 @@
         <circle cx="60" cy="254" r="4" fill="#3a3e4e"/>`, svg);
       const arm = svgGroup(`<path d="M60 254 L${60 + 34} 254" stroke="#8a5c34" stroke-width="5" stroke-linecap="round"/><rect x="${60 - 18}" y="247" width="14" height="14" fill="#3a3e4e"/>`, svg, 'c6-arm');
       const aimLine = svgGroup('', svg, 'c6-aim');
+      // Le trajet de la dernière pelote, en pointillés, pour corriger le tir suivant.
+      const trail = svgGroup('', svg, 'c6-trail');
       const ball = svgGroup('<circle cx="0" cy="0" r="5" fill="#e07aa0"/><path d="M-4 -2 Q0 1 4 -3 M-3 2 Q1 4 4 1" stroke="#b84a78" stroke-width="0.9" fill="none"/>', svg, 'c6-ball');
       ball.style.display = 'none';
       Game.drawCat(svg, 106, 352, 0.85);
       Game.drawMouse(svg, 24, 352, 1);
-      drawBoulon(svg, 210, 352, 0.95);
+      const boulon = drawBoulon(svg, 210, 352, 0.95);
 
       const status = Game.el('div', 'duel-status');
       const angleRow = Game.el('div', 'row');
@@ -1549,7 +1629,9 @@
       let angle = 45;
       let heldDirection = 0;
       let shot = null;
-      let throws = 0;
+      let ballsLeft = TREBUCHET_BALLS;
+      let isResetting = false;
+      let trailPoints = '';
 
       function knockedCount() {
         return targets.filter(target => target.isDown).length;
@@ -1561,8 +1643,26 @@
         const endX = LAUNCH.x + Math.cos(radians) * 34;
         const endY = LAUNCH.y - Math.sin(radians) * 34;
         aimLine.innerHTML = `<path d="M${LAUNCH.x} ${LAUNCH.y} L${endX.toFixed(1)} ${endY.toFixed(1)}" stroke="#f2c14e" stroke-width="1.6" stroke-dasharray="3 3"/>`;
-        status.textContent = 'Angle : ' + Math.round(angle) + '°   Heaumes : ' + knockedCount() + ' / 3';
+        status.textContent = 'Angle : ' + Math.round(angle) + '°   Heaumes : ' + knockedCount() + ' / 3   Pelotes : ' + '●'.repeat(ballsLeft) + '○'.repeat(TREBUCHET_BALLS - ballsLeft);
         svg.dataset.angle = Math.round(angle);
+      }
+
+      // Plus de pelote et des heaumes encore en place : Boulon remet tout debout, on recommence.
+      function resetTargets() {
+        isResetting = true;
+        Game.playSound('wrong');
+        replayClass(boulon, 'c6-squeak');
+        Game.emote(svg, 210, 296, '😅');
+        api.later(() => {
+          for (const target of targets) {
+            target.isDown = false;
+            target.element.classList.remove('c6-knocked');
+          }
+          ballsLeft = TREBUCHET_BALLS;
+          isResetting = false;
+          Game.playTone(500, 80);
+          renderAim();
+        }, TREBUCHET_RESET_MS);
       }
 
       function holdButton(button, direction) {
@@ -1592,13 +1692,25 @@
       });
 
       function fire() {
-        if (shot !== null || api.isSolved()) return;
+        if (shot !== null || isResetting || api.isSolved()) return;
         api.clearHints();
-        throws += 1;
+        ballsLeft -= 1;
         const radians = angle * Math.PI / 180;
         shot = { x: LAUNCH.x, y: LAUNCH.y, vx: Math.cos(radians) * LAUNCH_SPEED, vy: -Math.sin(radians) * LAUNCH_SPEED };
+        trailPoints = LAUNCH.x + ',' + LAUNCH.y;
+        trail.innerHTML = '';
         ball.style.display = '';
         Game.playTone(380, 80);
+        renderAim();
+      }
+
+      // La pelote est retombée : on garde son trajet en pointillés, et on recharge si besoin.
+      function endShot() {
+        shot = null;
+        ball.style.display = 'none';
+        trail.innerHTML = `<polyline points="${trailPoints}" fill="none" stroke="#e07aa0" stroke-width="1.4" stroke-dasharray="2 4" opacity="0.8"/>`;
+        const isEverythingDown = knockedCount() === 3;
+        if (isEverythingDown === false && ballsLeft === 0) resetTargets();
       }
 
       api.onFrame(elapsed => {
@@ -1619,18 +1731,15 @@
               target.isDown = true;
               target.element.classList.add('c6-knocked');
               Game.playTone(740, 160);
-              api.toast('Bong ! ' + target.name.charAt(0).toUpperCase() + target.name.slice(1) + ' dégringole.');
               renderAim();
               if (knockedCount() === 3) api.later(() => api.solve(), 700);
             }
           }
         }
         ball.setAttribute('transform', 'translate(' + shot.x.toFixed(1) + ' ' + shot.y.toFixed(1) + ')');
+        trailPoints += ' ' + shot.x.toFixed(1) + ',' + shot.y.toFixed(1);
         const isOver = shot.y > 300 || shot.x > 330 || shot.x < -30;
-        if (isOver) {
-          shot = null;
-          ball.style.display = 'none';
-        }
+        if (isOver) endShot();
       });
 
       fireButton.addEventListener('click', fire);
@@ -1727,8 +1836,7 @@
       svgGroup(`
         <rect x="36" y="112" width="228" height="140" rx="8" fill="#2e2018" stroke="#6b4226" stroke-width="3"/>
         <rect x="36" y="112" width="228" height="140" rx="8" fill="url(#wood)" opacity="0.3"/>
-        <rect x="20" y="262" width="260" height="52" rx="6" fill="#3a2a1c" stroke="#6b4226" stroke-width="2"/>
-        <text x="150" y="275" text-anchor="middle" font-size="8" fill="#e8d6b0" opacity="0.7" font-family="Georgia">Caisse à roues</text>`, svg);
+        <rect x="20" y="262" width="260" height="58" rx="6" fill="#3a2a1c" stroke="#6b4226" stroke-width="2"/>`, svg);
       const pegElements = GEAR_PEGS.map(peg => svgGroup(`<circle cx="${peg.x}" cy="${peg.y}" r="5" fill="#15171e" stroke="#8a8fa8" stroke-width="1.4"/><circle cx="${peg.x}" cy="${peg.y}" r="1.6" fill="#8a8fa8"/>`, svg, 'c6-peg'));
       const crank = svgGroup(`<g transform="translate(${GEAR_CRANK.x} ${GEAR_CRANK.y})"><g class="c6-spin-target">${gearMarkup(GEAR_CRANK.r, '#9aa0b4')}
         <path d="M0 0 L-16 14" stroke="#5c3c22" stroke-width="4" stroke-linecap="round"/><circle cx="-16" cy="14" r="4" fill="#8a5c34"/></g></g>
@@ -1751,22 +1859,23 @@
       api.panel.appendChild(turnButton);
 
       let isTurning = false;
+      let hasSaidWrongWay = false;
 
-      function centerOf(gear) {
-        return gear.peg >= 0 ? GEAR_PEGS[gear.peg] : gear.home;
-      }
-
-      function overlapsSomething(gear, peg) {
-        const fixed = [GEAR_CRANK, GEAR_DRUM];
+      // La roue (ou la manivelle, ou le tambour) que chevaucherait cette roue posée sur ce pivot, sinon null.
+      function findOverlappedWheel(gear, peg) {
+        const fixed = [
+          { wheel: GEAR_CRANK, element: crank },
+          { wheel: GEAR_DRUM, element: drum },
+        ];
         for (const other of fixed) {
-          if (Math.hypot(other.x - peg.x, other.y - peg.y) < other.r + gear.radius - GEAR_TOLERANCE) return true;
+          if (Math.hypot(other.wheel.x - peg.x, other.wheel.y - peg.y) < other.wheel.r + gear.radius - GEAR_TOLERANCE) return other.element;
         }
         for (const other of gears) {
           if (other === gear || other.peg < 0) continue;
           const center = GEAR_PEGS[other.peg];
-          if (Math.hypot(center.x - peg.x, center.y - peg.y) < other.radius + gear.radius - GEAR_TOLERANCE) return true;
+          if (Math.hypot(center.x - peg.x, center.y - peg.y) < other.radius + gear.radius - GEAR_TOLERANCE) return other.group;
         }
-        return false;
+        return null;
       }
 
       gears.forEach(gear => {
@@ -1788,14 +1897,17 @@
               gear.peg = -1;
               return false;
             }
-            const isTaken = gears.some(other => other !== gear && other.peg === pegIndex);
-            if (isTaken) {
-              api.toast('Ce pivot porte déjà une roue.');
+            // Pivot déjà pris, ou roue trop grande pour la place : elle retourne dans la caisse,
+            // et la roue qui gêne frétille.
+            const occupant = gears.find(other => other !== gear && other.peg === pegIndex);
+            if (occupant !== undefined) {
+              Game.wiggle(occupant.group);
               gear.peg = -1;
               return false;
             }
-            if (overlapsSomething(gear, GEAR_PEGS[pegIndex])) {
-              api.toast('Trop serré : cette roue chevaucherait sa voisine.');
+            const blocker = findOverlappedWheel(gear, GEAR_PEGS[pegIndex]);
+            if (blocker !== null) {
+              Game.wiggle(blocker);
               gear.peg = -1;
               return false;
             }
@@ -1860,7 +1972,8 @@
           replayClass(crank, 'c6-jam');
           api.shakeScene();
           Game.playTone(140, 300);
-          api.toast('Crac ! Les roues se bloquent entre elles : une boucle de roues ne peut pas tourner.', 3500);
+          Game.playSound('wrong');
+          Game.emote(svg, GEAR_CRANK.x, GEAR_CRANK.y - 30, '💢');
           return;
         }
         isTurning = true;
@@ -1869,17 +1982,27 @@
           isTurning = false;
         }, 1800);
         if (result.drumDirection === 0) {
-          api.toast('La manivelle tourne… mais rien n’arrive jusqu’au tambour.');
+          // Seules les roues entraînées tournent : on voit où la chaîne s'arrête.
+          Game.emote(svg, GEAR_DRUM.x, GEAR_DRUM.y - 30, '❓');
         } else if (result.drumDirection > 0) {
+          // Mauvais sens : la herse, déjà tout en bas, force et tremble.
           Game.playTone(200, 300);
-          api.toast('Le tambour tourne dans le mauvais sens : la herse grince vers le bas. Elle y est déjà !', 3500);
+          Game.playSound('wrong');
+          replayClass(portcullis, 'c6-strain');
+          api.shakeScene();
+          Game.emote(svg, GEAR_DRUM.x, GEAR_DRUM.y - 30, '❌');
+          // Le sens du tambour est la clé de l'énigme : dit une fois, la flèche bleue montre le reste.
+          if (hasSaidWrongWay === false) {
+            hasSaidWrongWay = true;
+            api.toast('Le tambour tourne à l’envers de la flèche bleue : la herse force vers le bas.', 3500);
+          }
         } else {
           portcullis.classList.add('raised');
           [440, 554, 659].forEach((frequency, index) => api.later(() => Game.playTone(frequency, 200), index * 300));
           api.later(() => api.solve(), 1600);
         }
       });
-      tap(crank, () => api.toast('La manivelle. Elle tourne dans le sens des aiguilles d’une montre, comme l’indique la flèche dorée.'));
+      tap(crank, () => Game.wiggle(crank, true));
 
       return {
         showHint(level) {
@@ -1906,8 +2029,9 @@
      Salle 10 : le duel contre Sire Cliquetis (boss)
      ------------------------------------------------------------------ */
 
-  // Phase 1 : six coups, toujours dans le même ordre, qu'on apprend à lire.
-  // Phase 2 : il reprend son souffle, ses sangles de cuir brillent une à une : il faut les trancher.
+  // Phase 1 : six coups annoncés par un symbole, puis les mêmes six sans symbole : il faut les avoir retenus.
+  // Phase 2 : il reprend son souffle, ses sangles de cuir brillent une à une : il faut trancher celle qui brille
+  // (une autre sangle, et il se redresse pour frapper).
   // Phase 3 : la furie, plus rapide, au hasard, avec des coups d'estoc qu'on ne pare pas : on les esquive.
   const DUEL_PATTERN = ['gauche', 'haut', 'droite', 'haut', 'gauche', 'droite'];
   const DUEL_FURY = 8;
@@ -1928,8 +2052,8 @@
     type: 'boss',
     difficulty: 3,
     hints: [
-      'Le symbole au-dessus de Sire Cliquetis annonce son coup : pare du même côté, avec les boutons ou en glissant le doigt. Ses six premiers coups reviennent toujours dans le même ordre.',
-      'Quand il reprend son souffle, touche vite la sangle qui brille. Dans la furie, le symbole rouge annonce un coup d’estoc : celui-là, on l’esquive vers le bas.',
+      'Le symbole au-dessus de Sire Cliquetis annonce son coup : pare du même côté, avec les boutons ou en glissant le doigt. Retiens ses six premiers coups : il les refait dans le même ordre, sans prévenir.',
+      'Ses six coups : ◀ ▲ ▶ ▲ ◀ ▶. Quand il reprend son souffle, touche vite la sangle qui brille, et elle seule. Dans la furie, le symbole rouge annonce un coup d’estoc : celui-là, on l’esquive vers le bas.',
     ],
     victory: 'Sire Cliquetis lâche son épée, vacille, et s’effondre en un tas de ferraille… qui se met à ronfler. Scotty rengaine avec panache : « En garde, toujours. En retard, jamais. »',
     build(api) {
@@ -1983,7 +2107,7 @@
       }
 
       function goalCount() {
-        if (phase === 1) return DUEL_PATTERN.length;
+        if (phase === 1) return DUEL_PATTERN.length * 2;
         if (phase === 2) return DUEL_STRAPS.length;
         return DUEL_FURY;
       }
@@ -2000,12 +2124,18 @@
         return 'rotate(15)';
       }
 
+      // Dans la deuxième moitié de la phase 1, il ne montre plus son symbole : un « ? » à la place.
+      function isTellHidden() {
+        return phase === 1 && progress >= DUEL_PATTERN.length;
+      }
+
       function showTell(move) {
         expected = move;
         svg.dataset.expect = move;
         const color = move === 'estoc' ? '#ff5a4a' : '#f2c14e';
+        const symbol = isTellHidden() ? '?' : DUEL_SYMBOLS[move];
         tell.innerHTML = `<circle cx="214" cy="140" r="17" fill="#15171e" stroke="${color}" stroke-width="2.4"/>
-          <text x="214" y="147" text-anchor="middle" font-size="18" fill="${color}">${DUEL_SYMBOLS[move]}</text>`;
+          <text x="214" y="147" text-anchor="middle" font-size="18" fill="${color}">${symbol}</text>`;
         swordArm.querySelector('.c6-sword').setAttribute('transform', poseFor(move));
         Game.playTone(move === 'estoc' ? 260 : 420, 70);
       }
@@ -2106,6 +2236,13 @@
               finishPhase();
               return;
             }
+            // Fin des six coups annoncés : la règle change, il faut le dire.
+            if (phase === 1 && progress === DUEL_PATTERN.length) {
+              Game.emote(svg, 214, 120, '🤫');
+              api.toast('« Et maintenant, les mêmes, sans prévenir ! »', 3000);
+              api.later(continuePhase, 2200);
+              return;
+            }
             api.later(continuePhase, phase === 3 ? 420 : 600);
           },
         });
@@ -2121,31 +2258,44 @@
         svg.dataset.strap = String(strapIndex);
         api.later(() => {
           if (token !== myToken || !strap.classList.contains('glint')) return;
-          strap.classList.remove('glint');
-          svg.dataset.strap = '';
-          api.toast('Trop lent ! Il se redresse et frappe.');
-          cliquetis.classList.remove('c6-panting');
-          // Un coup à parer avant que les sangles ne brillent de nouveau.
-          const move = ['gauche', 'haut', 'droite'][Math.floor(api.random() * 3)];
-          api.later(() => {
-            strike({
-              expectedMove: move,
-              onSuccess() {
-                cliquetis.classList.add('c6-panting');
-                api.later(nextStrap, 700);
-              },
-            });
-          }, 500);
+          counterAttack();
         }, 1400);
+      }
+
+      // Trop lent, ou mauvaise sangle : il se redresse et frappe un coup à parer,
+      // avant que les sangles ne brillent de nouveau.
+      function counterAttack() {
+        token += 1;
+        for (const strap of straps) strap.classList.remove('glint');
+        svg.dataset.strap = '';
+        strapIndex = -1;
+        cliquetis.classList.remove('c6-panting');
+        Game.emote(svg, 214, 120, '💢');
+        const move = ['gauche', 'haut', 'droite'][Math.floor(api.random() * 3)];
+        api.later(() => {
+          strike({
+            expectedMove: move,
+            onSuccess() {
+              cliquetis.classList.add('c6-panting');
+              api.later(nextStrap, 700);
+            },
+          });
+        }, 500);
       }
 
       straps.forEach((strap, index) => {
         tap(strap, () => {
-          if (phase !== 2 || index !== strapIndex || !strap.classList.contains('glint')) return;
+          if (phase !== 2 || strapIndex < 0 || strap.classList.contains('cut')) return;
+          if (index !== strapIndex) {
+            Game.wiggle(strap);
+            counterAttack();
+            return;
+          }
           token += 1;
           strap.classList.remove('glint');
           strap.classList.add('cut');
           svg.dataset.strap = '';
+          strapIndex = -1;
           Game.playTone(1200, 90);
           replayClass(cliquetis, 'c6-clang');
           progress += 1;

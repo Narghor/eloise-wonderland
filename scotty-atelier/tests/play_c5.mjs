@@ -104,14 +104,16 @@ const tests = {
       return true;
     }
     const laneOf = () => { const y = pos(cat).y; const i = lanes.findIndex(l => Math.abs(l.y - y) < 2); return i >= 0 ? i : (y > 300 ? -1 : 5); };
-    const end = Date.now() + 90000; let bumps = 0; let lastToast = '';
+    const end = Date.now() + 90000; let bumps = 0;
+    // Un choc fait monter l'icône 💫 (Game.emote) : on les compte au moment où elles apparaissent.
+    const bumpObserver = new MutationObserver(records => { for (const r of records) for (const n of r.addedNodes) if (n.classList && n.classList.contains('emote') && n.textContent === '💫') bumps++; });
+    bumpObserver.observe(document.getElementById('scene'), { childList: true, subtree: true });
     while (!__won() && Date.now() < end) {
       await __wait(40);
       const lane = laneOf();
       if (lane === 5) continue;
       if (isSafe(lane + 1, 0.4)) { __pointer(forward, 'pointerdown', __center(forward)); await __wait(160); continue; }
       if (!isSafe(lane, 0.2) && isSafe(lane - 1, 0.3)) { __click(back); await __wait(160); }
-      const t = document.querySelector('.toast')?.textContent || ''; if (t !== lastToast && /Bousculé/.test(t)) bumps++; lastToast = t;
     }
     await __wait(1500); return 'chocs ' + bumps + ' / ' + __won(); })()`,
   'c5-pattes': `(async () => {
@@ -138,7 +140,8 @@ const tests = {
     await __wait(1500); return __won(); })()`,
 };
 
-const port = 9551;
+// Port de Edge : EDGE_PORT pour lancer deux tests en même temps.
+const port = Number(process.env.EDGE_PORT) || 9551;
 const edge = spawn(edgePath, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + outDir + '/profile', '--no-first-run', 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 let targets = null;

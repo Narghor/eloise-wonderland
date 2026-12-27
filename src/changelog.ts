@@ -18,6 +18,11 @@ interface Update {
 
 const UPDATES: Update[] = [
   {
+    id: '2026-12-27-scotty-chapitres-3-5',
+    date: '27 décembre (le soir)',
+    news: ['🐱 Scotty : trois nouveaux chapitres ! La bibliothèque de Plume-Noire, la serre de Gourmande et les cachots du Sergent Croûton t’attendent, avec des énigmes plus corsées. Et partout, le jeu réagit maintenant quand tu touches quelque chose (et ton téléphone vibre, sur Android).'],
+  },
+  {
     id: '2026-12-27-scotty',
     date: '27 décembre',
     news: ['🐱 Nouveau jeu : Scotty, chat de cape et d’épée ! Le Baron Ronchon a volé l’horloge qui fait lever le soleil… Aide Scotty à la reprendre, des remparts jusqu’aux cuisines du château. Chaque salle réussie rapporte des pièces à ton compagnon. Certaines énigmes sont vraiment coriaces : les indices sont là si besoin.'],

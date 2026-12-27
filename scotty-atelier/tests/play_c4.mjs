@@ -166,7 +166,8 @@ const tests = {
     await __wait(7500); return phase + ', ' + feeds + ' repas / ' + __won(); })()`,
 };
 
-const port = 9441;
+// Port de Edge : EDGE_PORT pour lancer deux tests en même temps.
+const port = Number(process.env.EDGE_PORT) || 9441;
 const edge = spawn(edgePath, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + outDir + '/profile', '--no-first-run', 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 let targets = null;

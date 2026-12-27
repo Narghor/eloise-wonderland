@@ -4,7 +4,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 const [edgePath, indexPath, outDir] = process.argv.slice(2);
 mkdirSync(outDir, { recursive: true });
-const port = 9551;
+// Port de Edge : EDGE_PORT pour lancer deux tests en même temps.
+const port = Number(process.env.EDGE_PORT) || 9551;
 const edge = spawn(edgePath, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + outDir + '/profile', '--no-first-run', 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 let targets = null;

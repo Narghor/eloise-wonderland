@@ -282,7 +282,8 @@
           return true;
         },
         onTap() {
-          api.toast('Une feuille géante, plus grande que Scotty. Elle cache peut-être quelque chose.');
+          // La feuille frémit : elle n'est pas fixée, on peut l'écarter en la glissant.
+          Game.wiggle(bigLeaf, true);
         },
       });
 
@@ -291,28 +292,31 @@
         isWatering = true;
         valve.classList.add('turned');
         spray.classList.add('on');
-        api.toast('Pschhh ! L’arrosage se met en route.');
+        Game.emote(svg, 200, 50, '💦');
         api.later(() => {
           spider.classList.add('fleeing');
           webGroup.classList.add('wet');
-          api.toast('« Brrr ! De l’eau ! » L’araignée détale en grommelant.');
+          Game.emote(svg, 258, 70, '❗');
         }, 1100);
         api.later(() => {
           isSpiderGone = true;
           spray.classList.remove('on');
         }, 2600);
       });
-      tap(spider, () => api.toast('Une araignée qui ronfle, une patte sur sa toile. La réveiller à coups d’épée ? Pas très chevaleresque.'));
+      // L'araignée dort profondément : l'épée n'y fait rien, il faudra autre chose.
+      tap(spider, () => Game.emote(svg, 268, 70, '💤'));
       tap(puddle, () => {
         Game.moveCat(cat, 170, 334, 300);
         api.later(() => Game.moveCat(cat, 110, 342, 400), 700);
         Game.playTone(780, 120);
-        api.toast('Plouf ! Scotty saute à pieds joints dans la flaque. Ses bottes sont ravies, lui aussi.');
+        Game.emote(svg, 170, 318, '💦');
       });
       function freeFirefly() {
         if (api.isSolved()) return;
         if (!isSpiderGone) {
-          api.toast('« Au secours ! » couine la luciole. Mais l’araignée garde un œil (et une patte) sur sa toile.');
+          // La toile ne cède pas, et l'araignée au-dessus montre qui la garde.
+          Game.wiggle(firefly);
+          Game.emote(svg, 258, 70, '❗');
           return;
         }
         webGroup.classList.add('torn');
@@ -660,7 +664,7 @@
             if (drop.isFertilizer) {
               caught = Math.max(0, caught - 3);
               api.shakeScene();
-              api.toast('Beurk, de l’engrais !');
+              Game.emote(svg, catX, 290, '🤢');
             } else {
               caught += 1;
               Game.playTone(880 + caught * 15, 70);
@@ -684,6 +688,7 @@
             if (!drop.isFertilizer) {
               missed += 1;
               if (missed >= MAX_MISSED_DROPS) {
+                api.shakeScene();
                 api.toast('Six gouttes perdues ! Scotty s’essuie les moustaches et recommence.');
                 caught = 0;
                 missed = 0;
@@ -817,6 +822,7 @@
       let pads = new Set(startPads);
       let current = start;
       let isJumping = false;
+      let wrongJumps = 0;
       const history = [];
 
       function placeCat(durationMs) {
@@ -834,7 +840,10 @@
       function jumpTo(cell) {
         if (isJumping || api.isSolved() || cell === current) return;
         if (!lilyTargets(pads, current).includes(cell)) {
-          api.toast('Scotty ne saute qu’en ligne droite, jusqu’au premier nénuphar dans cette direction.');
+          // Le nénuphar hors de portée frétille ; la règle du saut n'est rappelée qu'aux deux premières fois.
+          Game.wiggle(padElements.get(cell));
+          wrongJumps += 1;
+          if (wrongJumps <= 2) api.toast('Scotty ne saute qu’en ligne droite, jusqu’au premier nénuphar dans cette direction.');
           return;
         }
         api.clearHints();
@@ -854,6 +863,8 @@
             return;
           }
           if (lilyTargets(pads, current).length === 0) {
+            const stuckAt = cellCenter(current);
+            Game.emote(svg, stuckAt.x, stuckAt.y - 14, '❓');
             api.toast('Plus aucun nénuphar à portée ! Annule ou recommence.');
           }
         }, 360);
@@ -956,12 +967,16 @@
       let time = 0;
       let isLanding = false;
       let startleCount = 0;
+      // Position du papillon, pour faire monter une icône au-dessus de lui quand il sursaute.
+      let butterflyX = 150;
+      let butterflyY = 130;
       const nose = { x: 150, y: 340 - 30 * 1.25 };
 
+      // Le papillon sursaute là où il est, puis repart au large : le geste du joueur l'a effrayé.
       function startle() {
         if (api.isSolved() || isLanding) return;
         if (calmTime > 1.5 && startleCount < 3) {
-          api.toast('Fffrt ! Le papillon s’envole au moindre geste.');
+          Game.emote(svg, butterflyX, butterflyY - 16, '❗');
         }
         startleCount += 1;
         calmTime = 0;
@@ -969,7 +984,8 @@
       api.listen(document, 'pointerdown', startle);
       api.listen(document, 'keydown', startle);
       tap(flowerBed, () => api.toast('Des fleurs qui sentent le miel. Le papillon les adore… quand personne ne bouge.'));
-      tap(butterfly, () => api.toast('Le papillon esquive d’un battement d’ailes.'));
+      // Le papillon esquive le doigt.
+      tap(butterfly, () => Game.wiggle(butterfly, true));
 
       api.onFrame(elapsed => {
         if (api.isSolved()) return;
@@ -983,6 +999,8 @@
         const centerY = 130 + calm * (nose.y - 150);
         const x = 150 + Math.sin(time * 1.3) * radiusX;
         const y = centerY + Math.sin(time * 2.1) * radiusY;
+        butterflyX = x;
+        butterflyY = y;
         butterfly.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')');
         if (calmTime >= CALM_SECONDS_NEEDED) {
           isLanding = true;
@@ -1447,15 +1465,15 @@
         seed = { kind, y: TOP_Y, element, fallSeconds: Math.max(1.05, 2.3 - sorted * 0.065) };
       }
 
-      function mistake(message) {
+      // Une croix monte là où la graine est arrivée (x : 50 pot de gauche, 250 pot de droite, 150 corbeille).
+      function mistake(x) {
         errors += 1;
         api.shakeScene();
+        Game.emote(svg, x, 250, '❌');
         if (errors >= MAX_SEED_ERRORS) {
           api.toast('Trois erreurs ! Le sac se renverse, on recommence le tri.');
           sorted = 0;
           errors = 0;
-        } else {
-          api.toast(message);
         }
         updateStatus();
       }
@@ -1478,10 +1496,9 @@
             api.solve();
             return;
           }
-        } else if (current.kind === 'gland') {
-          mistake('Un gland ! Il fallait le laisser tomber dans la corbeille.');
         } else {
-          mistake('Mauvais pot !');
+          // Mauvais pot, ou un gland qu'il fallait laisser tomber dans la corbeille.
+          mistake(targetX);
         }
         api.later(newSeed, 220);
       }
@@ -1517,7 +1534,8 @@
         if (fallen.kind === 'gland') {
           Game.playTone(330, 60);
         } else {
-          mistake('La graine est tombée dans la corbeille aux glands !');
+          // Une graine à trier est tombée dans la corbeille aux glands.
+          mistake(150);
         }
         api.later(newSeed, 200);
       });
@@ -1617,21 +1635,25 @@
         if (isFountainOff) return;
         isFountainOff = true;
         fountain.classList.add('off');
-        api.toast('La fontaine s’arrête. Scotty a un petit pincement au cœur.');
+        // Scotty adore les fontaines : petit pincement au cœur.
+        Game.emote(svg, 190, 306, '💔');
         api.later(() => {
           reflection.removeAttribute('filter');
           reflection.classList.remove('rippling');
         }, 1600);
       });
       tap(bridgeTap, () => api.toast('Un vieux pont de pierre. Le jardinier a gravé quelque chose dessous, paraît-il.'));
-      tap(waterTap, () => {
+      tap(waterTap, event => {
         if (isFountainOff) {
-          api.toast('L’eau est calme comme un miroir. Scotty y admire son chapeau.');
+          // L'eau est calme comme un miroir : un reflet brille là où on touche.
+          const point = Game.toSvgPoint(svg, event);
+          Game.emote(svg, point.x, point.y, '✨');
           return;
         }
+        // Scotty trempe une patte : plic ! Et encore plus de vaguelettes.
         Game.moveCat(cat, 170, 336, 250);
         api.later(() => Game.moveCat(cat, 190, 350, 300), 500);
-        api.toast('Scotty trempe une patte : plic ! Il adore ça, mais ça fait encore plus de vaguelettes.');
+        Game.emote(svg, 166, 296, '💦');
       });
 
       Game.createWheelLock(api.panel, 4, code => {
@@ -1639,9 +1661,9 @@
           api.solve();
           return true;
         }
+        // Le cadenas tremble déjà à chaque erreur ; à partir de la deuxième, Pépite glisse un indice.
         wrongTries += 1;
-        if (wrongTries === 1) api.toast('Le cadenas reste fermé.');
-        else api.toast('Toujours fermé. Pépite fronce le museau : « Dans un reflet, tout est à l’envers, non ? »');
+        if (wrongTries >= 2) api.toast('Toujours fermé. Pépite fronce le museau : « Dans un reflet, tout est à l’envers, non ? »');
         return false;
       });
 
@@ -1714,7 +1736,7 @@
           '<path class="eyelid" d="M-13 -8 Q-8 -3 -3 -8 M3 -8 Q8 -3 13 -8" stroke="' + head.dark + '" stroke-width="2.2" fill="none"/></g>' +
           '<g class="feed-dots"></g>' +
           '</g>', svg, 'gourmande-head snapping');
-        return { label: head.label, food: head.food, group, fed: 0, dots: group.querySelector('.feed-dots') };
+        return { food: head.food, x: head.x, y: head.y, group, fed: 0, dots: group.querySelector('.feed-dots') };
       });
       // L'arrosage : robinet à gauche, trois tuyaux à tourner, arroseur au-dessus de Gourmande.
       svgGroup(
@@ -1741,7 +1763,7 @@
         const button = Game.el('button', 'button secondary small c4-food');
         button.innerHTML = '<svg viewBox="-12 -12 24 24" aria-hidden="true">' + food.icon + '</svg>' + food.label;
         button.dataset.food = food.id;
-        button.addEventListener('click', () => feed(food.id));
+        button.addEventListener('click', () => feed(food.id, button));
         foodRow.appendChild(button);
       }
       api.panel.append(phaseNote, menu, foodRow);
@@ -1800,9 +1822,10 @@
           renderPipes();
           if (pipeTiles.every(isPipeRight)) {
             sprinkler.classList.add('on');
-            api.toast('Pschhh ! Gourmande ferme les yeux sous la pluie fine. Elle adore ça, comme Scotty.');
+            // Sous la pluie fine, Gourmande se calme : ses têtes arrêtent de claquer, un cœur monte au-dessus de chacune.
             for (const head of heads) {
               head.group.classList.remove('snapping');
+              Game.emote(svg, head.x, head.y - 26, '❤️');
             }
             api.later(() => {
               setPhase('repas');
@@ -1815,8 +1838,9 @@
       for (const head of heads) {
         tap(head.group, () => {
           if (phase === 'eau') {
+            // CLAC ! Scotty retire sa patte de justesse.
             api.shakeScene();
-            api.toast('CLAC ! Scotty retire sa patte de justesse.');
+            Game.emote(svg, head.x, head.y - 26, '❗');
           }
         });
       }
@@ -1827,17 +1851,19 @@
         mouthTimer = 0.7;
       }
 
-      function feed(foodId) {
+      function feed(foodId, button) {
         if (phase !== 'repas' || api.isSolved()) return;
         if (openHead === null) {
-          api.toast('Aucune bouche ouverte : Gourmande boude.');
+          // Aucune bouche ouverte : le bouton frétille, rien n'est donné.
+          Game.wiggle(button);
           return;
         }
         const head = openHead;
         if (head.food !== foodId) {
+          // Pouah ! La tête recrache tout et perd un repas (un point doré s'éteint).
           head.fed = Math.max(0, head.fed - 1);
           api.shakeScene();
-          api.toast('Pouah ! La tête ' + head.label + ' recrache tout.');
+          Game.emote(svg, head.x, head.y - 26, '🤢');
           renderDots();
           return;
         }
@@ -1851,7 +1877,8 @@
 
       api.listen(document, 'pointerdown', () => {
         if (phase !== 'berceuse' || api.isSolved()) return;
-        if (calmTime > 0.6) api.toast('Gourmande rouvre un œil… Chuuut.');
+        // Gourmande rouvre les yeux (les paupières se relèvent) et un « ! » monte au-dessus de la tête du milieu.
+        if (calmTime > 0.6) Game.emote(svg, 150, 86, '❗');
         calmTime = 0;
       });
 

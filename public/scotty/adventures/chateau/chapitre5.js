@@ -425,7 +425,6 @@
       const lumignon = drawLumignon(svg, position.x, position.y, 1.4);
       const lightSpot = addHole(position.x, position.y - 8, 64);
       let stuckTime = 0;
-      let hasWarnedAboutWebs = false;
       let litCount = 0;
 
       function aimAt(event) {
@@ -448,7 +447,8 @@
           darkness.classList.add('lit');
           api.later(() => api.solve(), 900);
         } else {
-          api.toast('Une torche rallumée ! Encore ' + (TORCHES.length - litCount) + '.');
+          // La flamme se voit : une petite étincelle au-dessus suffit à fêter la torche.
+          Game.emote(svg, torch.x, torch.y - 34, '✨');
         }
       }
 
@@ -481,10 +481,8 @@
             stuckTime = 1.3;
             replayClass(lumignon, 'stuck');
             Game.playTone(240, 160);
-            if (!hasWarnedAboutWebs) {
-              hasWarnedAboutWebs = true;
-              api.toast('Lumignon s’est pris les ailes dans une toile ! Fais-le passer à côté.');
-            }
+            // Il frissonne déjà dans la toile ; l'icône dit pourquoi il ne vole plus.
+            Game.emote(svg, position.x, position.y - 30, '🕸️');
           }
         }
         Game.moveCat(lumignon, position.x, position.y, 0);
@@ -634,7 +632,8 @@
         isResetting = true;
         Game.playTone(180, 220);
         api.shakeScene();
-        api.toast(current === 0 ? 'Raté ! Attends que la fente passe sur la ligne dorée.' : 'Clac ! Les goupilles retombent toutes.');
+        // Rater la première goupille : on rappelle la règle. Rater plus loin : les goupilles qui retombent se voient.
+        if (current === 0) api.toast('Raté ! Attends que la fente passe sur la ligne dorée.');
         api.later(() => {
           current = 0;
           isResetting = false;
@@ -761,31 +760,46 @@
       Game.drawMouse(svg, 166, 347, 1);
       drawLumignon(svg, 96, 300, 1.2).classList.add('c5-idle');
 
+      // Il faut frapper la pierre creuse KNOCKS_TO_PUSH fois de suite : un coup ailleurs la fait ressortir.
+      // Sinon, taper partout au hasard finirait par l'enfoncer sans qu'on l'ait cherchée.
       let knocks = 0;
-      let wrongKnocks = 0;
+      hollow.group.style.transition = 'transform 0.25s, filter 0.25s, opacity 0.35s';
+      hollow.group.style.transformBox = 'fill-box';
+      hollow.group.style.transformOrigin = 'center';
+
+      function sinkHollowStone() {
+        hollow.group.style.transform = 'scale(' + (1 - knocks * 0.05) + ')';
+        hollow.group.style.filter = 'brightness(' + (1 - knocks * 0.15) + ')';
+      }
+
+      // La pierre creuse ressort d'un coup : elle dépasse un instant du mur, plus claire, puis reprend sa place.
+      function popHollowStoneBack() {
+        knocks = 0;
+        hollow.group.style.transform = 'scale(1.12)';
+        hollow.group.style.filter = 'brightness(1.4)';
+        // Après l'éclat, sa taille suit le compte : si le joueur l'a déjà refrappée entre-temps, elle reste enfoncée.
+        api.later(sinkHollowStone, 250);
+      }
+
       for (const stone of stones) {
         tap(stone.group, () => {
           if (api.isSolved()) return;
           if (stone !== hollow) {
-            replayClass(stone.group, 'c5-knock');
-            Game.playTone(620, 60);
-            wrongKnocks += 1;
-            if (wrongKnocks === 1 || wrongKnocks === 6) api.toast('Toc. Du plein, rien que du plein.');
+            // Du plein : la pierre frétille et refuse.
+            Game.wiggle(stone.group);
+            if (knocks > 0) popHollowStoneBack();
             return;
           }
           knocks += 1;
           Game.playTone(200, 140);
-          stone.group.style.transition = 'transform 0.25s, opacity 0.35s';
-          stone.group.style.transformBox = 'fill-box';
-          stone.group.style.transformOrigin = 'center';
+          // Praline répond derrière le mur : c'est bien creux ici.
+          Game.emote(svg, hollow.x + STONE_WIDTH / 2, hollow.y + 6, '🐐');
           if (knocks < KNOCKS_TO_PUSH) {
-            stone.group.style.transform = 'scale(' + (1 - knocks * 0.05) + ')';
-            stone.group.style.filter = 'brightness(' + (1 - knocks * 0.15) + ')';
-            api.toast(knocks === 1 ? 'Bong ! Ça sonne creux…' : 'La pierre s’enfonce un peu plus !');
+            sinkHollowStone();
             return;
           }
-          stone.group.style.transform = 'scale(0.6)';
-          stone.group.style.opacity = '0';
+          hollow.group.style.transform = 'scale(0.6)';
+          hollow.group.style.opacity = '0';
           if (flutteringWeb) flutteringWeb.style.opacity = '0';
           goat.classList.add('c5-hop');
           Game.playTone(392, 300);
@@ -1004,6 +1018,8 @@
         api.shakeScene();
         Game.playTone(1568, 120);
         api.later(() => Game.playTone(1568, 120), 160);
+        const seenAt = cellCenter(player);
+        Game.emote(svg, seenAt.x, seenAt.y - 14, '❗');
         api.toast('Repéré ! Le garde siffle : retour au départ.');
         api.later(() => {
           player = PATROL_START;
@@ -1144,7 +1160,7 @@
           return;
         }
         api.shakeScene();
-        api.toast('La serrure ne bouge pas. Caramel secoue tristement les oreilles.');
+        Game.emote(svg, 240, 138, '😢');
         api.later(() => {
           entered = '';
           renderSlots();
@@ -1684,6 +1700,8 @@
         crossing += 1;
         updateStatus();
         Game.playTone(988, 120);
+        // À droite de la maman cane : au-dessus d'elle, l'icône sortirait du haut de la scène.
+        Game.emote(svg, 268, GOAL_Y - 4, '❤️');
         if (crossing >= CROSSINGS) {
           api.later(() => api.solve(), 800);
           return;
@@ -1693,7 +1711,6 @@
           Game.moveCat(cat, CORRIDOR_X, START_Y, 0);
           Game.moveCat(ducklings[crossing], CORRIDOR_X - 22, START_Y, 300);
           isBusy = false;
-          api.toast('Et un de sauvé ! Attention, les rats accélèrent.');
         }, 700);
       }
 
@@ -1701,7 +1718,7 @@
         isBusy = true;
         api.shakeScene();
         Game.playTone(200, 180);
-        api.toast('Bousculé ! Scotty et le caneton reviennent au départ.');
+        Game.emote(svg, CORRIDOR_X, laneY(lane) - 34, '💫');
         api.later(() => {
           lane = -1;
           place(0);
@@ -1868,7 +1885,7 @@
           if (!socket.isFilled) api.toast('Une empreinte de patte, creusée dans la pierre. Il lui faudrait une patte… dorée.');
         });
       }
-      tap(mat, () => api.toast('Scotty s’essuie les bottes sur le paillasson. La porte reste fermée.'));
+      tap(mat, () => Game.wiggle(mat));
       tap(cat, () => api.toast('Scotty tend la patte vers l’empreinte. Grise, la patte. Pas dorée.'));
       tap(lumignon, () => api.toast('Lumignon brille de toutes ses forces : il est doré, mais il n’a pas de pattes à prêter.'));
 
@@ -2032,8 +2049,7 @@
             winRound();
             return;
           }
-          const plural = croutonTake > 1 ? 's' : '';
-          api.toast('Le Sergent prend ' + croutonTake + ' clé' + plural + '. « À ton tour, minou. »');
+          Game.emote(svg, 234, 96, '−' + croutonTake + ' 🔑');
           isPlayerTurn = true;
           isBusy = false;
           renderKeys();
@@ -2061,7 +2077,11 @@
         api.later(startRound, 2000);
       }
 
-      tap(crouton, () => api.toast('« Pas touche à mon trousseau ! Gagne-le à la loyale. »'));
+      // Le Sergent refuse qu'on touche à son trousseau.
+      tap(crouton, () => {
+        Game.wiggle(crouton);
+        Game.emote(svg, 234, 96, '😾');
+      });
       startRound();
     },
   };

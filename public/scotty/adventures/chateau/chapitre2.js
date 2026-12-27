@@ -227,12 +227,15 @@
             api.toast('La confiture fond : dévisse le couvercle, dans le sens de la flèche !');
           }, 900);
         } else if (!isAtSink) {
-          api.toast('De l’eau chaude coule dans l’évier.');
+          // Une icône au-dessus de l'évier dit quel robinet est le chaud.
+          Game.emote(svg, 236, 196, '♨️');
         }
       });
       tap(coldTap, () => {
         runWater('#7fb8f0', 1200);
-        api.toast(isAtSink ? 'L’eau froide ne décolle rien du tout.' : 'De l’eau fraîche. Scotty y tremperait bien la patte, mais Pépite attend.');
+        Game.emote(svg, 236, 196, '❄️');
+        // L'eau froide ne décolle pas la confiture : le bocal frétille sans s'ouvrir.
+        if (isAtSink) Game.wiggle(jar);
       });
 
       // Rotation du couvercle : angle entre deux doigts, ou angle d'un doigt autour du couvercle.
@@ -257,18 +260,20 @@
         if (isOpen) return;
         if (!isHeated) {
           stuckDegrees += Math.abs(degrees);
+          // Couvercle collé : il frétille sur place, une fois par geste (hasWarned revient à faux au doigt suivant).
           if (stuckDegrees > 25 && !hasWarned) {
             hasWarned = true;
-            api.toast('Le couvercle est collé : il ne bouge pas d’un poil.');
+            Game.wiggle(lid);
           }
           return;
         }
         turnedDegrees += degrees;
         if (turnedDegrees > 60) {
           turnedDegrees = 60;
+          // Mauvais sens : le couvercle frétille, la flèche dorée montre déjà le bon.
           if (!hasWarned) {
             hasWarned = true;
-            api.toast('Dans l’autre sens ! Là, tu le resserres.');
+            Game.wiggle(lid);
           }
         }
         lidBand.style.strokeDashoffset = String(turnedDegrees / 12);
@@ -418,7 +423,9 @@
               if (token !== attackToken) return;
               if (phase === 'real') {
                 setArm('strike');
-                loseHeart('Bong ! La louche t’a eu.');
+                // La frappe se voit : un choc sur la tête de Scotty, sans message.
+                Game.emote(svg, 100, 246, '💥');
+                loseHeart('');
               }
               scheduleAttack(700);
             }, isReal ? windowMs : 750);
@@ -426,9 +433,10 @@
         }, delayMs + api.random() * 900);
       }
 
+      // message vide : la faute se voit déjà, pas de texte. Feinte et parade trop tôt gardent le leur, qui apprend la règle.
       function loseHeart(message) {
         hearts -= 1;
-        api.toast(message);
+        if (message !== '') api.toast(message);
         api.shakeScene();
         if (hearts <= 0) {
           api.toast('Désarmé ! On reprend le duel depuis le début.');
@@ -582,18 +590,32 @@
         hasCheese = true;
         word.textContent = '…';
         cheese.style.display = 'inline';
-        api.toast('Un fromage tout frais apparaît dans l’assiette !');
+        Game.emote(svg, 72, 306, '✨');
         Game.place(rat, 120, 336, 1300);
       }
 
+      // Rat et assiette : avant le fromage, les répliques donnent l'indice (il lui faut du fromage, dans son assiette).
       tap(rat, () => {
-        api.toast(hasCheese ? 'Il dévore son fromage, plus rien ne compte.' : 'Le rat renifle son assiette vide : « Pas de fromage, pas de passage. »');
+        if (hasCheese) {
+          Game.emote(svg, 92, 282, '😋');
+        } else {
+          api.toast('Le rat renifle son assiette vide : « Pas de fromage, pas de passage. »');
+        }
       });
-      tap(plate, () => api.toast(hasCheese ? 'Le rat ne lâche plus son assiette.' : 'Une assiette vide, avec quelques miettes de fromage.'));
-      tap(shelves, () => api.toast('Vide. Le Baron a tout mangé.'));
+      tap(plate, () => {
+        if (hasCheese) {
+          Game.wiggle(plate);
+        } else {
+          api.toast('Une assiette vide, avec quelques miettes de fromage.');
+        }
+      });
+      // Étagères vides : une toile d'araignée suffit à le dire.
+      tap(shelves, () => Game.emote(svg, 95, 60, '🕸️'));
       tap(pipe, () => {
+        // Le rat bloque l'entrée du tuyau : il frétille, l'air pas content.
         if (!hasCheese) {
-          api.toast('Le rat bloque l’entrée du tuyau.');
+          Game.wiggle(rat);
+          Game.emote(svg, 234, 278, '😾');
           return;
         }
         Game.moveCat(pepite, 255, 300, 700);
@@ -863,8 +885,10 @@
           ring(index);
           if (!canPlay || api.isSolved()) return;
           if (index !== expected[inputIndex]) {
+            // Fausse note : la scène tremble et la ligne d'état le dit, puis Pépite joue une nouvelle mélodie.
             canPlay = false;
-            api.toast('Fausse note ! Pépite en joue une autre.');
+            api.shakeScene();
+            status.textContent = 'Fausse note !';
             api.later(startRound, 1200);
             return;
           }
@@ -962,12 +986,13 @@
         onDrop(point) {
           if (Math.hypot(point.x - 72, point.y - 66) < 50) {
             recipe.classList.remove('mirrored');
-            api.toast('Dans le reflet du plat, la recette devient lisible !');
+            Game.emote(svg, 72, 26, '✨');
           }
           return false;
         },
         onTap() {
-          api.toast('Une recette… écrite à l’envers.');
+          // La recette à l'envers est déjà visible sous la scène.
+          Game.emote(svg, 116, 202, '❓');
         },
       });
 
@@ -989,9 +1014,10 @@
         });
       }
 
+      // Pompe, seau ou marmite touchés sans carafe choisie : ils frétillent (la note sous la scène donne la marche à suivre).
       tap(pump, () => {
         if (selected === null) {
-          api.toast('Une pompe à eau. Choisis d’abord une carafe.');
+          Game.wiggle(pump);
           return;
         }
         carafes[selected].amount = carafes[selected].spec.capacity;
@@ -1000,7 +1026,7 @@
       });
       tap(bucket, () => {
         if (selected === null) {
-          api.toast('Le seau des eaux sales.');
+          Game.wiggle(bucket);
           return;
         }
         carafes[selected].amount = 0;
@@ -1009,7 +1035,7 @@
       });
       tap(pot, () => {
         if (selected === null) {
-          api.toast('La marmite du chef, sur le feu.');
+          Game.wiggle(pot);
           return;
         }
         potAmount += carafes[selected].amount;
@@ -1023,7 +1049,8 @@
           api.shakeScene();
           api.toast('Trop d’eau ! Pépite vide la marmite en catastrophe. On recommence.');
         } else if (potAmount > 0) {
-          api.toast('L’eau frémit dans la marmite…');
+          // L'eau de la marmite ne se dessine pas : des gouttes montrent qu'elle a bien reçu la carafe.
+          Game.emote(svg, 262, 224, '💦');
         }
       });
       tap(plate, () => api.toast('Un plat en argent, brillant comme un miroir.'));
@@ -1405,11 +1432,14 @@
         if (api.isSolved()) return;
         const left = sideList('left');
         const right = sideList('right');
+        // Pesée refusée : le bouton frétille, et le message garde la règle, qui ne se devine pas.
         if (weighingsLeft === 0) {
+          Game.wiggle(weighButton);
           api.toast('Plus de pesée ! Désigne le faux fromage.');
           return;
         }
         if (left.length === 0 || left.length !== right.length) {
+          Game.wiggle(weighButton);
           api.toast('Il faut autant de fromages de chaque côté, sinon la pesée ne veut rien dire.');
           return;
         }
@@ -1573,6 +1603,8 @@
 
         if (isResetting) return;
         if (level > 100) {
+          // La soucoupe ne se dessine pas plus grande que pleine : des éclaboussures montrent le débordement.
+          Game.emote(svg, 214, 282, '💦');
           restart('Ça déborde ! Scotty a les moustaches pleines de lait. On recommence.');
           return;
         }
@@ -1668,6 +1700,7 @@
         <ellipse cx="150" cy="289" rx="52" ry="4" fill="#8a6a3a"/>
       `, svg);
       const keyHit = chef.querySelector('.key-hit');
+      const keyHolder = chef.querySelector('.key-holder');
       const shaker = chef.querySelector('.shaker');
       Game.drawCat(svg, 240, 352, 0.85);
       Game.drawMouse(svg, 272, 352, 1);
@@ -1697,16 +1730,22 @@
 
       keyHit.addEventListener('click', event => {
         event.stopPropagation();
-        if (hasKey || isChased) return;
+        if (hasKey) return;
+        // Pendant que le chef est fâché, la clé frétille sans se laisser prendre.
+        if (isChased) {
+          Game.wiggle(keyHolder);
+          return;
+        }
         if (CHEF_ROUTINE[step].pose === 'taste') {
           hasKey = true;
           chef.classList.add('no-key');
-          api.toast('Scotty décroche la clé du tablier, tout en douceur.');
+          Game.emote(svg, 168, 224, '🔑');
           showSpiceLock();
         } else {
+          // Geste au mauvais moment : la scène tremble et le chef se fâche dans son sommeil.
           isChased = true;
           api.shakeScene();
-          api.toast('Le chef grogne dans son sommeil et chasse Scotty d’un revers de louche !');
+          Game.emote(svg, 178, 116, '💢');
           // Assez long pour qu'on ne gagne pas en touchant la clé sans arrêt.
           api.later(() => {
             isChased = false;
@@ -1716,7 +1755,14 @@
       keyHit.classList.add('tap');
 
       tap(cupboard, () => {
-        api.toast(hasKey ? 'La clé tourne… mais un cadenas à épices bloque encore la porte.' : 'Fermé à clé. La clé ? Accrochée au tablier du chef.');
+        // Avec la clé, le cadenas à épices est déjà sous la scène : un cadenas qui monte suffit.
+        // Sans la clé, la réplique dit où la trouver.
+        if (hasKey) {
+          Game.emote(svg, 49, 140, '🔒');
+          Game.playSound('nope');
+        } else {
+          api.toast('Fermé à clé. La clé ? Accrochée au tablier du chef.');
+        }
       });
 
       const lockNote = Game.el('div', 'panel-note', 'Cadenas du garde-manger : « Les épices, dans l’ordre de ma recette. »');

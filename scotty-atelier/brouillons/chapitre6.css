@@ -64,6 +64,7 @@
 .c6-target-helmet { transform-box: fill-box; transform-origin: 50% 50%; }
 .c6-knocked { animation: c6-tumble 0.9s ease-in forwards; }
 @keyframes c6-tumble { to { transform: translate(14px, 70px) rotate(220deg); opacity: 0; } }
+.c6-trail, .c6-aim { pointer-events: none; }
 
 /* Salle 9 : engrenages et herse */
 .c6-spin-target { transform-box: fill-box; transform-origin: 50% 50%; }
@@ -74,6 +75,9 @@
 .c6-jam { animation: c6-flash 0.3s ease-out 2; }
 .c6-portcullis { transition: transform 1.6s ease-in-out; }
 .raised .c6-portcullis { transform: translateY(-70px); }
+/* Mauvais sens : la herse, déjà en bas, force et tremble */
+.c6-strain .c6-portcullis { animation: c6-strain 0.25s ease-in-out 4; }
+@keyframes c6-strain { 50% { transform: translateY(3px); } }
 
 /* Salle 10 : les sangles de Sire Cliquetis */
 .c6-strap-glint { opacity: 0; }

@@ -80,7 +80,8 @@
 .c7-label-name { font-size: 12px; color: var(--muted); width: 54px; flex: none; }
 .c7-label-glyphs { display: flex; gap: 3px; color: #f1e6d0; }
 .c7-safe-row { background: #3a3220; border-color: #f2c14e55; }
-.c7-glyph { display: block; }
+.c7-glyph { display: block; cursor: pointer; border-radius: 4px; }
+.c7-glyph.lit { color: var(--gold); background: #f2c14e40; }
 .c7-slots { display: flex; gap: 5px; }
 .c7-slot { width: 30px; height: 36px; border-radius: 8px; background: #262940; border: 2px solid #ffffff22; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; }
 .c7-slot.filled { border-color: var(--gold); color: var(--gold); }
@@ -134,16 +135,21 @@
 .c7-history-number { width: 16px; font-size: 12px; color: var(--muted); }
 .c7-history-icons { display: flex; gap: 2px; }
 .c7-history-icons svg { display: block; }
-.c7-score { display: flex; gap: 3px; margin-left: auto; align-items: center; }
-.c7-dot { width: 11px; height: 11px; border-radius: 50%; }
-.c7-dot.gold { background: radial-gradient(circle at 35% 35%, #fff2b0, #f2c14e 60%, #b8902a); }
-.c7-dot.silver { background: radial-gradient(circle at 35% 35%, #ffffff, #c8ccd8 60%, #8a90a8); }
-.c7-none { font-size: 12px; color: var(--muted); }
+/* Un ingrédient goûté : doré à la bonne place, argenté s'il est ailleurs dans la recette, éteint s'il n'y est pas. */
+.c7-taste { display: flex; padding: 2px; border-radius: 8px; border: 2px solid transparent; }
+.c7-taste.gold { border-color: var(--gold); background: #f2c14e40; }
+.c7-taste.silver { border-color: #c8ccd8; background: #c8ccd833; }
+.c7-taste.none { opacity: 0.35; }
 .c7-current { display: flex; gap: 8px; }
 .c7-recipe-slot { width: 44px; height: 44px; border-radius: 12px; border: 2px dashed #ffffff33; background: #1d1f30; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
-.c7-ingredients { display: grid; grid-template-columns: repeat(6, 46px); gap: 6px; }
-.c7-ingredient { height: 46px; border-radius: 12px; border: none; background: var(--card-light); box-shadow: 0 3px 0 #0c0d16; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
+.c7-ingredients { display: grid; grid-template-columns: repeat(7, 42px); gap: 5px; }
+.c7-ingredient { height: 46px; border: 2px solid transparent; border-radius: 12px; background: var(--card-light); box-shadow: 0 3px 0 #0c0d16; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
 .c7-ingredient:active { transform: translateY(2px); box-shadow: 0 1px 0 #0c0d16; }
+/* Ce que les essais ont appris sur chaque ingrédient, comme les lettres du clavier au jeu du mot à deviner. */
+.c7-ingredient.gold { border-color: var(--gold); }
+.c7-ingredient.silver { border-color: #c8ccd8; }
+.c7-ingredient.absent { opacity: 0.3; }
+.c7-ingredient.chosen { background: #1d1f30; }
 .c7-rise { animation: c7-rise 2.2s ease-out forwards; opacity: 0; }
 @keyframes c7-rise { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(-110px); opacity: 0; } }
 

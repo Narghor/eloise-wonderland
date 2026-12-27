@@ -233,24 +233,21 @@ const tests = {
     __pointer(book, 'pointerup', b);
     await __wait(1600); return __won(); })()`,
   'c3-bustes': `(async () => {
-    const names = ['Grimoire', 'Virgule', 'Index', 'Parchemin', 'Reliure'];
-    const nums = ['I', 'II', 'III', 'IV', 'V'];
-    function atom(t) {
-      t = t.trim(); let m;
-      if ((m = t.match(/^(\\w+) ment$/i)) && names.includes(m[1])) return w => !w.h[names.indexOf(m[1])];
-      if ((m = t.match(/^(\\w+) dit la vérité$/i))) return w => w.h[names.indexOf(m[1])];
-      if ((m = t.match(/^la clé n’est pas dans le livre (\\w+)$/i))) return w => w.k !== nums.indexOf(m[1]);
-      if ((m = t.match(/^la clé est dans le livre (\\w+)$/i))) return w => w.k === nums.indexOf(m[1]);
-      if ((m = t.match(/^(\\w+) et (\\w+) sont pareils$/i))) return w => w.h[names.indexOf(m[1])] === w.h[names.indexOf(m[2])];
-      if (/^un seul d’entre nous ment$/i.test(t)) return w => w.h.filter(x => !x).length === 1;
-      if ((m = t.match(/^exactement (deux|trois) d’entre nous mentent$/i))) { const n = m[1] === 'deux' ? 2 : 3; return w => w.h.filter(x => !x).length === n; }
+    const names = ['Grimoire', 'Virgule', 'Index', 'Parchemin'];
+    const nums = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+    function statement(t) {
+      let m;
+      if ((m = t.match(/^La clé n’est pas dans le livre ([IVX]+)$/))) return w => w.k !== nums.indexOf(m[1]);
+      if ((m = t.match(/^La clé est dans le livre ([IVX]+)$/))) return w => w.k === nums.indexOf(m[1]);
+      if ((m = t.match(/^([A-Za-z]+) ment$/)) && names.includes(m[1])) return w => w.liar === names.indexOf(m[1]);
+      if ((m = t.match(/^([A-Za-z]+) dit la vérité$/)) && names.includes(m[1])) return w => w.liar !== names.indexOf(m[1]);
       throw new Error('phrase inconnue: ' + t);
     }
     const texts = [...document.querySelectorAll('.clue-text')].map(e => e.textContent.replace(/^« /, '').replace(/\\. »$/, ''));
-    const fns = texts.map(t => { if (t.includes(', ou ')) { const [a, b] = t.split(', ou ').map(atom); return w => a(w) || b(w); } if (t.includes(', et ')) { const [a, b] = t.split(', et ').map(atom); return w => a(w) && b(w); } return atom(t); });
+    const fns = texts.map(statement);
     const sols = [];
-    for (let m = 0; m < 32; m++) { const h = [0, 1, 2, 3, 4].map(i => Boolean(m >> i & 1)); for (let k = 0; k < 5; k++) { const w = { h, k }; if (fns.every((f, i) => f(w) === h[i])) sols.push(k); } }
-    const books = [...document.querySelectorAll('#scene .tap')].filter(g => /font-size="14"/.test(g.innerHTML));
+    for (let liar = 0; liar < 4; liar++) for (let k = 0; k < 12; k++) { const w = { liar, k }; if (fns.every((f, i) => f(w) === (i !== liar))) sols.push(k); }
+    const books = [...document.querySelectorAll('#scene .bust-book')];
     __click(books[sols[0]]); await __wait(1600);
     return 'solutions ' + sols.length + ' / ' + texts[0] + ' / ' + __won(); })()`,
   'c3-pile': `(async () => {
@@ -292,7 +289,8 @@ const tests = {
     await __wait(1600); return 'huile après une erreur ' + oilAfterWrong + ' / ' + __won(); })()`,
 };
 
-const port = 9334;
+// Port de Edge : EDGE_PORT pour lancer deux tests en même temps.
+const port = Number(process.env.EDGE_PORT) || 9334;
 const edge = spawn(edgePath, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + outDir + '/profile', '--no-first-run', 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 let targets = null;

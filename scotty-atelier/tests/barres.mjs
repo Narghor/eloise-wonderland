@@ -8,7 +8,8 @@ const [edgePath, gameUrl, outDir] = process.argv.slice(2);
 mkdirSync(outDir, { recursive: true });
 const WIDTH = 390, HEIGHT = 760, TOP_BAR = 32, BOTTOM_BAR = 48;
 
-const port = 9338;
+// Port de Edge : EDGE_PORT pour lancer deux tests en même temps.
+const port = Number(process.env.EDGE_PORT) || 9338;
 const edge = spawn(edgePath, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + outDir + '/profile', '--no-first-run', 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 let targets = null;

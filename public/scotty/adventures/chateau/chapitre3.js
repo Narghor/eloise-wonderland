@@ -2,7 +2,7 @@
 
 /* Aventure 1, chapitre 3 : la bibliothèque.
    Même format de salle que chapitre1.js. Nouveautés : le noir (une lueur suit le doigt),
-   les cavaliers d'échecs, et les bustes menteurs (salle « galère », nouvelle énigme à chaque erreur).
+   les cavaliers d'échecs, et les bustes menteurs (un seul ment ; un mauvais livre verrouille les livres et change les phrases).
    Plume-Noire, le corbeau bibliothécaire du Baron, est le boss. */
 
 (function () {
@@ -183,6 +183,10 @@
       lightUp() {
         layer.classList.add('lit');
       },
+      // Taille de la lueur : plus petite quand la lanterne faiblit, 0 quand elle s'éteint.
+      setRadius(newRadius) {
+        spot.setAttribute('r', newRadius);
+      },
     };
   }
 
@@ -251,12 +255,13 @@
         if (api.bag.has('allumettes')) return;
         api.bag.add('allumettes');
         matches.style.display = 'none';
-        api.toast('Une boîte d’allumettes !');
+        Game.emote(svg, 91, 240, '✨');
       });
-      tap(globe, () => api.toast('Un globe. Le château du Baron y est entouré au crayon rouge.'));
+      // Le château du Baron est entouré au crayon rouge sur le globe : une punaise suffit à le dire.
+      tap(globe, () => Game.emote(svg, 232, 270, '📍'));
       tap(candle, () => {
         if (api.bag.selected() !== 'allumettes') {
-          api.toast('Une bougie… éteinte, évidemment.');
+          Game.wiggle(candle);
           return;
         }
         api.bag.remove('allumettes');
@@ -375,6 +380,8 @@
       let selected = null;
       let moveCount = 0;
       const history = [];
+      // La règle de pose n'est dite qu'au premier coup refusé ; ensuite l'étagère frétille seulement.
+      let hasShownShelfRule = false;
 
       function render() {
         shelfGroups.forEach((group, shelfIndex) => {
@@ -412,7 +419,11 @@
           return;
         }
         if (!canMoveBook(shelves, selected, shelfIndex)) {
-          api.toast('Pas là : seulement sur un livre de la même couleur, ou sur une étagère vide.');
+          Game.wiggle(shelfGroups[shelfIndex]);
+          if (!hasShownShelfRule) {
+            api.toast('Pas là : seulement sur un livre de la même couleur, ou sur une étagère vide.');
+            hasShownShelfRule = true;
+          }
           selected = null;
           render();
           return;
@@ -508,7 +519,7 @@
           const mouseHolder = svgGroup('', svg, 'popper');
           Game.drawMouse(mouseHolder, x + 8, y + 8, 1.6);
           const hit = svgGroup('<ellipse cx="' + x + '" cy="' + (y - 10) + '" rx="26" ry="30" fill="transparent"/>', svg);
-          holes.push({ worm, mouse: mouseHolder, hit, occupant: null, token: 0 });
+          holes.push({ worm, mouse: mouseHolder, hit, occupant: null, token: 0, x, y });
         }
       }
       Game.drawCat(svg, 150, 352, 0.7);
@@ -555,7 +566,8 @@
       function onEscape() {
         escaped += 1;
         if (escaped >= MAX_ESCAPES) {
-          api.toast('Cinq vers se sont échappés ! On recommence.');
+          // Les compteurs retombent à zéro sous les yeux du joueur : la secousse suffit.
+          api.shakeScene();
           caught = 0;
           escaped = 0;
         }
@@ -568,7 +580,7 @@
           if (hole.occupant === 'pepite') {
             caught = Math.max(0, caught - 3);
             api.shakeScene();
-            api.toast('Aïe ! Pas Pépite !');
+            Game.emote(svg, hole.x, hole.y - 44, '😾');
           } else {
             caught += 1;
             Game.playTone(660 + caught * 20, 90);
@@ -703,7 +715,9 @@
         }
         if (selected === null) return;
         if (!KNIGHT_JUMPS[selected].includes(cell)) {
-          api.toast('Un cavalier saute en L : deux cases tout droit, puis une sur le côté.');
+          // Les cases où il peut sauter sont déjà marquées d'un point : le cavalier frétille, sans message.
+          const selectedPiece = pieces.find(item => item.cell === selected);
+          Game.wiggle(selectedPiece.element);
           return;
         }
         board[cell] = board[selected];
@@ -785,17 +799,20 @@
       let lastX = null;
       let lastDirection = 0;
       let isTickling = false;
+      // Le grimoire explique qu'il est chatouilleux au premier toucher ; ensuite il glousse seulement.
+      let hasDescribedBook = false;
 
       Game.makeDraggable(svg, rug, {
         onDrop(point, offset) {
           if (Math.abs(offset.x) + Math.abs(offset.y) > 40 && !isRugMoved) {
             isRugMoved = true;
-            api.toast('Il y a quelque chose sous le tapis !');
+            Game.emote(svg, 99, 302, '❗');
           }
           return true;
         },
         onTap() {
-          api.toast('Un tapis épais. Il cache peut-être la poussière… ou autre chose.');
+          // Le tapis frétille : il bouge, on peut le tirer.
+          Game.wiggle(rug);
         },
       });
 
@@ -803,6 +820,7 @@
         if (api.bag.has('plume')) return;
         api.bag.add('plume');
         feather.style.display = 'none';
+        // Gardé en texte : un morceau d'histoire (le complice du Baron, c'est le corbeau du boss), une seule fois.
         api.toast('Une plume noire… Pépite frissonne : « Le Baron aurait-il un complice ? »', 4000);
       });
 
@@ -842,13 +860,19 @@
 
       tap(book, () => {
         if (api.isSolved()) return;
+        giggle();
         if (api.bag.selected() === 'plume') {
-          if (tickles === 0) api.toast('Le grimoire frémit au contact de la plume…');
-          else api.toast('Hi hi hi… encore !');
+          // Un simple toucher ne suffit pas : la flèche montre le geste, frotter en allers-retours.
+          Game.emote(svg, 216, 160, tickles === 0 ? '↔️' : '😆');
           return;
         }
-        giggle();
+        if (hasDescribedBook) {
+          Game.emote(svg, 216, 160, '🤭');
+          return;
+        }
+        // Gardé en texte une fois : « il est chatouilleux » est l'indice de la salle.
         api.toast('Un grimoire sanglé, qui refuse de s’ouvrir. Il glousse quand Scotty l’effleure du bout des moustaches.');
+        hasDescribedBook = true;
       });
 
       function openBook() {
@@ -869,144 +893,140 @@
   };
 
   /* ------------------------------------------------------------------
-     Salle 6 : les bustes menteurs (logique, très difficile)
+     Salle 6 : les bustes menteurs (logique, moyen)
      ------------------------------------------------------------------ */
 
-  // Chaque buste dit toujours vrai ou ment toujours. Les affirmations sont tirées au hasard
-  // jusqu'à ce qu'une seule situation (qui ment, où est la clé) les respecte toutes.
-  // Une erreur donne une nouvelle énigme : essayer les livres un par un ne sert à rien.
-  const BUST_NAMES = ['Grimoire', 'Virgule', 'Index', 'Parchemin', 'Reliure'];
-  const BUST_COUNT = 5;
-  const BOOK_NUMERALS = ['I', 'II', 'III', 'IV', 'V'];
-  const ATOM_KINDS = ['liar', 'honest', 'key', 'notkey', 'same', 'count'];
+  // Quatre bustes, douze livres. Un seul buste ment, les trois autres disent la vérité.
+  // Chaque buste dit une phrase simple : où est (ou n'est pas) la clé, ou qui ment, qui dit vrai.
+  // Les phrases sont tirées au hasard jusqu'à ce qu'une seule situation (qui ment, où est la clé) les respecte
+  // toutes, et que chaque autre menteur possible mène à une contradiction : on la trouve de tête,
+  // en essayant chaque buste comme menteur.
+  // Un mauvais livre se referme d'un coup, les livres restent verrouillés quelques secondes (plus longtemps
+  // à chaque erreur) et les bustes changent de discours : avec douze livres, essayer au hasard ne paie pas.
+  const BUST_NAMES = ['Grimoire', 'Virgule', 'Index', 'Parchemin'];
+  const BUST_COUNT = 4;
+  const BOOK_NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+  const BOOK_COUNT = 12;
+  // Les phrases sur la clé reviennent deux fois plus souvent que celles sur les bustes.
+  const STATEMENT_KINDS = ['key', 'key', 'notkey', 'notkey', 'liar', 'honest'];
+  // Livres cités par les phrases d'une même énigme : peu nombreux, pour que les phrases se croisent.
+  const NAMED_BOOK_COUNT = 3;
+  // Verrouillage après un mauvais livre : 5 s la première fois, puis 10 s, puis 15 s.
+  const BUST_LOCK_SECONDS = [5, 10, 15];
 
-  function randomOtherBust(random, excluded) {
+  function pickNamedBooks(random) {
+    const books = [];
+    while (books.length < NAMED_BOOK_COUNT) {
+      const book = Game.randomInt(random, 0, BOOK_COUNT - 1);
+      if (!books.includes(book)) books.push(book);
+    }
+    return books;
+  }
+
+  function randomOtherBust(random, speaker) {
     let bust = Game.randomInt(random, 0, BUST_COUNT - 1);
-    while (excluded.includes(bust)) {
+    while (bust === speaker) {
       bust = Game.randomInt(random, 0, BUST_COUNT - 1);
     }
     return bust;
   }
 
-  function randomAtom(random, speaker) {
-    const kind = ATOM_KINDS[Game.randomInt(random, 0, ATOM_KINDS.length - 1)];
-    const x = randomOtherBust(random, [speaker]);
+  // Une phrase : son genre, le buste dont elle parle (jamais celui qui la dit) et le livre qu'elle cite.
+  function randomStatement(random, speaker, namedBooks) {
     return {
-      kind,
-      x,
-      y: randomOtherBust(random, [speaker, x]),
-      book: Game.randomInt(random, 0, BUST_COUNT - 1),
-      count: Game.randomInt(random, 1, 3),
+      kind: STATEMENT_KINDS[Game.randomInt(random, 0, STATEMENT_KINDS.length - 1)],
+      bust: randomOtherBust(random, speaker),
+      book: namedBooks[Game.randomInt(random, 0, namedBooks.length - 1)],
     };
   }
 
-  function randomStatement(random, speaker) {
-    const roll = random();
-    const first = randomAtom(random, speaker);
-    if (roll < 0.5) return { op: 'one', atoms: [first] };
-    let second = randomAtom(random, speaker);
-    while (second.kind === first.kind) {
-      second = randomAtom(random, speaker);
-    }
-    return { op: roll < 0.78 ? 'or' : 'and', atoms: [first, second] };
-  }
-
-  function countLiars(world) {
-    return world.honest.filter(isHonest => !isHonest).length;
-  }
-
-  function isAtomTrue(atom, world) {
-    if (atom.kind === 'liar') return !world.honest[atom.x];
-    if (atom.kind === 'honest') return world.honest[atom.x];
-    if (atom.kind === 'key') return world.key === atom.book;
-    if (atom.kind === 'notkey') return world.key !== atom.book;
-    if (atom.kind === 'same') return world.honest[atom.x] === world.honest[atom.y];
-    return countLiars(world) === atom.count;
-  }
-
   function isStatementTrue(statement, world) {
-    const first = isAtomTrue(statement.atoms[0], world);
-    if (statement.op === 'one') return first;
-    const second = isAtomTrue(statement.atoms[1], world);
-    return statement.op === 'or' ? first || second : first && second;
+    if (statement.kind === 'liar') return world.liar === statement.bust;
+    if (statement.kind === 'honest') return world.liar !== statement.bust;
+    if (statement.kind === 'key') return world.key === statement.book;
+    return world.key !== statement.book;
   }
 
-  // Toutes les situations où chaque sincère dit vrai et chaque menteur dit faux.
+  // Toutes les situations (qui ment, où est la clé) où le menteur dit faux et les trois autres disent vrai.
   function consistentWorlds(statements) {
     const worlds = [];
-    for (let mask = 0; mask < 32; mask += 1) {
-      const honest = [];
-      for (let bust = 0; bust < BUST_COUNT; bust += 1) {
-        honest.push(Boolean((mask >> bust) & 1));
-      }
-      for (let key = 0; key < BUST_COUNT; key += 1) {
-        const world = { honest, key };
-        const isConsistent = statements.every((statement, bust) => isStatementTrue(statement, world) === honest[bust]);
+    for (let liar = 0; liar < BUST_COUNT; liar += 1) {
+      for (let key = 0; key < BOOK_COUNT; key += 1) {
+        const world = { liar, key };
+        let isConsistent = true;
+        for (let bust = 0; bust < BUST_COUNT; bust += 1) {
+          const shouldBeTrue = bust !== liar;
+          if (isStatementTrue(statements[bust], world) !== shouldBeTrue) isConsistent = false;
+        }
         if (isConsistent) worlds.push(world);
       }
     }
     return worlds;
   }
 
-  // Trop facile : la clé n'est presque pas évoquée, ou un sincère la donne directement.
-  function isTooEasy(statements, world) {
-    let keyMentions = 0;
+  // Trop facile : aucune phrase sur les bustes, ou la clé se lit sans chercher le menteur
+  // (en croyant toutes les phrases sur la clé, il ne reste qu'un livre possible).
+  function isTooEasy(statements) {
+    let bustMentions = 0;
     for (const statement of statements) {
-      for (const atom of statement.atoms) {
-        if (atom.kind === 'key' || atom.kind === 'notkey') keyMentions += 1;
-      }
+      if (statement.kind === 'liar' || statement.kind === 'honest') bustMentions += 1;
     }
-    if (keyMentions < 2) return true;
-    const liars = countLiars(world);
-    if (liars === 0 || liars > 3) return true;
-    return statements.some((statement, bust) => world.honest[bust] && statement.op === 'one' && statement.atoms[0].kind === 'key');
+    if (bustMentions === 0) return true;
+    let booksLeftForANaiveReader = 0;
+    for (let key = 0; key < BOOK_COUNT; key += 1) {
+      let isPossible = true;
+      for (const statement of statements) {
+        const isAboutKey = statement.kind === 'key' || statement.kind === 'notkey';
+        if (isAboutKey && !isStatementTrue(statement, { liar: -1, key })) isPossible = false;
+      }
+      if (isPossible) booksLeftForANaiveReader += 1;
+    }
+    return booksLeftForANaiveReader === 1;
   }
 
   function generateBusts(random) {
     while (true) {
+      const namedBooks = pickNamedBooks(random);
       const statements = [];
       for (let speaker = 0; speaker < BUST_COUNT; speaker += 1) {
-        statements.push(randomStatement(random, speaker));
+        statements.push(randomStatement(random, speaker, namedBooks));
       }
       const worlds = consistentWorlds(statements);
-      if (worlds.length === 1 && !isTooEasy(statements, worlds[0])) {
+      if (worlds.length === 1 && !isTooEasy(statements)) {
         return { statements, world: worlds[0] };
       }
     }
   }
 
-  function atomText(atom) {
-    if (atom.kind === 'liar') return BUST_NAMES[atom.x] + ' ment';
-    if (atom.kind === 'honest') return BUST_NAMES[atom.x] + ' dit la vérité';
-    if (atom.kind === 'key') return 'la clé est dans le livre ' + BOOK_NUMERALS[atom.book];
-    if (atom.kind === 'notkey') return 'la clé n’est pas dans le livre ' + BOOK_NUMERALS[atom.book];
-    if (atom.kind === 'same') return BUST_NAMES[atom.x] + ' et ' + BUST_NAMES[atom.y] + ' sont pareils';
-    if (atom.count === 1) return 'un seul d’entre nous ment';
-    return 'exactement ' + (atom.count === 2 ? 'deux' : 'trois') + ' d’entre nous mentent';
-  }
-
   function statementText(statement) {
-    let text = atomText(statement.atoms[0]);
-    if (statement.op === 'or') text += ', ou ' + atomText(statement.atoms[1]);
-    if (statement.op === 'and') text += ', et ' + atomText(statement.atoms[1]);
-    return '« ' + text.charAt(0).toUpperCase() + text.slice(1) + '. »';
+    let text = '';
+    if (statement.kind === 'liar') text = BUST_NAMES[statement.bust] + ' ment.';
+    if (statement.kind === 'honest') text = BUST_NAMES[statement.bust] + ' dit la vérité.';
+    if (statement.kind === 'key') text = 'La clé est dans le livre ' + BOOK_NUMERALS[statement.book] + '.';
+    if (statement.kind === 'notkey') text = 'La clé n’est pas dans le livre ' + BOOK_NUMERALS[statement.book] + '.';
+    return '« ' + text + ' »';
   }
 
   const bustRoom = {
     id: 'c3-bustes',
     goal: 'Trouve dans quel livre est cachée la clé.',
     type: 'logique',
-    difficulty: 3,
+    difficulty: 2,
     hints: [
-      'Chaque buste dit toujours la vérité, ou ment toujours. Fais une hypothèse (« si Grimoire dit vrai… ») et suis-la jusqu’au bout : si elle mène à une contradiction, c’est l’inverse.',
-      'Les phrases « exactement deux d’entre nous mentent » sont précieuses : une fois que tu sais qui ment, compte. Et un menteur qui dit « A ou B » rend fausses A et B toutes les deux.',
+      'Un seul buste ment. Cherche deux phrases qui ne peuvent pas être vraies en même temps : le menteur est forcément l’un de ces deux bustes.',
+      'Essaie chaque buste comme menteur : crois les trois autres et vérifie que sa phrase à lui est bien fausse. Un seul choix tient debout. Et si le menteur dit « la clé n’est pas dans le livre V »… elle y est.',
     ],
     victory: 'Scotty ouvre le bon livre : la clé y dort, entre deux pages. Les bustes se figent, vexés d’avoir été percés à jour.',
     build(api) {
       const svg = api.scene;
-      const BUST_XS = [30, 90, 150, 210, 270];
+      const BUST_XS = [45, 115, 185, 255];
+      // Deux rangées de six livres : le haut des livres de chaque rangée, et le milieu de chaque livre.
+      const BOOK_ROW_TOPS = [174, 252];
+      const BOOK_XS = [40, 84, 128, 172, 216, 260];
+      const BOOK_HEIGHT = 48;
       drawLibrary(svg, api.random, 360, [60]);
       let decor = '<rect x="-300" y="150" width="900" height="8" fill="#6b4226"/>' +
+        '<rect x="-300" y="222" width="900" height="8" fill="#6b4226"/>' +
         '<rect x="-300" y="300" width="900" height="8" fill="#6b4226"/>';
       BUST_XS.forEach((x, bust) => {
         decor += '<rect x="' + (x - 26) + '" y="128" width="52" height="22" fill="#b9b4aa"/>' +
@@ -1018,53 +1038,113 @@
       decor += '<path d="M' + (BUST_XS[0] - 13) + ' 84 q13 -16 26 0" fill="#c9c4b8"/>' +
         '<path d="M' + (BUST_XS[1] - 8) + ' 100 q8 14 16 0" fill="#c9c4b8"/>' +
         '<circle cx="' + (BUST_XS[2] - 4) + '" cy="90" r="3.5" fill="none" stroke="#8a857a"/><circle cx="' + (BUST_XS[2] + 4) + '" cy="90" r="3.5" fill="none" stroke="#8a857a"/>' +
-        '<path d="M' + (BUST_XS[3] - 12) + ' 82 h24 l-4 -10 h-16 Z" fill="#c9c4b8"/>' +
-        '<path d="M' + (BUST_XS[4] - 12) + ' 88 q-4 14 2 22 M' + (BUST_XS[4] + 12) + ' 88 q4 14 -2 22" stroke="#c9c4b8" stroke-width="4" fill="none"/>';
+        '<path d="M' + (BUST_XS[3] - 12) + ' 82 h24 l-4 -10 h-16 Z" fill="#c9c4b8"/>';
+      // Un bougeoir posé par terre : sa flamme faiblit pendant que les livres sont verrouillés.
+      decor += '<path d="M262 326 h20 l-3 -5 h-14 Z" fill="#c9a24a"/>' +
+        '<rect x="268" y="301" width="8" height="20" fill="#efe6cf"/>' +
+        '<path d="M272 301 v-4" stroke="#333" stroke-width="1"/>';
       svgGroup(decor, svg);
-      const books = BUST_XS.map((x, index) => svgGroup(
-        '<rect x="' + (x - 16) + '" y="246" width="32" height="54" rx="3" fill="' + BOOK_COLORS[index] + '"/>' +
-        '<rect x="' + (x - 16) + '" y="252" width="32" height="3" fill="#d9b45a" opacity="0.6"/>' +
-        '<text x="' + x + '" y="282" text-anchor="middle" font-size="14" fill="#f1e6d0" font-family="Georgia">' + BOOK_NUMERALS[index] + '</text>', svg));
+      const candleLight = svgGroup(
+        '<g class="flicker"><ellipse cx="272" cy="291" rx="3" ry="6" fill="#f2c14e"/><ellipse cx="272" cy="293" rx="1.5" ry="3" fill="#fff6d0"/></g>' +
+        '<circle class="glow-pulse" cx="272" cy="294" r="30" fill="url(#lib-warm)"/>', svg);
+
+      function bookCenterX(index) {
+        return BOOK_XS[index % BOOK_XS.length];
+      }
+
+      function bookTop(index) {
+        return BOOK_ROW_TOPS[Math.floor(index / BOOK_XS.length)];
+      }
+
+      const books = [];
+      for (let index = 0; index < BOOK_COUNT; index += 1) {
+        const x = bookCenterX(index);
+        const top = bookTop(index);
+        const book = svgGroup(
+          '<rect x="' + (x - 17) + '" y="' + top + '" width="34" height="' + BOOK_HEIGHT + '" rx="3" fill="' + BOOK_COLORS[index % BOOK_COLORS.length] + '"/>' +
+          '<rect x="' + (x - 17) + '" y="' + (top + 5) + '" width="34" height="3" fill="#d9b45a" opacity="0.6"/>' +
+          '<text x="' + x + '" y="' + (top + 32) + '" text-anchor="middle" font-size="12" fill="#f1e6d0" font-family="Georgia">' + BOOK_NUMERALS[index] + '</text>', svg, 'bust-book');
+        books.push(book);
+      }
       Game.drawCat(svg, 150, 352, 0.7);
 
-      const note = Game.el('div', 'panel-note', 'Chaque buste dit toujours vrai, ou ment toujours. « Pareils » : tous deux sincères ou tous deux menteurs. « Ou » : l’un, l’autre, ou les deux.');
+      // Règle du mécanisme, gardée en texte : sans elle, l'énigme n'a pas de solution.
+      const note = Game.el('div', 'panel-note', 'Un seul buste ment. Les trois autres disent la vérité.');
       const list = Game.el('div', 'clues');
       api.panel.append(note, list);
 
-      let puzzle = null;
-      let attempt = 1;
+      let puzzle = generateBusts(api.random);
+      let wrongBooks = 0;
+      let isLocked = false;
 
-      function newPuzzle() {
-        puzzle = generateBusts(api.random);
+      // Pendant le verrouillage, les bustes réfléchissent à leurs nouveaux mensonges : leurs phrases sont cachées.
+      function showStatements() {
         list.replaceChildren();
         puzzle.statements.forEach((statement, bust) => {
+          const text = isLocked ? '…' : statementText(statement);
           const line = Game.el('div', 'clue');
-          line.append(Game.el('strong', 'bust-name', BUST_NAMES[bust]), Game.el('span', 'clue-text', statementText(statement)));
+          line.append(Game.el('strong', 'bust-name', BUST_NAMES[bust]), Game.el('span', 'clue-text', text));
           list.appendChild(line);
         });
+      }
+
+      // Livres assombris et bougie faible : on voit qu'il faut attendre.
+      function setLocked(locked) {
+        isLocked = locked;
+        for (const book of books) {
+          book.setAttribute('opacity', locked ? '0.35' : '1');
+        }
+        candleLight.setAttribute('opacity', locked ? '0.2' : '1');
+        showStatements();
+      }
+
+      // Le livre s'ouvre un instant… et se referme d'un coup : il est vide.
+      function slamBook(index) {
+        const x = bookCenterX(index);
+        const top = bookTop(index);
+        const pages = svgGroup(
+          '<path d="M' + x + ' ' + (top + 2) + ' L' + (x - 28) + ' ' + (top - 10) + ' L' + (x - 28) + ' ' + (top + 38) + ' L' + x + ' ' + (top + BOOK_HEIGHT) + ' Z" fill="#efe2c4" stroke="#8d7a5a"/>' +
+          '<path d="M' + x + ' ' + (top + 2) + ' L' + (x + 28) + ' ' + (top - 10) + ' L' + (x + 28) + ' ' + (top + 38) + ' L' + x + ' ' + (top + BOOK_HEIGHT) + ' Z" fill="#f4ead2" stroke="#8d7a5a"/>', svg);
+        pages.style.pointerEvents = 'none';
+        api.later(() => {
+          pages.remove();
+          api.shakeScene();
+          Game.emote(svg, x, top - 6, '💨');
+          // Les bustes ricanent tous : aucun ne trahit le menteur.
+          for (const bustX of BUST_XS) {
+            Game.emote(svg, bustX, 72, '😏');
+          }
+        }, 260);
       }
 
       books.forEach((book, index) => {
         tap(book, () => {
           if (api.isSolved()) return;
+          if (isLocked) {
+            Game.wiggle(book);
+            return;
+          }
           if (index === puzzle.world.key) {
             api.solve();
             return;
           }
-          attempt += 1;
-          api.shakeScene();
-          api.toast('Le livre ' + BOOK_NUMERALS[index] + ' est vide ! Les bustes ricanent et changent tous de discours.', 4000);
           api.clearHints();
-          newPuzzle();
+          slamBook(index);
+          const lockSeconds = BUST_LOCK_SECONDS[Math.min(wrongBooks, BUST_LOCK_SECONDS.length - 1)];
+          wrongBooks += 1;
+          // Gardé en texte : que les phrases vont changer ne se voit pas tout de suite.
+          api.toast('Vide ! Les bustes ricanent et préparent de nouvelles phrases.');
+          puzzle = generateBusts(api.random);
+          setLocked(true);
+          api.later(() => setLocked(false), lockSeconds * 1000);
         });
       });
-      newPuzzle();
+      showStatements();
 
       return {
         showHint(level) {
           if (level !== 2) return '';
-          const liar = puzzle.world.honest.indexOf(false);
-          return 'Coup de pouce : ' + BUST_NAMES[liar] + ' est un menteur.';
+          return 'Coup de pouce : ' + BUST_NAMES[puzzle.world.liar] + ' est le menteur.';
         },
       };
     },
@@ -1148,7 +1228,7 @@
 
       function fall() {
         isFalling = true;
-        api.toast('Patatras ! La pile s’écroule. On remonte…');
+        // La pile bascule et la jauge retombe à zéro : la secousse suffit.
         api.shakeScene();
         api.later(() => {
           angle = 0.04;
@@ -1463,7 +1543,8 @@
           flipped = [];
           isLocked = false;
           if (errors >= MAX_MEMORY_ERRORS) {
-            api.toast('Le corbeau s’impatiente et mélange toutes les fiches !');
+            // Le corbeau s'impatiente et mélange tout : les fiches et les compteurs repartent de zéro.
+            Game.emote(svg, 232, 24, '😾');
             api.shakeScene();
             deal();
           }
@@ -1485,6 +1566,11 @@
   ];
   const LANTERN_SECONDS = 90;
   const WRONG_ANSWER_COST = 10;
+  // Une erreur fait faiblir la lanterne (la lueur rétrécit) ; la deuxième l'éteint et tout recommence.
+  // Répondre au hasard ne passe donc plus les trois énigmes.
+  const WRONG_ANSWERS_ALLOWED = 1;
+  const LIGHT_RADIUS = 50;
+  const WEAK_LIGHT_RADIUS = 34;
 
   const LIBRARY_OBJECTS = {
     horloge: {
@@ -1545,7 +1631,7 @@
     type: 'boss',
     difficulty: 3,
     hints: [
-      'Promène la lueur sur les étagères et le bureau : chaque réponse est un objet de la pièce. Une mauvaise réponse coûte de l’huile.',
+      'Promène la lueur sur les étagères et le bureau : chaque réponse est un objet de la pièce. Une mauvaise réponse fait faiblir la lanterne ; à la deuxième, elle s’éteint et tout recommence.',
       'Méfie-toi des objets qui ressemblent à la réponse : la lampe ne rapetisse pas, l’horloge a des aiguilles, et l’encrier n’écrit pas tout seul.',
     ],
     victory: 'Plume-Noire claque du bec, furieux, et s’envole par une lucarne en laissant tomber une clé dorée. Elle ouvre la porte vitrée du fond… celle de la serre.',
@@ -1567,7 +1653,7 @@
       }
       Game.drawCat(svg, 150, 352, 0.75);
       Game.drawMouse(svg, 182, 352, 1);
-      addDarkness(api, 50, { x: 150, y: 300 });
+      const darkness = addDarkness(api, LIGHT_RADIUS, { x: 150, y: 300 });
 
       const round = Game.el('div', 'duel-status');
       const riddle = Game.el('div', 'recipe');
@@ -1578,25 +1664,63 @@
 
       let riddleIndex = 0;
       let oilLeft = LANTERN_SECONDS;
+      let wrongAnswers = 0;
       let isRelighting = false;
 
+      // Les réactions du corbeau montent devant son bec (il est posé en 150, 40, à l'échelle 1.6).
+      function crowEmote(symbol) {
+        Game.emote(svg, 108, 24, symbol);
+      }
+
+      // Le milieu du haut d'un objet de la pièce (les objets sont dessinés à leur place, sans déplacement).
+      function emoteAboveObject(element, symbol) {
+        const box = element.getBBox();
+        Game.emote(svg, box.x + box.width / 2, box.y - 4, symbol);
+      }
+
       function showRiddle() {
-        round.textContent = 'Énigme ' + (riddleIndex + 1) + ' sur ' + RIDDLES.length;
+        const mistakesLeft = wrongAnswers < WRONG_ANSWERS_ALLOWED ? 'une erreur permise' : 'plus aucune erreur permise';
+        round.textContent = 'Énigme ' + (riddleIndex + 1) + ' sur ' + RIDDLES.length + ' · ' + mistakesLeft;
         riddle.textContent = '« ' + RIDDLES[riddleIndex].text + ' »';
+      }
+
+      // La lanterne s'éteint : noir complet un instant, puis on rallume et on reprend à la première énigme.
+      function putOutLantern() {
+        isRelighting = true;
+        darkness.setRadius(0);
+        api.toast('La lanterne s’éteint. Plume-Noire ricane : « Reprenons depuis le début ! »', 3500);
+        api.shakeScene();
+        crowEmote('😏');
+        api.later(() => {
+          riddleIndex = 0;
+          oilLeft = LANTERN_SECONDS;
+          wrongAnswers = 0;
+          isRelighting = false;
+          darkness.setRadius(LIGHT_RADIUS);
+          showRiddle();
+        }, 1500);
       }
 
       function burnOil(seconds) {
         oilLeft = Math.max(0, oilLeft - seconds);
         if (oilLeft > 0 || isRelighting) return;
-        isRelighting = true;
-        api.toast('La lanterne s’éteint. Plume-Noire ricane : « Reprenons depuis le début ! »', 3500);
-        api.shakeScene();
-        api.later(() => {
-          riddleIndex = 0;
-          oilLeft = LANTERN_SECONDS;
-          isRelighting = false;
-          showRiddle();
-        }, 1500);
+        putOutLantern();
+      }
+
+      // Une mauvaise réponse : la première fait faiblir la lanterne, la deuxième l'éteint.
+      // label : pourquoi cet objet n'est pas la réponse (vide si ça se voit assez).
+      function answerWrong(element, label) {
+        wrongAnswers += 1;
+        if (wrongAnswers > WRONG_ANSWERS_ALLOWED) {
+          putOutLantern();
+          return;
+        }
+        Game.wiggle(element);
+        crowEmote('😏');
+        if (label !== '') api.toast(label);
+        darkness.setRadius(WEAK_LIGHT_RADIUS);
+        showRiddle();
+        burnOil(WRONG_ANSWER_COST);
       }
 
       for (const name of Object.keys(objects)) {
@@ -1610,22 +1734,23 @@
               api.solve();
               return;
             }
-            api.toast('« Hmpf. Exact », grince le corbeau.');
+            // « Hmpf. Exact » : l'objet scintille, le corbeau grince, l'énigme suivante s'affiche.
+            emoteAboveObject(objects[name], '✨');
+            crowEmote('😾');
             showRiddle();
             return;
           }
-          const label = LIBRARY_OBJECTS[name].label || 'Ce n’est pas la réponse à cette énigme-là.';
-          api.toast(label + ' Plume-Noire ricane.');
-          burnOil(WRONG_ANSWER_COST);
+          // Gardé en texte : la raison d'un mauvais objet aide pour la suite (la lampe ne rapetisse pas…).
+          answerWrong(objects[name], LIBRARY_OBJECTS[name].label);
         });
       }
       tap(crow, () => {
-        if (api.isSolved()) return;
+        if (api.isSolved() || isRelighting) return;
         if (RIDDLES[riddleIndex].answer === 'plume') {
-          api.toast('« Mes plumes à moi ne se prêtent pas ! » croasse Plume-Noire. Ça coûte de l’huile.');
-          burnOil(WRONG_ANSWER_COST);
+          // Gardé en texte : explique pourquoi le corbeau compte comme une mauvaise réponse.
+          answerWrong(crow, '« Mes plumes à moi ne se prêtent pas ! » croasse Plume-Noire.');
         } else {
-          api.toast('« Cherche, petit chat, cherche… » croasse le corbeau.');
+          crowEmote('❓');
         }
       });
 

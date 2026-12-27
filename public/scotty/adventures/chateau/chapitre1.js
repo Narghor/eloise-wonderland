@@ -37,8 +37,11 @@
         }
         return true;
       },
+      // Un simple toucher pousse un peu le nuage, qui revient : on voit qu'il est léger et qu'il se déplace.
       onTap() {
-        api.toast('Un gros nuage. Il a l’air léger…');
+        const current = drag.offset();
+        drag.setOffset(current.x + 12, current.y - 3, 180);
+        api.later(() => drag.setOffset(current.x, current.y, 300), 200);
       },
     });
     // Le nuage revient cacher la lune et reste bloqué, assombri, pendant stuckMs (une salle s'en sert comme punition).
@@ -237,15 +240,16 @@
       let isBushMoved = false;
       let isLowered = false;
 
-      tap(moat, () => api.toast('Scotty adore l’eau… mais pas au point d’y plonger avec ses bottes.'));
+      tap(moat, () => Game.emote(svg, 150, 284, '💦'));
       tap(bridge, () => {
-        if (!isLowered) api.toast('Le pont-levis est relevé. Il doit y avoir un mécanisme quelque part.');
+        if (!isLowered) Game.wiggle(bridge);
       });
+      // Le buisson s'écarte et un « ! » montre le levier qu'il cachait.
       tap(bush, () => {
         if (isBushMoved) return;
         isBushMoved = true;
         bush.classList.add('moved');
-        api.toast('Il y a quelque chose derrière !');
+        Game.emote(svg, 50, 284, '❗');
       });
       tap(lever, () => {
         if (isLowered) return;
@@ -353,6 +357,7 @@
         const holder = svgGroup('', svg);
         holder.setAttribute('transform', 'translate(' + spot.x + ' ' + spot.y + ')');
         const stone = svgGroup('<ellipse cx="0" cy="0" rx="16" ry="11" fill="#7c8098"/><ellipse cx="-4" cy="-4" rx="6" ry="3" fill="#9a9fb7"/>', holder);
+        // Toucher une pierre ne la soulève pas : elle frétille, il faut la faire glisser.
         Game.makeDraggable(svg, stone, {
           onDrop(point) {
             const isInBucket = Math.abs(point.x - 265) < 28 && point.y > bucketY - 24 && point.y < bucketY + 36;
@@ -362,16 +367,17 @@
             return true;
           },
           onTap() {
-            api.toast('Une pierre bien lourde.');
+            Game.wiggle(stone);
           },
         });
       }
 
+      // La tortue sort la tête, fâchée : ce n'est pas une pierre.
       tap(turtle, () => {
         turtle.querySelector('.turtle-head').style.display = 'inline';
-        api.toast('Ce n’est pas une pierre ! La tortue te regarde de travers.');
+        Game.emote(svg, 124, 324, '😾');
       });
-      tap(portcullis, () => api.toast('Trop lourde pour un chat.'));
+      tap(portcullis, () => Game.wiggle(portcullis));
 
       function addStoneToBucket() {
         stonesInBucket += 1;
@@ -456,8 +462,12 @@
         <path d="M246 86 v-5 a5 5 0 0 1 10 0 v5" stroke="#c9a24a" stroke-width="3" fill="none"/>
       `, svg);
 
-      tap(guard, () => api.toast('« Zzz… trois chiffres… zzz… tous différents… »'));
-      tap(door, () => api.toast('Un cadenas à trois chiffres bloque la porte.'));
+      // Le garde parle en dormant : sa réplique est un indice, elle reste écrite.
+      tap(guard, () => {
+        Game.emote(svg, 131, 54, '💤');
+        api.toast('« Zzz… trois chiffres… zzz… tous différents… »');
+      });
+      tap(door, () => Game.wiggle(door));
 
       const lock = Game.logic.lock.render(api.panel, { digitCount: 3, isHardPick: false, isPruned: true }, api.random, {
         onSolved() {
@@ -466,7 +476,7 @@
           api.solve();
         },
         onWrong() {
-          api.toast('Le cadenas ne bouge pas.');
+          // Rien à ajouter : le cadenas tremble déjà avec le son d'erreur (Game.createWheelLock).
         },
       });
 
@@ -607,7 +617,8 @@
           api.solve();
           return;
         }
-        api.toast('La bille est tombée dans un trou !');
+        // La bille rapetisse dans le trou puis repart du début : le tremblement suffit à dire « raté ».
+        api.shakeScene();
         api.later(() => {
           Object.assign(ball, { x: start.x, y: start.y, vx: 0, vy: 0, scale: 1 });
           isFalling = false;
@@ -755,7 +766,7 @@
         isLit = true;
         darkness.classList.add('faded');
         pawPrints.classList.add('visible');
-        api.toast('La lune éclaire la cour… Des traces de pattes !');
+        Game.emote(svg, 134, 318, '🐾');
       });
 
       // Une mauvaise porte tremble, puis le nuage revient cacher la lune et les traces s'effacent.
@@ -774,8 +785,9 @@
 
       doors.forEach((door, index) => {
         tap(door, () => {
+          // Dans le noir, une porte frétille sans s'ouvrir et sans punition : il faut d'abord la lune.
           if (!isLit) {
-            api.toast('Il fait trop noir pour choisir une porte.');
+            Game.wiggle(door);
             return;
           }
           if (index === RIGHT_DOOR) {
@@ -839,7 +851,9 @@
       const tiles = Game.logic.tiles.render(api.panel, { width: 4, height: 4, length: 15 }, api.random, {
         onSolved: api.solve,
         onChange: api.clearHints,
+        // Impasse : le tremblement dit « raté », le message dit comment s'en sortir.
         onStuck() {
+          api.shakeScene();
           api.toast('Plus aucun pavé accessible. Annule ou recommence.');
         },
       });
@@ -953,42 +967,74 @@
         Game.place(dog, 252, 312, 900);
       }
 
+      // Prendre un objet se voit : il quitte la salle et arrive dans le sac (avec son son).
       tap(rod, () => {
         rod.remove();
         api.bag.add('canne');
-        api.toast('Scotty prend la canne à pêche.');
       });
 
+      // Trois saucisses au crochet, pas plus : chaque saucisse gâchée disparaît. Quand il n'y en a plus, le crochet
+      // reste vide quelques secondes avant d'être regarni. Sans ça, on gagnerait en touchant tout au hasard.
+      const sausageShapes = sausages.querySelectorAll('rect');
+      const REFILL_MS = 6000;
+      let sausagesLeft = sausageShapes.length;
+
+      function showSausagesLeft() {
+        sausageShapes.forEach((shape, index) => {
+          shape.style.transition = 'opacity 0.4s';
+          shape.style.opacity = index < sausagesLeft ? '1' : '0';
+        });
+      }
+
+      // Une saucisse perdue (mangée devant la porte, ou partie avec le chien par la niche ouverte).
+      function onSausageWasted() {
+        if (sausagesLeft > 0) return;
+        api.later(() => {
+          sausagesLeft = sausageShapes.length;
+          showSausagesLeft();
+          Game.emote(svg, 164, 108, '✨');
+        }, REFILL_MS);
+      }
+
+      // Sans la canne, trop haut ; avec une saucisse déjà dans le sac, pas de deuxième ; crochet vide :
+      // les saucisses frétillent.
       tap(sausages, () => {
         if (api.bag.selected() !== 'canne') {
-          api.toast('Trop haut pour Scotty. Même en sautant.');
-        } else if (api.bag.has('saucisse')) {
-          api.toast('Tu en as déjà une. Pas de gourmandise !');
+          Game.wiggle(sausages);
+        } else if (api.bag.has('saucisse') || sausagesLeft === 0) {
+          Game.wiggle(sausages);
         } else {
+          sausagesLeft -= 1;
+          showSausagesLeft();
           api.bag.add('saucisse');
           api.bag.clearSelection();
-          api.toast('Hop ! Scotty décroche une saucisse avec la canne.');
         }
       });
 
+      // Point au-dessus de la tête du chien couché devant la porte.
+      const DOG_HEAD = { x: 224, y: 290 };
+
       tap(dog, () => {
         if (api.bag.selected() === 'saucisse') {
+          // Erreur : la saucisse est mangée sur place et le chien ne bouge pas.
           api.bag.remove('saucisse');
-          api.toast('Le chien engloutit la saucisse… et se rendort devant la porte. Raté !');
+          Game.emote(svg, DOG_HEAD.x, DOG_HEAD.y, '😋');
+          api.shakeScene();
+          onSausageWasted();
         } else {
-          api.toast('Il ronfle. Mieux vaut ne pas le réveiller.');
+          Game.emote(svg, DOG_HEAD.x, DOG_HEAD.y, '💤');
         }
       });
 
       tap(kennel, () => {
         if (api.bag.selected() === 'saucisse') {
           if (isKennelClosed) {
-            api.toast('La porte de la niche est fermée.');
+            Game.wiggle(kennel);
             return;
           }
           api.bag.remove('saucisse');
           dogPlace = 'kennel';
-          api.toast('Le chien flaire la saucisse et file dans sa niche !');
+          Game.emote(svg, DOG_HEAD.x, DOG_HEAD.y, '❗');
           Game.place(dog, 65, 300, 1100, 'scale(0.6)');
           api.later(() => {
             dog.style.transition += ', opacity 300ms';
@@ -997,22 +1043,34 @@
           return;
         }
         if (api.bag.selected()) {
-          api.toast('Ça ne sert à rien ici.');
+          Game.wiggle(kennel);
           return;
         }
         setKennelClosed(!isKennelClosed);
+        // Chien enfermé avec sa saucisse : un cœur au-dessus du toit de la niche.
         if (isKennelClosed && dogPlace === 'kennel') {
-          api.toast('Clac ! Le chien est enfermé… avec sa saucisse. Il a l’air ravi.');
+          Game.emote(svg, 65, 202, '❤️');
+        }
+        // Niche rouverte pendant que le chien mange dedans : il ressort et se recouche devant la porte,
+        // la saucisse est perdue. Ouvrir et fermer la niche au hasard ne paie donc pas.
+        if (!isKennelClosed && dogPlace === 'kennel') {
+          api.shakeScene();
+          dogBackToDoor();
+          Game.emote(svg, DOG_HEAD.x, DOG_HEAD.y, '😋');
+          onSausageWasted();
         }
       });
 
       tap(door, () => {
         if (dogPlace === 'door') {
           api.shakeScene();
-          api.toast('Grrr ! Le chien grogne sans ouvrir les yeux. Scotty recule.');
+          Game.emote(svg, DOG_HEAD.x, DOG_HEAD.y, '💢');
         } else if (!isKennelClosed) {
-          api.toast('En t’entendant, le chien ressort de sa niche et se recouche devant la porte !');
+          // Erreur qui fait recommencer (saucisse perdue) : le message dit pourquoi le chien est revenu.
+          api.shakeScene();
+          api.toast('La niche était ouverte : le chien ressort et se recouche devant la porte !');
           dogBackToDoor();
+          onSausageWasted();
         } else {
           Game.moveCat(cat, 252, 300, 900);
           api.solve();
@@ -1103,7 +1161,6 @@
         hasFallen = true;
         gutter.querySelector('.glint').remove();
         Game.place(key, 0, 280, 700, 'rotate(200deg)');
-        api.toast('La clé dégringole !');
       }
 
       api.onShake(() => {
@@ -1118,16 +1175,15 @@
         const now = Date.now();
         tapTimes = tapTimes.filter(time => now - time < 2500);
         tapTimes.push(now);
+        // Chaque toucher fait déjà trembler la gouttière (classe wobble) : pas besoin de message.
         if (tapTimes.length >= 6) {
           dropKey();
-        } else if (tapTimes.length === 1 && !hasFallen) {
-          api.toast('La gouttière tremble un peu.');
         }
       });
 
       tap(key, () => {
         if (!hasFallen) {
-          api.toast('Trop haut pour Scotty.');
+          Game.wiggle(key);
           return;
         }
         Game.moveCat(cat, 112, 350, 600);
@@ -1361,12 +1417,14 @@
         Game.moveCat(cat, START_X + progress * (END_X - START_X), 299, durationMs);
       }
 
+      // Repéré : un « ! » au-dessus de Scotty, là où il s'est fait voir, puis il recule.
       function getCaught() {
+        const caughtX = START_X + progress * (END_X - START_X);
+        Game.emote(svg, caughtX, 250, '❗');
         caughtUntil = performance.now() + 1200;
         progress = phase === 1 ? 0 : 0.4;
         placeCat(500);
         api.shakeScene();
-        api.toast('Repéré ! « Hou-hou ! » Scotty file se cacher.');
       }
 
       api.onFrame(elapsed => {
@@ -1379,6 +1437,7 @@
         }
         progress = Math.min(1, progress + elapsed * 0.085);
         placeCat(0);
+        // Changement de règle qui ne se voit pas d'un coup d'œil (il ne détournera plus le regard) : il reste écrit.
         if (phase === 1 && progress >= 0.55) {
           phase = 2;
           setOwl('watching');
@@ -1391,22 +1450,34 @@
         }
       });
 
+      // Point à droite du coq de la girouette, où montent ses notes ou ses « zzz ».
+      const ROOSTER_NOTE = { x: 68, y: 34 };
+
       addCloud(api, 135, 54, () => {
         isMoonlit = true;
         rooster.classList.add('lit');
         api.later(() => {
           rooster.classList.add('crowing');
-          api.toast('« COCORICOOO ! »');
+          Game.emote(svg, ROOSTER_NOTE.x, ROOSTER_NOTE.y, '🎵');
           phase = 3;
           setOwl('asleep');
         }, 700);
       });
 
+      // Le coq chante au clair de lune, sinon il dort ; le hibou endormi ronfle, éveillé il ne se laisse pas approcher.
       tap(rooster, () => {
-        api.toast(isMoonlit ? 'Il chante à tue-tête.' : 'Le coq de la girouette dort à poings fermés.');
+        if (isMoonlit) {
+          Game.emote(svg, ROOSTER_NOTE.x, ROOSTER_NOTE.y, '🎵');
+        } else {
+          Game.emote(svg, ROOSTER_NOTE.x, ROOSTER_NOTE.y, '💤');
+        }
       });
       tap(owl, () => {
-        api.toast(owlState === 'asleep' ? 'Il ronfle comme un sonneur.' : 'Mieux vaut ne pas le déranger.');
+        if (owlState === 'asleep') {
+          Game.emote(svg, 262, 112, '💤');
+        } else {
+          Game.wiggle(owl);
+        }
       });
 
       const holdButton = Game.el('button', 'hold-button', 'Maintiens pour avancer');

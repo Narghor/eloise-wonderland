@@ -66,12 +66,7 @@
 
 /* ---------- Courant d'air ---------- */
 
-.c5-stone.c5-knock { animation: c5-knock 0.18s linear; }
-@keyframes c5-knock {
-  0%, 100% { transform: translate(0, 0); }
-  30% { transform: translate(-1.5px, 0); }
-  70% { transform: translate(1.5px, 0); }
-}
+/* Une pierre pleine frappée frétille avec Game.wiggle (style commun). */
 .c5-flutter { transform-box: fill-box; transform-origin: left top; animation: c5-flutter 0.9s ease-in-out infinite alternate; }
 @keyframes c5-flutter {
   from { transform: skewX(0deg) scale(1); }
