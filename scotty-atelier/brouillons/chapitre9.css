@@ -1,0 +1,105 @@
+/* Chapitre 9 : la galerie des portraits. Styles propres aux salles du chapitre. */
+
+/* ---------- Animations communes ---------- */
+
+/* Les effets de décor ne captent jamais un toucher. */
+.c9-veil, .c9-marks, .c9-night, .c9-lumignon, .c9-shadow, .c9-goal-mark, .c9-blackout, .c9-lightning, .c9-feather, .c9-crow { pointer-events: none; }
+
+/* Flammes des bougies et des lustres. */
+.c9-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: c9-flicker 0.5s ease-in-out infinite alternate; }
+@keyframes c9-flicker { from { transform: scale(1, 1); } to { transform: scale(0.88, 1.12) translateY(-0.4px); } }
+
+/* Lumignon : vol sur place et dérive. */
+.c9-lumignon .c9-hover { animation: c9-hover 1.6s ease-in-out infinite; }
+.c9-lumignon.c9-idle .c9-hover { animation: c9-drift 5s ease-in-out infinite; }
+.c9-wing { transform-box: fill-box; transform-origin: center bottom; animation: c9-wing 0.18s ease-in-out infinite alternate; }
+@keyframes c9-hover { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(0, -3px); } }
+@keyframes c9-drift { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(5px, -4px); } 50% { transform: translate(-2px, -7px); } 75% { transform: translate(-5px, -2px); } }
+@keyframes c9-wing { from { transform: scaleY(1); } to { transform: scaleY(0.45); } }
+
+/* Les yeux et la tête des portraits suivent ce qu'ils regardent. */
+.c9-pupil { transition: transform 0.35s ease-out; }
+.c9-head { transform-box: fill-box; transform-origin: 50% 90%; transition: transform 0.5s ease-in-out; }
+
+/* ---------- Salle 1 : les regards ---------- */
+
+.c9-panel { transition: transform 0.8s ease-in-out; }
+.c9-panel.c9-slid { transform: translateX(-46px); }
+.c9-passage { transition: opacity 0.4s; }
+
+/* ---------- Salle 2 : les différences ---------- */
+
+.c9-found circle { animation: c9-ring-in 0.35s ease-out; transform-box: fill-box; transform-origin: center; }
+@keyframes c9-ring-in { from { transform: scale(1.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.c9-candle.c9-drip .c9-wax { animation: c9-drip 0.5s ease-out; }
+@keyframes c9-drip { 30% { fill: #ffd27a; } }
+
+/* ---------- Salle 3 : le tableau en morceaux ---------- */
+
+.c9-tile.c9-lifted { filter: drop-shadow(0 4px 6px #000a); }
+.c9-board.c9-complete { filter: drop-shadow(0 0 8px #f2c14e); transition: filter 0.6s; }
+
+/* ---------- Salle 4 : le mikado ---------- */
+
+.c9-pile.c9-tremble { animation: c9-tremble 0.45s ease-in-out; }
+@keyframes c9-tremble { 20% { transform: translate(-3px, 1px); } 40% { transform: translate(3px, -1px); } 60% { transform: translate(-2px, 1px); } 80% { transform: translate(2px, 0); } }
+
+/* ---------- Salle 5 : Dame Moustache ---------- */
+
+.c9-cat-hat { transition: translate 0.35s ease-out; }
+.c9-cat-hat.c9-hat-off { translate: 6px -16px; }
+.cat.c9-bow { scale: 1 0.84; transition: scale 0.4s ease-in-out; }
+.c9-lady.c9-snub .c9-head { transform: scaleX(-1) rotate(-8deg); }
+.c9-fan { transform-box: fill-box; transform-origin: 0% 100%; }
+.c9-lady.c9-flutter .c9-fan { animation: c9-flutter 0.25s ease-in-out 5 alternate; }
+@keyframes c9-flutter { to { transform: rotate(-16deg); } }
+/* Le salut du Général (et des cousins de la salle 8) : chapeau levé, puis révérence. */
+.c9-anc-hat, .c9-hat-slot { transition: transform 0.4s ease-out; }
+.c9-greet-hat .c9-anc-hat, .c9-greet-hat .c9-hat-slot { transform: translate(6px, -12px) rotate(18deg); }
+.c9-greet-bow .c9-head { transform: translateY(5px) scaleY(0.92); }
+.c9-gesture { cursor: pointer; }
+
+/* ---------- Salle 6 : les lustres ---------- */
+
+.c9-chandelier.c9-in-reach .c9-flame { fill: #fff3b0; filter: drop-shadow(0 0 3px #ffe08a); }
+
+/* ---------- Salle 7 : les anneaux ---------- */
+
+.c9-ring { transition: transform 0.3s ease-out; }
+.c9-ring.c9-pulled .c9-ring-edge { animation: c9-pulled 0.5s ease-out; }
+@keyframes c9-pulled { 30% { stroke: #fff3b0; stroke-width: 4; } }
+.c9-ring-edge.hinted { stroke: #f2c14e; stroke-width: 4; }
+.c9-medal-done .c9-ring { filter: drop-shadow(0 0 6px #f2c14e); }
+
+/* ---------- Salle 8 : les chapeaux ---------- */
+
+.c9-cousin.c9-clash { filter: drop-shadow(0 0 4px #e0483e) drop-shadow(0 0 2px #e0483e); }
+.c9-cousin.c9-clash .c9-brows { stroke: #a02020; transform: translateY(1.5px); }
+
+/* ---------- Salle 9 : les ombres ---------- */
+
+.c9-shadow { fill: #000; stroke: #000; opacity: 0.7; filter: url(#c9-soft); }
+.c9-shadow.c9-aligned { opacity: 0.85; }
+.c9-shadow.c9-golden { fill: #f2c14e; stroke: #f2c14e; opacity: 1; filter: drop-shadow(0 0 6px #f2c14e); transition: fill 0.5s, stroke 0.5s; }
+.c9-held-candle { cursor: grab; }
+.c9-held-candle.c9-lifted { filter: drop-shadow(0 0 6px #ffe08a); }
+
+/* ---------- Salle 10 : le portrait vivant ---------- */
+
+.c9-blackout, .c9-lightning { opacity: 0; }
+.c9-blackout.c9-on { opacity: 1; }
+.c9-lightning.c9-on { opacity: 0.9; }
+.c9-side-eyes .c9-pupil { transform: translateX(1.8px); }
+.c9-boss-portrait.c9-caught { animation: c9-caught 0.6s ease-out; }
+@keyframes c9-caught { 40% { filter: drop-shadow(0 0 8px #f2c14e); } }
+.c9-relit .glow-pulse { animation-duration: 0.2s; }
+.c9-crow.c9-flapping .c9-crow-wing { transform-box: fill-box; transform-origin: 10% 60%; animation: c9-flap 0.18s ease-in-out infinite alternate; }
+@keyframes c9-flap { to { transform: rotate(-35deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .c9-flame, .c9-lumignon .c9-hover, .c9-wing { animation: none; }
+}
+
+/* Salle 6 : le halo de la porte, allumé quand le dernier saut est possible. */
+.c9-door-glow { opacity: 0; transition: opacity 0.15s; pointer-events: none; }
+.c9-door-glow.c9-in-reach { opacity: 1; }

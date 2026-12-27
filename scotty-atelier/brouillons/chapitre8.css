@@ -1,0 +1,140 @@
+/* Chapitre 8 : les toits. Styles propres aux salles du chapitre. */
+
+/* ---------- Animations communes ---------- */
+
+/* Les effets de décor ne captent jamais un toucher. */
+.c8-countdown, .c8-smoke, .c8-wind, .c8-lumignon, .c8-rain, .c8-soot, .c8-trail, .c8-wind-band, .c8-slash { pointer-events: none; }
+
+.c8-pop { animation: c8-pop 0.35s ease-out; transform-box: fill-box; transform-origin: center; }
+@keyframes c8-pop { from { transform: scale(1.5); opacity: 0.4; } to { transform: scale(1); opacity: 1; } }
+
+/* Fumée des cheminées : des bouffées qui montent, grossissent et s'effacent en penchant avec le vent. */
+.c8-puff { transform-box: fill-box; transform-origin: center; animation: c8-puff 3.6s ease-out infinite; opacity: 0; }
+@keyframes c8-puff {
+  0% { transform: translate(0, 0) scale(0.5); opacity: 0; }
+  15% { opacity: 0.45; }
+  100% { transform: translate(22px, -46px) scale(2.2); opacity: 0; }
+}
+/* La fumée qui monte à contre-vent (salle de Suie). */
+.c8-smoke.against .c8-puff { animation-name: c8-puff-against; animation-duration: 1.2s; }
+@keyframes c8-puff-against {
+  0% { transform: translate(0, 0) scale(0.6); opacity: 0; }
+  20% { opacity: 0.85; }
+  100% { transform: translate(-16px, -30px) scale(1.6); opacity: 0; }
+}
+.c8-smoke.stopped .c8-puff { animation: none; opacity: 0; }
+
+/* Girouettes, fanions, écharpe : le vent. */
+.c8-flag { transform-box: fill-box; transform-origin: 0 50%; animation: c8-flag 1.2s ease-in-out infinite alternate; }
+@keyframes c8-flag { to { transform: scaleX(0.75) skewY(6deg); } }
+.c8-vane { transform-box: fill-box; transform-origin: 50% 100%; animation: c8-vane 5s ease-in-out infinite; }
+@keyframes c8-vane { 0%, 100% { transform: scaleX(1); } 45% { transform: scaleX(1); } 50% { transform: scaleX(-1); } 95% { transform: scaleX(-1); } }
+.c8-scarf { transform-box: fill-box; transform-origin: 0 50%; animation: c8-flag 0.6s ease-in-out infinite alternate; }
+.c8-far-window { animation: twinkle 6s ease-in-out infinite; }
+
+/* Plume-Noire : il bat des ailes, il ricane en se dandinant. */
+.c8-crow-body { transform-box: fill-box; transform-origin: 50% 100%; }
+.c8-wing { transform-box: fill-box; transform-origin: 10% 70%; }
+.c8-crow.c8-flap .c8-wing { animation: c8-flap 0.22s ease-in-out infinite alternate; }
+@keyframes c8-flap { to { transform: rotate(-28deg) scaleY(0.7); } }
+.c8-crow.c8-sneer .c8-crow-body { animation: c8-sneer 0.5s ease-in-out 2; }
+@keyframes c8-sneer { 30% { transform: rotate(-8deg); } 70% { transform: rotate(6deg); } }
+
+/* Suie la chauve-souris. */
+.c8-batwing { transform-box: fill-box; }
+.c8-batwing.left { transform-origin: 100% 50%; }
+.c8-batwing.right { transform-origin: 0 50%; }
+.c8-bat.c8-flying .c8-batwing { animation: c8-batflap 0.16s ease-in-out infinite alternate; }
+@keyframes c8-batflap { to { transform: scaleY(0.4); } }
+
+/* Lumignon. */
+.c8-hover { animation: c8-hover 1.6s ease-in-out infinite; }
+.c8-fly-wing { transform-box: fill-box; transform-origin: center bottom; animation: c8-fly-wing 0.18s ease-in-out infinite alternate; }
+@keyframes c8-hover { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(0, -3px); } }
+@keyframes c8-fly-wing { from { transform: scaleY(1); } to { transform: scaleY(0.45); } }
+
+/* Scotty se cogne. */
+.cat.c8-bonk { animation: c8-bonk 0.5s ease-in-out; }
+@keyframes c8-bonk { 30% { filter: brightness(1.8); } 100% { filter: none; } }
+
+/* ---------- Salle 1 : la lucarne ---------- */
+
+.c8-sash { transform-box: fill-box; transform-origin: 50% 0; }
+.c8-wind { transition: opacity 0.3s; opacity: 0; }
+.c8-loose path { animation: c8-loose 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes c8-loose { 0%, 80%, 100% { transform: rotate(0); } 85% { transform: rotate(-6deg); } 92% { transform: rotate(4deg); } }
+
+/* ---------- Salle 2 : les cheminées couchées ---------- */
+
+.c8-rush-piece { touch-action: none; }
+
+/* ---------- Salle 3 : la course ---------- */
+
+.c8-jump-row { width: min(100%, 360px); flex-wrap: nowrap; }
+.c8-jump { flex: 1; padding: 18px 8px; font-size: 16px; }
+.c8-jump.big { background: linear-gradient(#5a4a86, #3e3366); }
+.c8-sheet { transform-box: fill-box; transform-origin: 50% 0; animation: c8-sheet 1.4s ease-in-out infinite alternate; }
+@keyframes c8-sheet { to { transform: skewX(-6deg); } }
+
+/* ---------- Salle 4 : le cerf-volant ---------- */
+
+.c8-streak { animation: c8-streak 0.9s linear infinite; }
+.c8-streak.slow { animation-duration: 1.4s; }
+@keyframes c8-streak { to { stroke-dashoffset: 72; } }
+.c8-vane-turn { transform-box: fill-box; transform-origin: 50% 100%; transition: transform 0.5s ease-in-out; }
+.c8-kite-tail { animation: c8-flag 0.5s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 0; }
+.c8-kite.c8-kite-drooping > path:first-child { fill: #8a3a3a; }
+.c8-key-swing { transform-box: fill-box; transform-origin: 50% 0; animation: c8-swing 2s ease-in-out infinite alternate; }
+@keyframes c8-swing { from { transform: rotate(-10deg); } to { transform: rotate(10deg); } }
+
+/* ---------- Salle 5 : les cordes à linge ---------- */
+
+.c8-hook { touch-action: none; }
+.c8-hook.c8-grabbed { filter: drop-shadow(0 0 5px #f2c14e); }
+.c8-cloth { pointer-events: none; }
+.c8-cloth > path { transform-box: fill-box; transform-origin: 50% 0; }
+.c8-cloth.c8-flutter > path { animation: c8-flutter 0.4s ease-in-out infinite alternate; }
+@keyframes c8-flutter { from { transform: skewX(-12deg); } to { transform: skewX(12deg); } }
+
+/* ---------- Salle 6 : Suie ---------- */
+
+.c8-rope-end { touch-action: none; }
+.c8-rope-end.c8-dim { opacity: 0.35; }
+.c8-rope-end.c8-tug > circle:nth-child(2) { animation: c8-tug 0.18s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+@keyframes c8-tug { to { transform: translateY(5px) scale(1.2); } }
+.cat.c8-sooty { filter: brightness(0.3) saturate(0); transition: filter 0.3s; }
+.c8-soot { animation: c8-soot 1.8s ease-out forwards; }
+@keyframes c8-soot { from { opacity: 0.95; transform: scale(0.6); } to { opacity: 0; transform: scale(1.6) translateY(-20px); } }
+.c8-soot { transform-box: fill-box; transform-origin: center; }
+
+/* ---------- Salle 7 : les tuiles volantes ---------- */
+
+.c8-flying-tile, .c8-halves { pointer-events: none; }
+.c8-slash-fade { animation: c8-slash-fade 0.3s ease-out forwards; }
+@keyframes c8-slash-fade { from { opacity: 0.9; } to { opacity: 0; } }
+.c8-half { transform-box: fill-box; animation: c8-fall-left 0.7s ease-in forwards; }
+.c8-half.right { animation-name: c8-fall-right; }
+@keyframes c8-fall-left { to { transform: translate(-14px, 40px) rotate(-60deg); opacity: 0; } }
+@keyframes c8-fall-right { to { transform: translate(14px, 40px) rotate(60deg); opacity: 0; } }
+
+/* ---------- Salle 8 : les lanternes ---------- */
+
+.c8-lantern { pointer-events: none; }
+.c8-lantern.c8-lit > ellipse:first-of-type { filter: brightness(1.35); }
+.c8-all-lit .c8-lantern { filter: drop-shadow(0 0 6px #fff7c0); }
+.c8-empty-cell { fill: #f2c14e; opacity: 0.0; animation: c8-empty 0.4s ease-in-out 4 alternate; pointer-events: none; }
+@keyframes c8-empty { to { opacity: 0.55; } }
+
+/* ---------- Salle 9 : les pigeons ---------- */
+
+.c8-pigeon { pointer-events: none; }
+.c8-pigeon-body { transform-box: fill-box; transform-origin: 50% 100%; animation: c8-peck 2.4s ease-in-out infinite; }
+@keyframes c8-peck { 0%, 70%, 100% { transform: rotate(0); } 80% { transform: rotate(-14deg); } }
+.c8-pigeon-wing { transform-box: fill-box; transform-origin: 0 50%; }
+.c8-pigeon.c8-pigeon-flying .c8-pigeon-wing { animation: c8-flap 0.12s ease-in-out infinite alternate; }
+.c8-door-flash { animation: c8-door-flash 0.6s ease-out; }
+@keyframes c8-door-flash { 30% { opacity: 0.8; } 100% { opacity: 0; } }
+
+/* ---------- Salle 10 : Plume-Noire ---------- */
+
+#scene .c8-crow { pointer-events: auto; }

@@ -73,8 +73,23 @@ Game.registerAdventure({
       intro: 'La fumée violette vient d’un laboratoire plein de fioles qui bouillonnent toutes seules.\n\nPenché sur un chaudron, un vieux crapaud à lunettes : Maître Grimoald, l’alchimiste du Baron. C’est lui qui prépare les tisanes qui font dormir le Baron jusqu’à midi.\n\n« Pas touche à mes potions ! » coasse-t-il. Pépite renifle une fiole et éternue des bulles roses.',
       outro: 'Grimoald a bu sa propre potion : le voilà têtard, faisant des bulles vexées dans un bocal. Par la lucarne, Scotty voit les toits du château luire sous la lune. Quelque part là-haut, on entend un tic-tac : l’horloge est tout près.',
     },
-    { id: 'c8', title: 'Les toits', intro: '', outro: '' },
-    { id: 'c9', title: 'La galerie des portraits', intro: '', outro: '' },
-    { id: 'c10', title: 'La chambre du Baron', intro: '', outro: '' },
+    {
+      id: 'c8',
+      title: 'Les toits',
+      intro: 'Par la lucarne, Scotty se hisse sur les toits. La lune est énorme, le vent siffle entre les cheminées, et le tic-tac de l’horloge semble venir de partout à la fois.\n\nSur une girouette, une silhouette noire ricane : Plume-Noire ! « Tu cherches quelque chose, le chat ? Attrape-moi d’abord ! »\n\nDans une cheminée, une petite voix tousse : quelqu’un est coincé là-dedans.',
+      outro: 'Plume-Noire s’envole en lâchant une fausse clé, vexé. Suie la chauve-souris montre une verrière à Scotty : « Le tic-tac vient d’en bas, de la galerie des portraits. » Scotty se glisse par la verrière.',
+    },
+    {
+      id: 'c9',
+      title: 'La galerie des portraits',
+      intro: 'La galerie des portraits est longue, sombre et silencieuse. Des dizaines d’ancêtres du Baron fixent Scotty depuis leurs cadres dorés… et leurs yeux bougent.\n\nDans un petit tableau, une chatte en robe de bal bâille : « Dame Moustache, pour vous servir. Il y a longtemps qu’un chat n’était pas venu me voir. »\n\nTout au bout, une plume noire dépasse d’un cadre.',
+      outro: 'Démasqué, Plume-Noire jaillit du tableau et file par une porte entrebâillée. Dame Moustache soupire : « Il va chez le Baron. Faites vite, le jour ne va plus tarder. » Derrière la porte, un ronflement énorme fait trembler les rideaux.',
+    },
+    {
+      id: 'c10',
+      title: 'La chambre du Baron',
+      intro: 'La chambre du Baron Ronchon : un lit immense, des rideaux de velours, et le Baron lui-même, bonnet de nuit sur la tête, qui ronfle comme une forge.\n\nSur la table de chevet, l’horloge magique est arrêtée sur minuit. Il faut la remonter et l’emporter sans réveiller personne.\n\nPépite chuchote : « Et surtout, pas un bruit. »',
+      outro: 'Le premier rayon de soleil entre par la fenêtre. Le Baron s’étire, ouvre un œil… et sourit : « Tiens, j’ai très bien dormi. » Scotty salue de son chapeau et rapporte l’horloge au village, avec Pépite, Lumignon, Boulon et tous les autres.',
+    },
   ],
 });

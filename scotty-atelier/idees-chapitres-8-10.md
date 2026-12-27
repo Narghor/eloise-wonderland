@@ -8,11 +8,11 @@ Pour varier, aucune de ces salles ne reprend une mécanique déjà utilisée dan
 
 ## Le fil de l'histoire
 
-La fin du jeu parle d'un rouage manquant et d'une plume noire. Plume-Noire, le corbeau bibliothécaire du chapitre 3, est le complice : il aime ce qui brille et a volé le rouage de l'horloge pour son nid. Le Baron, lui, n'est pas méchant : il est juste très fatigué.
+La fin du jeu, déjà écrite et publiée, dit qu'au lever du soleil « il manque un rouage… et une plume noire est restée accrochée à sa place » : c'est la porte ouverte vers une deuxième aventure. Donc Plume-Noire, le corbeau bibliothécaire du chapitre 3, nargue Scotty sur les toits et dans la galerie mais s'échappe toujours ; le dernier boss est le Baron somnambule ; le rouage manquant reste le mystère de la fin. Le Baron n'est pas méchant : il est juste très fatigué. (Fil adapté le 2026-12-27 ; introductions et conclusions écrites dans adventure.js.)
 
 - **Chapitre 8, Les toits** : Scotty court sur les toits sous la lune, Plume-Noire le nargue de cheminée en cheminée. Nouvelle alliée : Suie, une chauve-souris ramoneuse, qui voit dans le noir.
 - **Chapitre 9, La galerie des portraits** : les ancêtres du Baron suivent Scotty des yeux. Dans un tableau, Dame Moustache, la chatte de l'arrière-grand-mère du Baron, lui chuchote des secrets.
-- **Chapitre 10, La chambre du Baron** : le Baron ronfle, l'horloge est là, mais il lui manque son rouage. Il faut le reprendre à Plume-Noire, sans réveiller personne. Au lever du soleil, le Baron se réveille… et découvre qu'il a très bien dormi.
+- **Chapitre 10, La chambre du Baron** : le Baron ronfle, l'horloge est arrêtée sur minuit sur sa table de chevet. Il faut la remonter et l'emporter sans réveiller personne. Au lever du soleil, le Baron se réveille… et découvre qu'il a très bien dormi.
 
 ## Chapitre 8, Les toits
 
@@ -54,10 +54,10 @@ La fin du jeu parle d'un rouage manquant et d'une plume noire. Plume-Noire, le c
 | 4 | Le solitaire des boutons | réflexion | 3 | Les boutons dorés de la veste du Baron, sur un petit plateau en croix : sauter un bouton par-dessus un autre pour le retirer, jusqu'à n'en garder qu'un. Petit plateau, annulation : on tâtonne. |
 | 5 | La boîte à musique | mini-jeu | 2 | La berceuse du Baron s'est déréglée : remettre les picots sur le cylindre pour rejouer l'air qu'on entend. On écoute, on essaie, chaque note se voit. |
 | 6 | L'oreiller | capteur | 2 | Glisser la clé sous l'oreiller sans le faire bouger : incliner doucement le téléphone (ou maintenir le doigt) pour garder la bulle d'équilibre au centre. |
-| 7 | Le nid de Plume-Noire | devinette | 3 | Sur le baldaquin, le nid du corbeau, plein d'objets brillants. Retrouver le rouage parmi les leurres grâce à ce qu'on sait de lui (il n'a pas de dents, l'horloge en a). Recherche d'objet, avec le doigt qui fouille. |
+| 7 | Le nid de Plume-Noire | devinette | 3 | Sur le baldaquin, le nid du corbeau, plein d'objets brillants. Retrouver la clé de l'horloge parmi les leurres grâce à ce qu'on sait d'elle (indices dans la chambre). Recherche d'objet, avec le doigt qui fouille. |
 | 8 | Les aiguilles | réflexion | 3 | Remettre l'horloge à l'heure : chaque indice de la chambre (ombre du cadran solaire sur le tapis, bougie à moitié fondue, coq qui attend sur le rebord) donne une partie de l'heure. Observation, pas de calcul. |
 | 9 | Le dernier ressort | mini-jeu | 2 | Remonter l'horloge : tourner la clé au bon rythme (ni trop vite, ni trop lent), comme le crochetage mais en continu. |
-| 10 | L'aube | boss | 3 | Plume-Noire revient chercher son rouage : un boss en trois phases qui reprend en plus dur une mécanique de chaque chapitre des toits, de la galerie et de la chambre (le bonneteau, les différences, les ronflements). À la fin, Scotty lui offre une cuillère brillante en échange : le corbeau accepte, le soleil se lève. |
+| 10 | L'aube | boss | 3 | Le Baron somnambule se lève et garde son horloge en dormant : un boss en trois phases qui reprend en plus dur une mécanique des toits, de la galerie et de la chambre (suivre des yeux, repérer un changement, avancer au rythme des ronflements). À la fin, l'horloge sonne et le soleil se lève. |
 
 ## Ce que j'aimerais que tu me dises
 

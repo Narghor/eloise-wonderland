@@ -19,7 +19,7 @@ public/scotty/                  le jeu publié, à l'adresse /scotty/ du site
 
 scotty-atelier/                 jamais publié
   a-publier/                    chapitres écrits et testés, en attente de publication (vide : les chapitres 3 à 5 sont publiés depuis le 2026-12-27)
-  brouillons/                   chapitres 6 et 7, joués jusqu'à la victoire par play_c6 et play_c7, pas encore essayés par la joueuse
+  brouillons/                   chapitres 6 à 10, joués jusqu'à la victoire par leur play_cN, pas encore essayés par la joueuse
   tous-les-niveaux.html         page de test : le jeu avec tous les chapitres, toutes les salles ouvertes
   tests/                        scripts de test dans Edge headless
 ```
@@ -79,7 +79,7 @@ Edge : `C:/Program Files (x86)/Microsoft/EdgeCore/159.0.4402.78/msedge.exe`. Tou
 | script | rôle |
 |---|---|
 | `play.mjs` | joue chaque salle des chapitres 1 à 3 jusqu'à la victoire |
-| `play_c4.mjs` à `play_c7.mjs` | pareil pour les chapitres 4 à 7 |
+| `play_c4.mjs` à `play_c10.mjs` | pareil pour les chapitres 4 à 10 |
 | `real_c5.mjs` | vraie souris dans la salle des pattes (chapitre 5) |
 | `shoot.mjs` | ouvre des salles, relève les erreurs JavaScript, fait une capture par salle (format téléphone) |
 | `shoot_pc.mjs` | pareil en format ordinateur |
