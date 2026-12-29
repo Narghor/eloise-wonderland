@@ -270,11 +270,11 @@ class FairGame {
       ['tuto:first', s.stats.handTickets === 0 ? step('.fair-mini', 'Touche ce ticket pour l’acheter, puis gratte-le.') : null],
       ['tuto:golden', step('.fair-mini.is-golden', 'Un ticket doré ! Il paie 4 fois plus, et aucun pickpocket ne s’y cache. Gratte-le toi-même.')],
       ['tuto:robot', step('.fair-robot', 'Ton robot gratte des tickets à côté de toi, seulement pendant que tu joues. Il les paie avec tes confettis, et il ne voit pas les pickpockets.')],
-      ['tuto:broom', step('.fair-broom-button.is-lit', 'Plus de quoi acheter un ticket ? Balaie les confettis tombés par terre : c’est lent, mais ça repart.', BROOM_SVG)],
+      ['tuto:broom', step('.fair-broom-button.is-lit', 'Plus de quoi acheter un ticket ? Balaie les confettis tombés par terre jusqu’à pouvoir en racheter un.', BROOM_SVG)],
       ['tuto:shop', step('.fair-shop-button.is-lit', 'La boutique s’allume : tu peux acheter de quoi améliorer ta fête.')],
-      ['tuto:gauge', step('.fair-gauge', 'Chaque ticket gratté remplit cette jauge. Pleine, elle te donne un ticket doré.')],
+      ['tuto:gauge', step('.fair-gauge', 'Chaque ticket acheté et gratté, par toi ou par ton robot, remplit cette jauge. Pleine, elle te donne un ticket doré.')],
       ['tuto:stand', step('.fair-mini.is-mult', 'Nouveau stand ! Chacun a son ticket et sa règle, écrite en haut du ticket.')],
-      ['tuto:season', step('.fair-season-row', 'Tes trois stands sont ouverts. Continue de construire : quand la barre est pleine, termine la saison pour gagner des étoiles. Tout recommence, en mieux.')],
+      ['tuto:season', step('.fair-season-row', 'Tes trois stands sont ouverts. Continue d’acheter stands et améliorations : quand la barre est pleine, tu peux terminer la saison. Tes confettis, stands, robot et améliorations repartent de zéro, et tu gagnes des étoiles.')],
       ['tuto:talents', step('.fair-season-row .fair-chip', 'Tes étoiles achètent des talents. Eux restent d’une saison à l’autre.')],
     ];
   }
@@ -308,11 +308,17 @@ class FairGame {
     return el('section', { class: 'fair-ticket-row' }, el('h2', { text: title }), row);
   }
 
-  /** The broom, once the purse has run dry a first time; it lights up when no ticket can be bought. */
+  /** True when no ticket can be bought and none waits: the only moment the broom comes out. */
+  private isBroke(): boolean {
+    const s = this.state;
+    return s.coins < cheapestTicket(s) && !s.current && s.golden.length === 0;
+  }
+
+  /** The broom, only while no ticket can be bought: a way out, never a way to earn. */
   private broomButton(): HTMLElement[] {
     const s = this.state;
-    if (!hasSeen(s, 'broom')) return [];
-    const broke = s.coins < cheapestTicket(s) && !s.current && s.golden.length === 0;
+    if (!hasSeen(s, 'broom') || !this.isBroke()) return [];
+    const broke = true;
     const icon = el('span', { class: 'fair-broom-icon', 'aria-hidden': 'true' });
     icon.innerHTML = BROOM_SVG;
     const button = el('button', { class: `fair-broom-button${broke ? ' is-lit' : ''}`, type: 'button' }, icon, 'Balayer');
@@ -328,8 +334,9 @@ class FairGame {
     this.ticketView = null;
     this.sceneUpdate = null;
     this.robotSays = null;
+    if (!this.isBroke()) return this.showFair();
     let swept = 0;
-    const count = el('p', { class: 'fair-result' }, 'Balaie les confettis vers le seau');
+    const count = el('p', { class: 'fair-result' }, 'Pousse les tas dans le seau');
     const back = el('button', { class: 'fair-button is-quiet', type: 'button', text: 'Retour à la fête' });
     back.addEventListener('click', () => this.showFair());
     this.sweepView = new SweepView(() => {
@@ -337,11 +344,19 @@ class FairGame {
       this.save();
       this.refreshBalance();
       count.replaceChildren(el('b', { text: `+${swept}` }), CURRENCY);
+      // Enough for a ticket: the chore is over.
+      if (this.state.coins >= cheapestTicket(this.state)) {
+        this.sweepView?.destroy();
+        count.replaceChildren('Assez pour un ticket !');
+        window.setTimeout(() => {
+          if (this.body.dataset.view === 'sweep') this.showFair();
+        }, 900);
+      }
     });
     this.body.dataset.view = 'sweep';
     this.body.replaceChildren(this.sweepView.element, count, el('div', { class: 'fair-actions' }, back));
     this.body.scrollTop = 0;
-    this.tutorial([['tuto:sweep', { target: this.sweepView.element, text: 'Pousse les tas de confettis dans le seau avec ton doigt. Un confetti par tas.' }]]);
+    this.tutorial([['tuto:sweep', { target: this.sweepView.element, text: 'Pousse les tas de confettis jusque dans le seau avec ton doigt. Un confetti par tas. Dès que tu as de quoi acheter un ticket, la corvée s’arrête.' }]]);
   }
 
   /** The shop's button, once there is something in it; it lights up when something can be bought. */
@@ -528,7 +543,7 @@ class FairGame {
         toss.hidden = true;
         this.offerNext(again, ticket.stand, ticket.golden);
         if (paid) this.goldenWon(paid.golden);
-        if (s.stats.handTickets === 1) this.tutorial([['tuto:again', { target: again, text: 'Bravo ! Rachète un ticket, ou retourne à la fête.' }]]);
+        if (s.stats.handTickets === 1) this.tutorial([['tuto:again', { target: again, text: 'Rachète un ticket du même stand, ou retourne à la fête.' }]]);
         return paid;
       },
     });
@@ -536,7 +551,7 @@ class FairGame {
     const card = this.ticketView.card;
     this.tutorial([
       ['tuto:scratch', first ? { target: card, text: 'Gratte avec ton doigt. Trois symboles pareils : tu gagnes leur lot, indiqué en bas du ticket.' } : null],
-      ['tuto:pickpocket', !first && !ticket.golden ? { target: toss, text: 'Méfie-toi de lui : découvert en entier, il vole des confettis. Dès que tu vois son chapeau sombre, jette le ticket à la poubelle.', image: PICKPOCKET_SVG } : null],
+      ['tuto:pickpocket', !first && !ticket.golden ? { target: toss, text: 'Méfie-toi de lui : si tu grattes assez sa case pour qu’elle s’ouvre, il te vole des confettis. Dès qu’un bout de son chapeau sombre apparaît, arrête et jette le ticket à la poubelle.', image: PICKPOCKET_SVG } : null],
       ['tuto:mult', ticket.stand === 'mult' ? { target: card, text: 'Additionne les six lots : la médaille du bas multiplie le total.' } : null],
       ['tuto:train', ticket.stand === 'train' ? { target: card, text: 'Gratte les wagons dans l’ordre. Encaisse quand tu veux : un fantôme prend toute la cagnotte.' } : null],
     ]);

@@ -166,15 +166,21 @@ export const ROBOT = {
 // THE BROOM: what is left when the purse is empty
 // -----------------------------------------------
 
-/** Confettis lie on the ground in piles; swept with a finger into the bucket, each pays `coinsPerPile`. About 10 in 15 s. */
+/**
+ * Confettis lie on the ground in piles, far from the bucket. A pile follows the finger that pushes it, and pays
+ * `coinsPerPile` only once pushed into the bucket: tapping at random gets nothing. The broom is there only while
+ * no ticket can be bought, and stops as soon as one can: a way out, never a way to earn.
+ */
 export const SWEEP = {
   coinsPerPile: 1,
-  /** Distance the finger must travel over a pile, in CSS pixels, to sweep it. */
-  sweepPx: 130,
-  pileRadius: 36,
-  maxPiles: 7,
+  pileRadius: 34,
+  /** How much of the finger's movement a pile follows while it is pushed. */
+  push: 0.85,
+  /** A pile whose centre comes this close to the bucket's mouth falls in. */
+  bucketRadius: 42,
+  maxPiles: 5,
   /** A new pile falls this often while there is room. */
-  spawnMs: 600,
+  spawnMs: 900,
 };
 
 // -----------------------------------------------
@@ -196,7 +202,7 @@ export interface UpgradeConfig {
 
 export const UPGRADES: Record<UpgradeId, UpgradeConfig> = {
   scraper: { name: 'Grattoir', text: 'Gratte plus large', maxLevel: 7, basePrice: 25, growth: 1.9 },
-  luck: { name: 'Chance', text: 'Plus de tickets gagnants', maxLevel: 8, basePrice: 60, growth: 1.75 },
+  luck: { name: 'Chance', text: 'De meilleures chances sur tous les tickets', maxLevel: 8, basePrice: 60, growth: 1.75 },
   gains: { name: 'Gains', text: '+15 % sur tous les lots', maxLevel: 12, basePrice: 60, growth: 1.8 },
   robots: { name: 'Robots', text: 'Le robot gratte plus vite', maxLevel: 8, basePrice: 90, growth: 1.8 },
 };
@@ -232,8 +238,8 @@ export const BRANCH_NAMES: Record<TalentBranch, string> = { hand: 'Main', machin
 export const TALENTS: Record<TalentId, TalentConfig> = {
   lynx: { branch: 'machines', name: 'Œil de lynx', text: 'Ton robot repère les pickpockets et jette ces tickets avant qu’ils ne volent.', cost: 2 },
   earlyRobot: { branch: 'machines', name: 'Robot fidèle', text: 'Chaque saison commence avec le robot déjà installé au Trio.', cost: 1 },
-  hotStreak: { branch: 'hand', name: 'Série chaude', text: 'Chaque ticket gagnant gratté à la main d’affilée paie 20 % de plus au suivant, jusqu’à +100 %. Un ticket perdant remet la série à zéro.', cost: 2 },
-  spark: { branch: 'hand', name: 'Étincelle', text: 'Parfois, une case s’illumine en s’ouvrant : le ticket paie double.', cost: 1 },
+  hotStreak: { branch: 'hand', name: 'Série chaude', text: 'Chaque ticket qui te rapporte quelque chose fait gagner 20 % de plus au suivant, jusqu’à +100 %. Un ticket qui ne rapporte rien (perdu, jeté ou volé) remet la série à zéro.', cost: 2 },
+  spark: { branch: 'hand', name: 'Étincelle', text: 'Parfois, une case s’illumine en s’ouvrant : le gain du ticket est doublé.', cost: 1 },
   secondChance: { branch: 'luck', name: 'Seconde chance', text: 'Au Train Fantôme, le premier fantôme de chaque ticket est chassé au lieu de tout prendre.', cost: 2 },
 };
 

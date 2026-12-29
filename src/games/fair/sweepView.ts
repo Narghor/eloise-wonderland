@@ -5,13 +5,12 @@ import { playPile, scratchNoise, stopScratchNoise } from './sound';
 // -----------------------------------------------
 // THE BROOM: sweeping the confettis left on the ground into the bucket
 // -----------------------------------------------
-// Piles of confettis fall on the ground; the finger moving over a pile sweeps it a little, and a pile swept far
-// enough slides into the bucket and pays (SWEEP in config.ts). Slow on purpose: about 10 confettis in 15 seconds.
+// Piles of confettis fall on the ground, far from the bucket; a pile follows the finger that pushes it and pays only
+// once it falls into the bucket (SWEEP in config.ts). Tapping at random only makes the piles shiver.
 
 interface Pile {
   x: number;
   y: number;
-  swept: number;
   node: HTMLElement;
   gone: boolean;
 }
@@ -55,8 +54,9 @@ export class SweepView {
     const height = this.ground.clientHeight;
     if (width === 0 || this.piles.filter((p) => !p.gone).length >= SWEEP.maxPiles) return;
     const r = SWEEP.pileRadius;
+    // In the upper half of the ground: each pile has a way to go before the bucket.
     const x = r + Math.random() * (width - 2 * r);
-    const y = r + Math.random() * (height * 0.72 - 2 * r);
+    const y = r + Math.random() * (height * 0.45 - r);
     const node = el('span', { class: 'fair-pile', 'aria-hidden': 'true' });
     let dots = '';
     for (let i = 0; i < 16; i++) {
@@ -69,7 +69,7 @@ export class SweepView {
     node.style.left = `${x}px`;
     node.style.top = `${y}px`;
     this.ground.append(node);
-    this.piles.push({ x, y, swept: 0, node, gone: false });
+    this.piles.push({ x, y, node, gone: false });
   }
 
   private readonly onDown = (event: PointerEvent): void => {
@@ -85,16 +85,17 @@ export class SweepView {
     const point = this.toGround(event);
     const length = Math.hypot(point.x - this.last.x, point.y - this.last.y);
     if (length > 0) scratchNoise(length * 0.6);
+    const width = this.ground.clientWidth;
+    const height = this.ground.clientHeight;
+    const mouth = this.bucketMouth();
     for (const pile of this.piles) {
-      if (pile.gone || Math.hypot(point.x - pile.x, point.y - pile.y) > SWEEP.pileRadius) continue;
-      pile.swept += length;
-      // The pile is pushed a little along the stroke and shrinks as it is swept.
-      pile.x += (point.x - this.last.x) * 0.25;
-      pile.y += (point.y - this.last.y) * 0.25;
+      // Pushed from behind: the pile under the finger moves the way the finger goes, and stays on the ground.
+      if (pile.gone || Math.hypot(this.last.x - pile.x, this.last.y - pile.y) > SWEEP.pileRadius) continue;
+      pile.x = clamp(pile.x + (point.x - this.last.x) * SWEEP.push, 0, width);
+      pile.y = clamp(pile.y + (point.y - this.last.y) * SWEEP.push, 0, height);
       pile.node.style.left = `${pile.x}px`;
       pile.node.style.top = `${pile.y}px`;
-      pile.node.style.setProperty('--left', String(Math.max(0.35, 1 - pile.swept / SWEEP.sweepPx)));
-      if (pile.swept >= SWEEP.sweepPx) this.collect(pile);
+      if (Math.hypot(pile.x - mouth.x, pile.y - mouth.y) <= SWEEP.bucketRadius) this.collect(pile);
     }
     this.last = point;
   };
@@ -106,6 +107,11 @@ export class SweepView {
     stopScratchNoise();
   };
 
+  /** The middle of the bucket's opening, where a pile falls in. */
+  private bucketMouth(): { x: number; y: number } {
+    return { x: this.bucket.offsetLeft + this.bucket.offsetWidth / 2, y: this.bucket.offsetTop + this.bucket.offsetHeight / 3 };
+  }
+
   private toGround(event: PointerEvent): { x: number; y: number } {
     const box = this.ground.getBoundingClientRect();
     return { x: event.clientX - box.left, y: event.clientY - box.top };
@@ -114,11 +120,10 @@ export class SweepView {
   /** A pile swept far enough slides into the bucket and pays. */
   private collect(pile: Pile): void {
     pile.gone = true;
-    const bucketX = this.bucket.offsetLeft + this.bucket.offsetWidth / 2;
-    const bucketY = this.bucket.offsetTop + this.bucket.offsetHeight / 3;
+    const mouth = this.bucketMouth();
     pile.node.classList.add('is-gone');
-    pile.node.style.left = `${bucketX}px`;
-    pile.node.style.top = `${bucketY}px`;
+    pile.node.style.left = `${mouth.x}px`;
+    pile.node.style.top = `${mouth.y}px`;
     this.timers.push(window.setTimeout(() => pile.node.remove(), 400));
     this.piles = this.piles.filter((p) => !p.gone || p === pile);
     playPile();
@@ -128,4 +133,8 @@ export class SweepView {
     this.bucket.classList.add('is-filled');
     this.onPile();
   }
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
 }
