@@ -2,17 +2,15 @@ import './fair.css';
 import { el, topBar } from '../../dom';
 import { muteButton } from '../casino/fx';
 import { isPlayerAway } from '../../wakeLock';
-import { CURRENCY, GAME_TITLE, NEW_VISIT_AFTER_MS, ROBOT, SEASON, STANDS, UPGRADES, UPGRADE_IDS, type StandId } from './config';
+import { CURRENCY, GAME_TITLE, NEW_VISIT_AFTER_MS, SEASON, STANDS, UPGRADE_IDS, type StandId } from './config';
 import {
-  addJournal, advance, buyRobot, buyTalent, buyTicket, buyUpgrade, canEndSeason, cashTrain, collectRobot, endSeason, freeTicketOffered,
-  moveRobot, newFair, nextStand, nextUpgradePrice, openStand, payCurrent, robotCapacity, robotStockValue, scraperRadius, startGolden,
-  takeFreeTicket, type FairState, type JournalEntry,
+  addJournal, advance, buyRobot, buyTalent, buyTicket, buyUpgrade, canEndSeason, cashTrain, collectRobot, discover, endSeason, freeTicketOffered,
+  hasSeen, markSeen, moveRobot, newFair, openStand, payCurrent, scraperRadius, startGolden, starsFor, takeFreeTicket, type FairState, type JournalEntry,
 } from './logic/state';
 import { isOver } from './logic/tickets';
 import { loadFair, saveFair } from './save';
 import { fairScene, shortName } from './fairScene';
-import { UPGRADE_ICONS } from './symbols';
-import { openSeasonEnd, openSettings, openTalents } from './fairPanels';
+import { affordableCount, openSeasonEnd, openSettings, openShop, openTalents } from './fairPanels';
 import { TicketView } from './ticketView';
 import { Flakes } from './flakes';
 import { playBuy, playCollect, playGolden, stopScratchNoise, wakeSound } from './sound';
@@ -48,8 +46,6 @@ class FairGame {
   private readonly flakes: Flakes;
   private ticketView: TicketView | null = null;
   private sceneUpdate: ((state: FairState) => void) | null = null;
-  private collectButton: HTMLButtonElement | null = null;
-  private robotLine: HTMLElement | null = null;
   private tickTimer = 0;
   private toastTimer = 0;
   private hiddenAt = 0;
@@ -141,7 +137,6 @@ class FairGame {
       return;
     }
     this.sceneUpdate?.(this.state);
-    this.refreshRobotLine();
   }
 
   private readonly onVisibility = (): void => {
@@ -176,15 +171,6 @@ class FairGame {
     this.showFair();
   };
 
-  /** Runs an action; when it did something, plays its sound, saves and shows the fair again. */
-  private act(action: () => boolean, sound: () => void = playBuy): void {
-    wakeSound();
-    if (!action()) return;
-    sound();
-    this.save();
-    this.showFair();
-  }
-
   private toast(text: string, ms = 2600): void {
     this.toastBox.textContent = text;
     this.toastBox.classList.add('is-shown');
@@ -217,190 +203,168 @@ class FairGame {
         this.toast(paid.payout > 0 ? `Ton dernier ticket : +${paid.payout} ${CURRENCY}` : 'Ton dernier ticket était perdant.');
       }
     }
+    if (discover(s).length > 0) this.save();
     this.refreshBalance();
-    const { scene, update } = fairScene(s);
+    const { scene, update } = fairScene(s, () => this.collect());
     this.sceneUpdate = update;
     this.body.dataset.view = 'fair';
     this.body.replaceChildren(
       scene,
-      this.goldenSection(),
-      ...this.pendingSection(),
-      this.robotSection(),
-      this.standsSection(),
-      this.upgradesSection(),
-      this.seasonSection(),
+      ...this.seasonBar(),
+      this.ticketsSection(),
+      ...this.shopButton(),
       ...(import.meta.env.DEV ? [this.devBar()] : []),
     );
     this.body.scrollTop = scroll;
+    this.showTips();
   }
 
-  private goldenSection(): HTMLElement {
+  /** Short sentences told once, at the moment the thing they explain happens. */
+  private showTips(): void {
     const s = this.state;
-    const section = el('section', { class: 'fair-section fair-golden' }, el('h2', { text: `Tickets dorés (${s.golden.length})` }));
-    if (s.golden.length === 0) {
-      section.append(el('p', { class: 'fair-hint', text: s.season.robot ? 'Ton robot remplit la jauge dorée : reviens tout à l’heure.' : 'Un robot remplit la jauge dorée, et chaque jauge pleine donne un ticket doré.' }));
-      return section;
-    }
-    const tray = el('div', { class: 'fair-golden-tray' });
-    for (const ticket of s.golden) {
-      const button = el('button', { class: 'fair-golden-ticket', type: 'button' }, el('b', { text: 'DORÉ' }), el('span', { text: shortName(ticket.stand) }));
-      button.disabled = s.current !== null;
-      button.addEventListener('click', () => {
-        wakeSound();
-        if (startGolden(s, ticket.id)) {
-          this.save();
-          this.showTicket();
-        }
-      });
-      tray.append(button);
-    }
-    section.append(tray);
-    if (s.current) section.append(el('p', { class: 'fair-hint', text: 'Finis d’abord ton ticket en cours.' }));
-    return section;
-  }
-
-  /** The ticket left half scratched, and the free ticket when nothing else is possible. */
-  private pendingSection(): HTMLElement[] {
-    const s = this.state;
-    const parts: HTMLElement[] = [];
-    if (s.current) {
-      const resume = el('button', { class: 'fair-button is-wide', type: 'button', text: `Reprendre ton ticket : ${shortName(s.current.stand)}` });
-      resume.addEventListener('click', () => this.showTicket());
-      parts.push(el('section', { class: 'fair-section' }, resume));
-    }
-    if (freeTicketOffered(s)) {
-      const free = el('button', { class: 'fair-button is-wide', type: 'button', text: 'Ramasser le ticket tombé par terre (gratuit)' });
-      free.addEventListener('click', () => {
-        wakeSound();
-        if (takeFreeTicket(s, Math.random)) {
-          this.save();
-          this.showTicket();
-        }
-      });
-      parts.push(el('section', { class: 'fair-section' }, el('p', { class: 'fair-hint', text: 'Plus assez de confettis ? Quelqu’un a perdu un ticket du Trio.' }), free));
-    }
-    return parts;
-  }
-
-  private robotSection(): HTMLElement {
-    const s = this.state;
-    const robot = s.season.robot;
-    const section = el('section', { class: 'fair-section' }, el('h2', { text: 'Robot' }));
-    this.collectButton = null;
-    this.robotLine = null;
-    if (!robot) {
-      section.append(el('p', { class: 'fair-hint', text: 'Un robot gratte les tickets d’un stand pour toi, même jeu fermé, et remplit la jauge dorée.' }));
-      const buy = el('button', { class: 'fair-buy', type: 'button', text: `Acheter un robot · ${ROBOT.price}` });
-      buy.disabled = s.coins < ROBOT.price;
-      buy.addEventListener('click', () => this.act(() => buyRobot(s, bestStand(s), now())));
-      section.append(buy);
-      return section;
-    }
-    this.robotLine = el('p', { class: 'fair-hint' });
-    this.collectButton = el('button', { class: 'fair-button is-wide', type: 'button' });
-    this.collectButton.addEventListener('click', () => {
-      wakeSound();
-      const earned = collectRobot(s, Math.random);
-      if (earned <= 0) return;
-      playCollect();
+    if (s.season.robot && markSeen(s, 'tip:robot')) {
       this.save();
-      this.toast(`Ton robot a gagné ${earned.toLocaleString('fr-FR')} ${CURRENCY}`);
-      this.showFair();
-    });
-    section.append(this.robotLine, this.collectButton);
-    const moves = el('div', { class: 'fair-row' });
-    for (const stand of s.season.stands) {
-      if (stand === robot.stand) continue;
-      const move = el('button', { class: 'fair-chip', type: 'button', text: `L’envoyer : ${shortName(stand)}` });
-      move.addEventListener('click', () => {
-        const earned = moveRobot(s, stand, Math.random);
-        this.act(() => true, earned > 0 ? playCollect : playBuy);
-        if (earned > 0) this.toast(`Stock encaissé avant le départ : ${earned.toLocaleString('fr-FR')} ${CURRENCY}`);
-      });
-      moves.append(move);
+      this.toast('Ton robot gratte des tickets pour toi, même jeu fermé. Touche sa bulle pour encaisser.', 6000);
+    } else if (s.golden.length > 0 && markSeen(s, 'tip:golden')) {
+      this.save();
+      this.toast('Un ticket doré ! Il paie 4 fois plus, à gratter toi-même.', 6000);
+    } else if (hasSeen(s, 'season') && markSeen(s, 'tip:season')) {
+      this.save();
+      this.toast('Tes trois stands sont ouverts : construis encore, puis termine la saison pour gagner des étoiles.', 7000);
     }
-    if (moves.childElementCount > 0) section.append(moves);
-    this.refreshRobotLine();
-    return section;
   }
 
-  private refreshRobotLine(): void {
-    const robot = this.state.season.robot;
-    if (!robot || !this.robotLine || !this.collectButton) return;
-    const capacity = robotCapacity(this.state);
-    const tickets = Math.floor(robot.stock);
-    const full = robot.stock >= capacity - 0.001;
-    this.robotLine.textContent = `Au stand ${shortName(robot.stand)} : ${tickets} ticket${tickets > 1 ? 's' : ''} grattés sur ${Math.floor(capacity)}${full ? ', stock plein !' : ''}`;
-    const value = robotStockValue(this.state);
-    this.collectButton.textContent = tickets > 0 ? `Encaisser environ ${value.toLocaleString('fr-FR')} ${CURRENCY}` : 'Le robot gratte…';
-    this.collectButton.disabled = tickets === 0;
-    this.collectButton.classList.toggle('is-ready', full);
+  private collect(): void {
+    wakeSound();
+    const earned = collectRobot(this.state, Math.random);
+    if (earned <= 0) return;
+    playCollect();
+    this.save();
+    this.toast(`+${earned.toLocaleString('fr-FR')} ${CURRENCY} grattés par ton robot`);
+    this.showFair();
   }
 
-  private standsSection(): HTMLElement {
+  /** The row of tickets: golden ones first, the one under way, then one per open stand. */
+  private ticketsSection(): HTMLElement {
     const s = this.state;
-    const section = el('section', { class: 'fair-section' }, el('h2', { text: 'Stands' }));
+    const cards: HTMLElement[] = [];
+    if (s.current) {
+      const card = ticketCard(s.current.stand, s.current.golden ? 'is-golden is-current' : 'is-current', 'En cours', () => this.showTicket());
+      cards.push(card);
+    }
+    for (const ticket of s.golden) {
+      cards.push(
+        ticketCard(ticket.stand, 'is-golden', 'Doré', () => {
+          wakeSound();
+          if (startGolden(s, ticket.id)) {
+            this.save();
+            this.showTicket();
+          }
+        }, s.current !== null),
+      );
+    }
+    const free = freeTicketOffered(s);
     for (const stand of s.season.stands) {
       const price = STANDS[stand].ticketPrice;
-      const buy = el('button', { class: 'fair-buy', type: 'button', text: `Un ticket · ${price}` });
-      buy.disabled = s.coins < price || s.current !== null;
-      buy.addEventListener('click', () => this.buyAndScratch(stand));
-      section.append(el('div', { class: 'fair-card' }, el('div', {}, el('strong', { text: STANDS[stand].name }), el('span', { text: STANDS[stand].rule })), buy));
+      if (stand === 'trio' && free) {
+        cards.push(
+          ticketCard(stand, 'is-free', 'Offert', () => {
+            wakeSound();
+            if (takeFreeTicket(s, Math.random)) {
+              this.save();
+              this.showTicket();
+            }
+          }),
+        );
+        continue;
+      }
+      cards.push(ticketCard(stand, '', price.toLocaleString('fr-FR'), () => this.buyAndScratch(stand), s.current !== null || s.coins < price));
     }
-    const next = nextStand(s);
-    if (next) {
-      const price = STANDS[next].openPrice;
-      const open = el('button', { class: 'fair-buy', type: 'button', text: `Ouvrir · ${price.toLocaleString('fr-FR')}` });
-      open.disabled = s.coins < price;
-      open.addEventListener('click', () => this.act(() => openStand(s, next, now())));
-      section.append(el('div', { class: 'fair-card is-locked' }, el('div', {}, el('strong', { text: STANDS[next].name }), el('span', { text: STANDS[next].rule })), open));
-    }
-    return section;
+    const first = s.stats.handTickets === 0 && cards.length === 1;
+    const title = first ? 'Gratte ton premier ticket !' : 'Choisis ton ticket';
+    const row = el('div', { class: `fair-tickets${first ? ' is-first' : ''}` }, ...cards);
+    return el('section', { class: 'fair-ticket-row' }, el('h2', { text: title }), row);
   }
 
-  private upgradesSection(): HTMLElement {
+  /** The shop's button, once there is something in it; it lights up when something can be bought. */
+  private shopButton(): HTMLElement[] {
     const s = this.state;
-    const section = el('section', { class: 'fair-section' }, el('h2', { text: 'Améliorations' }));
-    for (const id of UPGRADE_IDS) {
-      const upgrade = UPGRADES[id];
-      const level = s.season.upgrades[id];
-      const price = nextUpgradePrice(s, id);
-      const buy = el('button', { class: 'fair-buy', type: 'button', text: price === null ? 'Max' : price.toLocaleString('fr-FR') });
-      buy.disabled = price === null || s.coins < price || (id === 'robots' && !s.season.robot);
-      buy.addEventListener('click', () => this.act(() => buyUpgrade(s, id)));
-      const icon = el('span', { class: 'fair-card-icon', 'aria-hidden': 'true' });
-      icon.innerHTML = UPGRADE_ICONS[id];
-      const info = el('div', {}, el('strong', { text: `${upgrade.name} · niveau ${level}/${upgrade.maxLevel}` }), el('span', { text: upgrade.text }));
-      section.append(el('div', { class: 'fair-card has-icon' }, icon, info, buy));
-    }
-    return section;
+    // Nothing but the first ticket on the very first screen: the shop comes after it.
+    const anything = hasSeen(s, 'robot') || UPGRADE_IDS.some((id) => hasSeen(s, `upgrade:${id}`));
+    if (!anything || s.stats.handTickets === 0) return [];
+    const count = affordableCount(s);
+    const button = el('button', { class: `fair-shop-button${count > 0 ? ' is-lit' : ''}`, type: 'button' }, 'Boutique');
+    if (count > 0) button.append(el('span', { class: 'fair-badge', text: String(count) }));
+    button.addEventListener('click', () => {
+      wakeSound();
+      openShop(s, {
+        buyRobot: () => this.buy(() => buyRobot(s, bestStand(s), now())),
+        moveRobot: (stand) => {
+          const earned = moveRobot(s, stand, Math.random);
+          if (earned > 0) this.toast(`+${earned.toLocaleString('fr-FR')} ${CURRENCY} encaissés avant le départ du robot`);
+          this.buy(() => true);
+        },
+        openStand: (stand) => this.buy(() => openStand(s, stand, now())),
+        buyUpgrade: (id) => this.buy(() => buyUpgrade(s, id)),
+      });
+    });
+    return [el('div', { class: 'fair-shop-row' }, button)];
   }
 
-  private seasonSection(): HTMLElement {
+  /** A purchase from the shop: the shop stays open, the fair behind it is drawn again. */
+  private buy(action: () => boolean): void {
+    if (!action()) return;
+    playBuy();
+    this.save();
+    this.showFair();
+  }
+
+  /** The season, once every stand is open: how far the building got, and its end when it may come. */
+  private seasonBar(): HTMLElement[] {
     const s = this.state;
+    if (!hasSeen(s, 'season')) return [];
     const season = s.season;
-    const end = el('button', { class: 'fair-button is-wide', type: 'button', text: 'Terminer la saison' });
-    end.disabled = !canEndSeason(s);
-    end.addEventListener('click', () =>
-      openSeasonEnd(s, () => {
-        const stars = endSeason(s, now());
+    const share = Math.min(1, season.spent / SEASON.spentToEnd);
+    const parts: HTMLElement[] = [];
+    if (canEndSeason(s)) {
+      const end = el('button', { class: 'fair-button is-wide is-ready', type: 'button', text: `Terminer la saison ${season.number} (+${starsFor(season.spent)} ⭐)` });
+      end.addEventListener('click', () =>
+        openSeasonEnd(s, () => {
+          const stars = endSeason(s, now());
+          this.save();
+          playGolden();
+          this.toast(`Saison terminée : +${stars} ⭐. Une nouvelle fête commence !`);
+          this.showFair();
+          if (s.stars > 0) this.openTalents();
+        }),
+      );
+      parts.push(end);
+    } else {
+      const fill = el('span', { class: 'fair-season-fill' });
+      fill.style.transform = `scaleX(${share})`;
+      parts.push(
+        el('div', { class: 'fair-season', 'aria-label': `Saison ${season.number}` },
+          fill,
+          el('span', { class: 'fair-season-text', text: `Saison ${season.number} · ${season.spent.toLocaleString('fr-FR')} / ${SEASON.spentToEnd.toLocaleString('fr-FR')} construits` }),
+        ),
+      );
+    }
+    if (hasSeen(s, 'talents')) {
+      const talents = el('button', { class: 'fair-chip', type: 'button', text: `Talents · ⭐ ${s.stars}` });
+      talents.addEventListener('click', () => this.openTalents());
+      parts.push(el('div', { class: 'fair-row is-center' }, talents));
+    }
+    return [el('div', { class: 'fair-season-row' }, ...parts)];
+  }
+
+  private openTalents(): void {
+    openTalents(this.state, (id) => {
+      if (buyTalent(this.state, id, now())) {
+        playBuy();
         this.save();
-        playGolden();
-        this.toast(`Saison terminée : +${stars} ⭐. Une nouvelle fête commence !`);
         this.showFair();
-        if (s.stars > 0) openTalents(s, (id) => this.act(() => buyTalent(s, id, now())));
-      }),
-    );
-    const talents = el('button', { class: 'fair-chip', type: 'button', text: `Talents · ⭐ ${s.stars}` });
-    talents.addEventListener('click', () => openTalents(s, (id) => this.act(() => buyTalent(s, id, now()))));
-    return el(
-      'section',
-      { class: 'fair-section' },
-      el('h2', { text: `Saison ${season.number}` }),
-      el('p', { class: 'fair-hint', text: `Stands ouverts : ${season.stands.length}/${SEASON.standsToEnd} · construit : ${season.spent.toLocaleString('fr-FR')} / ${SEASON.spentToEnd.toLocaleString('fr-FR')} ${CURRENCY}` }),
-      end,
-      el('div', { class: 'fair-row' }, talents),
-    );
+      }
+    });
   }
 
   private openSettings(): void {
@@ -453,8 +417,6 @@ class FairGame {
     if (!ticket) return this.showFair();
     this.ticketView?.destroy();
     this.sceneUpdate = null;
-    this.collectButton = null;
-    this.robotLine = null;
     this.refreshBalance();
     const result = el('p', { class: 'fair-result', 'aria-live': 'polite' }, 'Gratte le ticket avec ton doigt !');
     const back = el('button', { class: 'fair-button is-quiet', type: 'button', text: 'Retour à la fête' });
@@ -517,6 +479,20 @@ function bestStand(state: FairState): StandId {
     if (STANDS[stand].ticketPrice > STANDS[best].ticketPrice) best = stand;
   }
   return best;
+}
+
+/** A small scratch ticket of a stand, to touch: its name, a strip of foil, and its price or state. */
+function ticketCard(stand: StandId, kind: string, label: string, onTouch: () => void, disabled = false): HTMLButtonElement {
+  const card = el(
+    'button',
+    { class: `fair-mini is-${stand} ${kind}`.trim(), type: 'button', 'aria-label': `${STANDS[stand].name} : ${label}` },
+    el('span', { class: 'fair-mini-name', text: shortName(stand) }),
+    el('span', { class: 'fair-mini-foil', text: 'GRATTE' }),
+    el('span', { class: 'fair-mini-price', text: label }),
+  );
+  card.disabled = disabled;
+  card.addEventListener('click', onTouch);
+  return card;
 }
 
 /** A string of bulbs sagging across the top of the screen. */

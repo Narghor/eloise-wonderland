@@ -130,6 +130,7 @@ export function readFair(raw: unknown): FairState | null {
     nextTicketId: Math.max(1, count(data.nextTicketId)),
     journal: asArray(data.journal).flatMap(readJournalEntry),
     stats: { handTickets: count(stats.handTickets), goldenTickets: count(stats.goldenTickets), bestWin: count(stats.bestWin), playMs: count(stats.playMs) },
+    seen: unique(asArray(data.seen).filter((key): key is string => typeof key === 'string')),
   };
 }
 

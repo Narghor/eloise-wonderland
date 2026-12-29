@@ -1,13 +1,14 @@
 import { el } from '../../dom';
-import { CURRENCY, STANDS, STAND_IDS, type StandId } from './config';
-import { robotCapacity, type FairState } from './logic/state';
+import { STANDS, STAND_IDS, type StandId } from './config';
+import { robotCapacity, robotStockValue, type FairState } from './logic/state';
 import { GHOST_SVG, ROBOT_SVG, symbolSvg } from './symbols';
 
 // -----------------------------------------------
 // THE FAIR SEEN FROM ABOVE: the waste ground filling up with stands
 // -----------------------------------------------
-// One plot per stand: an empty plot with its price until the stand opens, then the stand itself. The robot works
-// at its stand, its stock under it; the golden gauge runs along the bottom.
+// One plot per stand: bare ground until the stand opens, then the stand itself. The robot works at its stand with
+// a bubble that shows what it earned: touching the bubble collects it. The golden gauge runs along the bottom once
+// there is a robot to fill it.
 
 interface BoothLook {
   roof: string;
@@ -23,16 +24,16 @@ const LOOKS: Record<StandId, BoothLook> = {
 
 export interface SceneParts {
   scene: HTMLElement;
-  /** Updates what moves while the page is open: the robot's stock and the gauge. */
+  /** Updates what moves while the page is open: the robot's bubble and stock, the gauge. */
   update: (state: FairState) => void;
 }
 
-export function fairScene(state: FairState): SceneParts {
+export function fairScene(state: FairState, onCollect: () => void): SceneParts {
   const plots = el('div', { class: 'fair-plots' });
-  const stockBar = el('span', { class: 'fair-stock-fill' });
-  const gaugeFill = el('span', { class: 'fair-gauge-fill' });
-  const gaugeText = el('span', { class: 'fair-gauge-text' });
   const robot = state.season.robot;
+  const stockBar = el('span', { class: 'fair-stock-fill' });
+  const bubble = el('button', { class: 'fair-bubble', type: 'button', 'aria-label': 'Encaisser les gains du robot' });
+  bubble.addEventListener('click', onCollect);
   for (const id of STAND_IDS) {
     const open = state.season.stands.includes(id);
     const plot = el('div', { class: `fair-plot${open ? ' is-open' : ''}` });
@@ -40,26 +41,35 @@ export function fairScene(state: FairState): SceneParts {
       const booth = el('div', { class: 'fair-booth', 'aria-hidden': 'true' });
       booth.innerHTML = boothSvg(LOOKS[id]);
       plot.append(booth, el('span', { class: 'fair-plot-name', text: shortName(id) }));
-    } else {
-      plot.append(el('span', { class: 'fair-plot-empty', text: 'Terrain libre' }), el('span', { class: 'fair-plot-price', text: `${STANDS[id].openPrice} ${CURRENCY}` }));
     }
     if (robot && robot.stand === id) {
-      const bot = el('div', { class: 'fair-robot', 'aria-label': 'Ton robot' });
+      const bot = el('div', { class: 'fair-robot', 'aria-hidden': 'true' });
       bot.innerHTML = ROBOT_SVG;
-      plot.append(bot, el('span', { class: 'fair-stock' }, stockBar));
+      plot.append(bot, bubble, el('span', { class: 'fair-stock' }, stockBar));
     }
     plots.append(plot);
   }
-  const gauge = el('div', { class: 'fair-gauge', 'aria-label': 'Jauge dorée' }, gaugeFill, gaugeText);
-  const scene = el('div', { class: 'fair-scene' }, plots, gauge);
+  const scene = el('div', { class: 'fair-scene' }, plots);
+  const gaugeFill = el('span', { class: 'fair-gauge-fill' });
+  if (robot) {
+    const ticketMark = el('span', { class: 'fair-gauge-ticket', 'aria-hidden': 'true', text: 'DORÉ' });
+    scene.append(el('div', { class: 'fair-gauge', 'aria-label': 'Jauge du prochain ticket doré' }, gaugeFill, ticketMark));
+    scene.classList.add('has-gauge');
+  }
   const update = (current: FairState): void => {
     const season = current.season;
-    const capacity = season.robot ? robotCapacity(current) : 1;
-    const stock = season.robot ? season.robot.stock / capacity : 0;
-    stockBar.style.transform = `scaleX(${Math.min(1, stock)})`;
-    stockBar.classList.toggle('is-full', stock >= 0.999);
+    if (!season.robot) return;
+    const capacity = robotCapacity(current);
+    const share = Math.min(1, season.robot.stock / capacity);
+    stockBar.style.transform = `scaleX(${share})`;
+    const full = share >= 0.999;
+    stockBar.classList.toggle('is-full', full);
     gaugeFill.style.transform = `scaleX(${season.gauge})`;
-    gaugeText.textContent = season.robot ? `Jauge dorée ${Math.floor(season.gauge * 100)} %` : 'Jauge dorée : un robot la remplit';
+    const tickets = Math.floor(season.robot.stock);
+    const value = robotStockValue(current);
+    bubble.hidden = tickets === 0;
+    bubble.textContent = `+${value.toLocaleString('fr-FR')}`;
+    bubble.classList.toggle('is-full', full);
   };
   update(state);
   return { scene, update };

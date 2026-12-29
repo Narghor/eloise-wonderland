@@ -1,5 +1,5 @@
 import {
-  GAINS_PER_LEVEL, GOLDEN, HOT_STREAK, JOURNAL_MAX, ROBOT, SCRATCH, SEASON, STANDS, STAND_IDS, START_COINS, TALENTS, UPGRADES,
+  DISCOVER, GAINS_PER_LEVEL, GOLDEN, HOT_STREAK, JOURNAL_MAX, ROBOT, SCRATCH, SEASON, STANDS, STAND_IDS, START_COINS, TALENTS, UPGRADES,
   type StandId, type TalentId, type UpgradeId,
 } from '../config';
 import { drawTicket, isOver, robotEarnings, ticketPayout, type DrawContext, type Ticket } from './tickets';
@@ -70,6 +70,8 @@ export interface FairState {
   nextTicketId: number;
   journal: JournalEntry[];
   stats: Stats;
+  /** What the player has already come across ('robot', 'stand:mult', 'tip:golden'...): shown for good. */
+  seen: string[];
 }
 
 export const FAIR_VERSION = 1;
@@ -89,6 +91,7 @@ export function newFair(now: number): FairState {
     nextTicketId: 1,
     journal: [],
     stats: { handTickets: 0, goldenTickets: 0, bestWin: 0, playMs: 0 },
+    seen: [],
   };
   addJournal(state, now, 'visit', 'Première visite');
   return state;
@@ -382,3 +385,42 @@ export function buyTalent(state: FairState, id: TalentId, now: number): boolean 
   return true;
 }
 
+
+// -----------------------------------------------
+// DISCOVERY
+// -----------------------------------------------
+
+export function hasSeen(state: FairState, key: string): boolean {
+  return state.seen.includes(key);
+}
+
+/** Marks something as seen; true the first time. */
+export function markSeen(state: FairState, key: string): boolean {
+  if (state.seen.includes(key)) return false;
+  state.seen.push(key);
+  return true;
+}
+
+/**
+ * Reveals what has come within reach: the robot, the next stand and each upgrade once the confettis get close
+ * to their price, the season once every stand is open, the talents with the first star. Returns what was new.
+ */
+export function discover(state: FairState): string[] {
+  const season = state.season;
+  const found: string[] = [];
+  const reveal = (key: string, reached: boolean): void => {
+    if (reached && markSeen(state, key)) found.push(key);
+  };
+  reveal('robot', season.robot !== null || state.coins >= ROBOT.price * DISCOVER.robot);
+  const next = nextStand(state);
+  for (const stand of season.stands) reveal(`stand:${stand}`, true);
+  if (next) reveal(`stand:${next}`, state.coins >= STANDS[next].openPrice * DISCOVER.stand);
+  for (const id of Object.keys(UPGRADES) as UpgradeId[]) {
+    const price = nextUpgradePrice(state, id);
+    const needsRobot = id === 'robots' && season.robot === null;
+    reveal(`upgrade:${id}`, season.upgrades[id] > 0 || (!needsRobot && price !== null && state.coins >= price * DISCOVER.upgrade));
+  }
+  reveal('season', season.stands.length >= SEASON.standsToEnd || season.number > 1);
+  reveal('talents', state.stars > 0 || state.talents.length > 0);
+  return found;
+}

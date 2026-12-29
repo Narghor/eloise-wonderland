@@ -1,6 +1,8 @@
 import { el } from '../../dom';
-import { BRANCH_NAMES, CURRENCY, SEASON, TALENTS, TALENT_IDS, type TalentBranch, type TalentId } from './config';
-import { hasTalent, spentForNextStar, starsFor, type FairState } from './logic/state';
+import { BRANCH_NAMES, CURRENCY, ROBOT, SEASON, STANDS, TALENTS, TALENT_IDS, UPGRADES, UPGRADE_IDS, type StandId, type TalentBranch, type TalentId, type UpgradeId } from './config';
+import { hasSeen, hasTalent, nextStand, nextUpgradePrice, spentForNextStar, starsFor, type FairState } from './logic/state';
+import { shortName } from './fairScene';
+import { ROBOT_SVG, UPGRADE_ICONS, symbolSvg } from './symbols';
 import { exportFair, exportJournal, importFair } from './save';
 
 // -----------------------------------------------
@@ -148,4 +150,91 @@ function playTime(ms: number): string {
   if (minutes < 1) return `${Math.round(ms / 1000)} s`;
   if (minutes < 60) return `${minutes} min`;
   return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
+}
+
+// -----------------------------------------------
+// THE SHOP
+// -----------------------------------------------
+
+export interface ShopActions {
+  buyRobot: () => void;
+  moveRobot: (stand: StandId) => void;
+  openStand: (stand: StandId) => void;
+  buyUpgrade: (id: UpgradeId) => void;
+}
+
+interface ShopItem {
+  icon: string;
+  name: string;
+  text: string;
+  /** Null: nothing to buy (top level). */
+  price: number | null;
+  buy: () => void;
+}
+
+/** What the shop offers now: only what the player has come across (see `discover`). */
+function shopItems(state: FairState, actions: ShopActions): ShopItem[] {
+  const items: ShopItem[] = [];
+  if (hasSeen(state, 'robot') && !state.season.robot) {
+    items.push({ icon: ROBOT_SVG, name: 'Robot', text: 'Gratte des tickets pour toi, même jeu fermé', price: ROBOT.price, buy: actions.buyRobot });
+  }
+  const next = nextStand(state);
+  if (next && hasSeen(state, `stand:${next}`)) {
+    items.push({ icon: symbolSvg('tent'), name: STANDS[next].name, text: 'Un nouveau stand et son ticket', price: STANDS[next].openPrice, buy: () => actions.openStand(next) });
+  }
+  for (const id of UPGRADE_IDS) {
+    if (!hasSeen(state, `upgrade:${id}`)) continue;
+    const upgrade = UPGRADES[id];
+    const level = state.season.upgrades[id];
+    items.push({ icon: UPGRADE_ICONS[id], name: `${upgrade.name} · niveau ${level}`, text: upgrade.text, price: nextUpgradePrice(state, id), buy: () => actions.buyUpgrade(id) });
+  }
+  return items;
+}
+
+/** How many things in the shop can be bought right now: the shop button lights up with it. */
+export function affordableCount(state: FairState): number {
+  const noActions: ShopActions = { buyRobot: () => undefined, moveRobot: () => undefined, openStand: () => undefined, buyUpgrade: () => undefined };
+  let count = 0;
+  for (const item of shopItems(state, noActions)) {
+    if (item.price !== null && state.coins >= item.price) count++;
+  }
+  return count;
+}
+
+/** The shop: the robot, the next stand, the upgrades; it stays open and refreshes after each purchase. */
+export function openShop(state: FairState, actions: ShopActions): void {
+  const coins = el('p', { class: 'fair-shop-coins' });
+  const list = el('div', { class: 'fair-shop' });
+  const render = (): void => {
+    coins.textContent = `${state.coins.toLocaleString('fr-FR')} ${CURRENCY}`;
+    list.replaceChildren();
+    for (const item of shopItems(state, actions)) {
+      const icon = el('span', { class: 'fair-card-icon', 'aria-hidden': 'true' });
+      icon.innerHTML = item.icon;
+      const buy = el('button', { class: 'fair-buy', type: 'button', text: item.price === null ? 'Max' : item.price.toLocaleString('fr-FR') });
+      buy.disabled = item.price === null || state.coins < item.price;
+      buy.addEventListener('click', () => {
+        item.buy();
+        render();
+      });
+      list.append(el('div', { class: 'fair-card has-icon' }, icon, el('div', {}, el('strong', { text: item.name }), el('span', { text: item.text })), buy));
+    }
+    const robot = state.season.robot;
+    if (robot && state.season.stands.length > 1) {
+      const row = el('div', { class: 'fair-row' }, el('span', { class: 'fair-shop-note', text: `Ton robot est au ${shortName(robot.stand)}.` }));
+      for (const stand of state.season.stands) {
+        if (stand === robot.stand) continue;
+        const move = el('button', { class: 'fair-chip', type: 'button', text: `L’envoyer : ${shortName(stand)}` });
+        move.addEventListener('click', () => {
+          actions.moveRobot(stand);
+          render();
+        });
+        row.append(move);
+      }
+      list.append(row);
+    }
+    if (list.childElementCount === 0) list.append(el('p', { class: 'fair-shop-note', text: 'Rien pour l’instant : gratte encore quelques tickets.' }));
+  };
+  render();
+  openSheet('Boutique', [coins, list], [{ label: 'Fermer', action: () => undefined }]);
 }

@@ -186,7 +186,8 @@
 
 .fair-plots {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* minmax(0, 1fr): a long stand name wraps instead of widening its column. */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -1045,5 +1046,289 @@
 
   .fair-halo.is-decisive {
     opacity: 1;
+  }
+}
+
+/* ----------------------------------------------- */
+/* THE FAIR'S MAIN SCREEN: tickets first           */
+/* ----------------------------------------------- */
+
+.fair-scene.has-gauge {
+  padding-bottom: 34px;
+}
+
+.fair-scene:not(.has-gauge) {
+  padding-bottom: 12px;
+}
+
+/* Bare ground waiting for a stand: no text, only a faint outline. */
+.fair-plot:not(.is-open) {
+  border-color: rgb(255 255 255 / 0.12);
+  background: radial-gradient(ellipse at 50% 85%, rgb(120 80 40 / 0.35), transparent 70%);
+}
+
+.fair-bubble {
+  position: absolute;
+  left: 18px;
+  bottom: 44px;
+  z-index: 2;
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 12px;
+  background: #fff4dc;
+  color: #3d1f0a;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 900;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.4);
+  cursor: pointer;
+}
+
+.fair-bubble::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  bottom: -6px;
+  border: 6px solid transparent;
+  border-top-color: #fff4dc;
+  border-bottom: 0;
+}
+
+.fair-bubble.is-full {
+  background: var(--fair-gold);
+  animation: fair-ready 0.7s ease-in-out infinite alternate;
+}
+
+.fair-bubble.is-full::after {
+  border-top-color: var(--fair-gold);
+}
+
+.fair-gauge-ticket {
+  position: absolute;
+  right: 6px;
+  top: 0;
+  font-size: 0.62rem;
+  font-weight: 900;
+  line-height: 18px;
+  letter-spacing: 0.1em;
+  color: #5a2e00;
+}
+
+.fair-season-row {
+  margin: 0 0 10px;
+}
+
+.fair-season {
+  position: relative;
+  height: 26px;
+  border-radius: 13px;
+  background: rgb(0 0 0 / 0.4);
+  overflow: hidden;
+}
+
+.fair-season-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #7b4fd0, #c79bff);
+  transform-origin: left;
+}
+
+.fair-season-text {
+  position: relative;
+  display: block;
+  line-height: 26px;
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.fair-row.is-center {
+  justify-content: center;
+}
+
+.fair-ticket-row h2 {
+  margin: 4px 0 8px;
+  text-align: center;
+  font-size: 1rem;
+  color: var(--fair-gold);
+}
+
+.fair-tickets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0 4px;
+}
+
+.fair-tickets.is-first {
+  grid-template-columns: minmax(0, 260px);
+  justify-content: center;
+}
+
+/* A small scratch ticket: cream card, red frame, a strip of foil, its price. */
+.fair-mini {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  min-height: 132px;
+  padding: 10px 10px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fair-card);
+  color: var(--fair-card-ink);
+  box-shadow: inset 0 0 0 3px var(--fair-red), inset 0 0 0 5px var(--fair-card), inset 0 0 0 6px #ffc83d, 0 8px 18px rgb(0 0 0 / 0.45);
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+
+.fair-mini:not(:disabled):active {
+  transform: scale(0.96) rotate(-1deg);
+}
+
+.fair-tickets.is-first .fair-mini {
+  min-height: 190px;
+  animation: fair-shine 1.6s ease-in-out infinite alternate;
+}
+
+.fair-mini-name {
+  font-size: 0.82rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #b8323a;
+}
+
+.fair-mini-foil {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #dcdce6, #a7a7b8 45%, #c3c3d2 55%, #9d9db0);
+  color: rgb(90 90 115 / 0.55);
+  font-size: 0.8rem;
+  font-weight: 900;
+  letter-spacing: 0.2em;
+}
+
+.fair-mini-price {
+  align-self: center;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: var(--fair-gold);
+  color: #3d1f0a;
+  font-weight: 900;
+}
+
+.fair-mini.is-mult {
+  box-shadow: inset 0 0 0 3px #2fb39f, inset 0 0 0 5px var(--fair-card), inset 0 0 0 6px #ffc83d, 0 8px 18px rgb(0 0 0 / 0.45);
+}
+
+.fair-mini.is-mult .fair-mini-name {
+  color: #1d7a6b;
+}
+
+.fair-mini.is-train {
+  box-shadow: inset 0 0 0 3px #7b4fd0, inset 0 0 0 5px var(--fair-card), inset 0 0 0 6px #ffc83d, 0 8px 18px rgb(0 0 0 / 0.45);
+}
+
+.fair-mini.is-train .fair-mini-name {
+  color: #5a35a8;
+}
+
+.fair-mini.is-golden {
+  background: linear-gradient(160deg, #fff7d6, #ffe08a);
+  box-shadow: inset 0 0 0 3px #d69a12, inset 0 0 0 5px #fff4dc, inset 0 0 0 6px #d69a12, 0 0 18px rgb(255 209 102 / 0.6), 0 8px 18px rgb(0 0 0 / 0.45);
+  animation: fair-shine 1.6s ease-in-out infinite alternate;
+}
+
+.fair-mini.is-golden .fair-mini-foil {
+  background: linear-gradient(135deg, #ffe9a3, #e0a82e 45%, #f7d36b 55%, #c98f1c);
+  color: rgb(120 70 0 / 0.55);
+}
+
+.fair-mini.is-golden .fair-mini-price {
+  background: #fff4dc;
+  color: #9a5b00;
+}
+
+.fair-mini.is-current .fair-mini-price {
+  background: #5ee6c8;
+  color: #0f3a33;
+}
+
+.fair-mini.is-free .fair-mini-price {
+  background: #ff9ecb;
+  color: #5a0f33;
+}
+
+.fair-mini:disabled {
+  cursor: default;
+  filter: saturate(0.4) brightness(0.75);
+  animation: none;
+}
+
+.fair-shop-row {
+  display: flex;
+  justify-content: center;
+  margin: 16px 0 6px;
+}
+
+.fair-shop-button {
+  position: relative;
+  min-width: 200px;
+  padding: 12px 24px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+  color: var(--fair-ink);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.fair-shop-button.is-lit {
+  background: linear-gradient(#ffd166, #f0a81e);
+  box-shadow: 0 4px 0 #a8650a, 0 0 18px rgb(255 209 102 / 0.5);
+  color: #3d1f0a;
+}
+
+.fair-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--fair-red);
+  color: #fff;
+  font-size: 0.78rem;
+  line-height: 22px;
+}
+
+.fair-shop-coins {
+  font-weight: 900;
+  color: var(--fair-gold);
+}
+
+.fair-shop .fair-card span {
+  color: #c9b8e6;
+}
+
+.fair-shop-note {
+  color: #c9b8e6;
+  font-size: 0.85rem;
+  align-self: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fair-bubble.is-full,
+  .fair-mini.is-golden,
+  .fair-tickets.is-first .fair-mini {
+    animation: none;
   }
 }

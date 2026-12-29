@@ -165,10 +165,10 @@ export interface UpgradeConfig {
 }
 
 export const UPGRADES: Record<UpgradeId, UpgradeConfig> = {
-  scraper: { name: 'Grattoir', text: 'Un grattoir plus large', maxLevel: 7, basePrice: 25, growth: 1.9 },
-  luck: { name: 'Chance', text: 'Des tickets plus souvent gagnants', maxLevel: 8, basePrice: 60, growth: 1.75 },
+  scraper: { name: 'Grattoir', text: 'Gratte plus large', maxLevel: 7, basePrice: 25, growth: 1.9 },
+  luck: { name: 'Chance', text: 'Plus de tickets gagnants', maxLevel: 8, basePrice: 60, growth: 1.75 },
   gains: { name: 'Gains', text: '+15 % sur tous les lots', maxLevel: 12, basePrice: 60, growth: 1.8 },
-  robots: { name: 'Robots', text: 'Le robot gratte 25 % plus vite', maxLevel: 8, basePrice: 90, growth: 1.8 },
+  robots: { name: 'Robots', text: 'Le robot gratte plus vite', maxLevel: 8, basePrice: 90, growth: 1.8 },
 };
 
 /** Each Gains level adds this to every payout. */
@@ -210,6 +210,13 @@ export const TALENTS: Record<TalentId, TalentConfig> = {
 export const HOT_STREAK = { perWin: 0.2, maxBonus: 1 };
 /** With the spark talent, one ticket in this many holds a spark. */
 export const SPARK_ONE_IN = 10;
+
+// -----------------------------------------------
+// DISCOVERY: the screen shows things only once they matter
+// -----------------------------------------------
+
+/** Something to buy shows once the confettis reach this share of its price (and stays shown for good). */
+export const DISCOVER = { robot: 0.75, stand: 0.5, upgrade: 0.6 };
 
 // -----------------------------------------------
 // JOURNAL
