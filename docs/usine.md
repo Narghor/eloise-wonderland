@@ -28,15 +28,18 @@ Boucle : miner, transformer, stocker en soute, livrer, acheter une machine ou un
 
 ### Le jeu doit résister (demande de Flo, 2026-12-29)
 
-C'est le cœur de la progression. On ne peut jamais avoir une production parfaite et équilibrée : il faut faire des concessions. Exemple : transformer une salle pendant une journée pour accumuler le stock qui débloque la quête, l'amélioration ou la machine suivante, puis la remettre comme avant.
+C'est le cœur de la progression. Tout automatiser est **l'objectif de chaque palier**, pas quelque chose d'impossible : à la fin d'un palier, le joueur doit pouvoir se dire « j'ai tout automatisé pour le fer ». Le palier suivant apporte un objet ou un minerai qui casse cet équilibre et relance le défi.
+
+Entre les deux, la production n'est ni parfaite ni équilibrée : il faut faire des concessions. Exemple : transformer une salle pendant une journée pour accumuler le stock qui débloque la quête, l'amélioration ou la machine suivante, puis la remettre comme avant.
 
 Ce que cela impose :
 
-- L'énergie ne suffit jamais à faire tourner toutes les chaînes à la fois.
+- En début de palier, l'énergie et la place ne suffisent pas à faire tourner toutes les chaînes à la fois. En fin de palier, avec les améliorations gagnées et un bon agencement, elles suffisent pour tout ce que ce palier a débloqué.
+- Ce moment doit se voir : le jeu montre que la chaîne du palier tourne seule (forme à trouver à l'étape 2 ou 3).
 - Les grandes étapes demandent beaucoup d'un même objet : environ une journée de production d'une salle qui lui est consacrée, bien plus avec l'agencement habituel.
 - Ces livraisons se font en plusieurs fois, car la soute ne contient qu'une nuit de production.
 - Aucun blocage : la concession coûte du temps, jamais une perte.
-- Le simulateur doit vérifier que changer une salle est vraiment plus rapide que d'attendre.
+- Le simulateur doit vérifier que chaque palier peut être entièrement automatisé avant le suivant, et que changer une salle est vraiment plus rapide que d'attendre.
 
 ### Règles validées
 
