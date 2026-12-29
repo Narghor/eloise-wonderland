@@ -2,7 +2,7 @@ import { STEPS_PER_SECOND } from '../data/machines';
 import type { Room } from '../data/rooms';
 import { MOVES, cellsOf, exitCell, isFloor, isMachine, opposite, sameCell, sizeOf, type Cell, type Direction, type Piece } from '../logic/layout';
 import type { RoomSimulation } from '../logic/simulation';
-import { drawBelt, drawCarried, drawHatch, drawMachine, drawRoom, drawStatus } from './pieceArt';
+import { drawBelt, drawCarried, drawHatch, drawMachine, drawRoom, drawStatus, drawWayLabels } from './pieceArt';
 
 /** Room left around the floor, in cells: the hull, and a margin away from the phone's back gesture. */
 const HULL = 0.38;
@@ -93,6 +93,7 @@ export class RoomView {
       if (preview?.doomed.has(piece.id)) this.tint(piece, 'rgb(255 80 80 / 0.5)');
     }
     if (preview) this.drawPreview(preview);
+    else if (selected.size === 1) for (const piece of shown) if (selected.has(piece.id)) drawWayLabels(ctx, room, piece);
   }
 
   private spin(piece: Piece, simulation: RoomSimulation, seconds: number): number {

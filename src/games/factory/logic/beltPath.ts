@@ -1,5 +1,5 @@
 import type { Room } from '../data/rooms';
-import { MOVES, directionTo, isFloor, nextId, opposite, pieceAt, sameCell, type Cell, type Direction, type Piece } from './layout';
+import { MOVES, directionTo, exitCell, isFloor, nextId, opposite, pieceAt, sameCell, takesFrom, type Cell, type Direction, type Piece } from './layout';
 
 // A belt being traced: the cells the finger went through, and the machine or hatch it ends on.
 
@@ -53,13 +53,28 @@ function findWay(room: Room, pieces: Piece[], path: BeltPath, target: Cell): Cel
     for (let dir = 0; dir < 4; dir++) {
       const cell = { x: node.cell.x + MOVES[dir][0], y: node.cell.y + MOVES[dir][1] };
       if (!isFloor(room, cell) || path.cells.some((own) => sameCell(own, cell))) continue;
-      if (isObstacle(pieces, cell) && !sameCell(cell, target)) continue;
+      // Only the piece aimed at may be run into, and by a side that takes items: the line goes round to it.
+      if (isObstacle(pieces, cell) && !(sameCell(cell, target) && takesFrom(pieceAt(pieces, cell)!, dir as Direction))) continue;
       const overBelt = pieceAt(pieces, cell)?.type === 'belt' ? OVER_BELT_COST : 0;
       const turn = node.dir !== null && node.dir !== dir ? TURN_COST : 0;
       open.push({ cell, dir: dir as Direction, cost: node.cost + 1 + overBelt + turn, before: node });
     }
   }
   return null;
+}
+
+/** One belt alone on a free cell: it carries on what reaches it, or else leads to what is beside it. */
+export function singleBelt(room: Room, pieces: Piece[], cell: Cell, wanted: Direction | null): Piece {
+  const belt: Piece = { id: nextId(pieces), type: 'belt', x: cell.x, y: cell.y, dir: 1 };
+  if (wanted !== null) return { ...belt, dir: wanted };
+  const feeding = pieces.find((piece) => piece.type !== 'hatchOut' && sameCell(exitCell(piece), cell));
+  const ways = ([0, 1, 2, 3] as Direction[]).filter((dir) => {
+    const next = { x: cell.x + MOVES[dir][0], y: cell.y + MOVES[dir][1] };
+    const beside = pieceAt(pieces, next);
+    return isFloor(room, next) && beside !== null && beside !== feeding && takesFrom(beside, dir);
+  });
+  if (feeding) return { ...belt, dir: ways.length === 0 || ways.includes(feeding.dir) ? feeding.dir : ways[0] };
+  return { ...belt, dir: ways[0] ?? belt.dir };
 }
 
 /** The belts this line lays, each turned towards the next. A line that stops on a belt joins it and leaves it as it is. */

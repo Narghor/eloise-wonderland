@@ -3,7 +3,7 @@
 import { mulberry32 } from '../src/random';
 import { ITEM_IDS } from '../src/games/factory/data/items';
 import { FIRST_ROOM } from '../src/games/factory/data/rooms';
-import { beltsOf, extendPath, startPath } from '../src/games/factory/logic/beltPath';
+import { beltsOf, extendPath, singleBelt, startPath } from '../src/games/factory/logic/beltPath';
 import { History } from '../src/games/factory/logic/history';
 import { facingFloor, isFloor, nextId, refusal, touchesHull, withPieces, withoutPieces, type Cell, type Direction, type Piece, type PieceType } from '../src/games/factory/logic/layout';
 import { RoomSimulation } from '../src/games/factory/logic/simulation';
@@ -111,6 +111,22 @@ chain = trace(chain, [{ x: 5, y: 2 }, { x: 5, y: 7 }], 2);
   const down = trace([], [{ x: 4, y: 0 }, { x: 4, y: 7 }]);
   const joined = trace(down, [{ x: 1, y: 4 }, { x: 4, y: 4 }]);
   check('finir sur un tapis le rejoint sans le détourner', joined.find((piece) => piece.x === 4 && piece.y === 4)!.dir === 2);
+}
+
+// One belt alone, and the sides of a machine.
+{
+  const oven: Piece = { id: 1, type: 'smelter', x: 3, y: 3, dir: 1 };
+  check('un tapis seul continue ce qui arrive', singleBelt(room, [oven], { x: 5, y: 3 }, null).dir === 1);
+  check('un tapis seul mène à la machine voisine', singleBelt(room, [oven], { x: 3, y: 2 }, null).dir === 2);
+  check('un tapis seul sans voisin va à droite', singleBelt(room, [], { x: 3, y: 2 }, null).dir === 1);
+  const fromFront = extendPath(room, [oven], startPath({ x: 7, y: 4 }, null), { x: 4, y: 4 });
+  const last = beltsOf([oven], fromFront).at(-1)!;
+  check('la ligne n’entre jamais par le côté de la sortie', fromFront.end !== null && last.dir !== 3);
+  const simulation = new RoomSimulation();
+  simulation.hold.ferrite = simulation.made.ferrite = 50;
+  simulation.setPieces([oven, { id: 2, type: 'hatchIn', x: 7, y: 4, dir: 3, item: 'ferrite' }, { id: 3, type: 'belt', x: 6, y: 4, dir: 3 }, { id: 4, type: 'belt', x: 5, y: 4, dir: 3 }]);
+  steps(simulation, 200);
+  check('le côté de la sortie ne prend rien', simulation.made.ferriteIngot === 0 && isConserved(simulation));
 }
 
 // Random builders: whatever is done, no item is lost, the layout stays legal and undo gives back the same layout.

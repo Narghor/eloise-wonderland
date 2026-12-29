@@ -1,5 +1,5 @@
 import type { ItemId } from '../data/items';
-import { BELT_STEPS, type MachineId } from '../data/machines';
+import { BELT_STEPS, MACHINES, type MachineId } from '../data/machines';
 import type { Room } from '../data/rooms';
 import { MOVES, exitCell, isFloor, isMachine, opposite, type Direction, type Piece } from '../logic/layout';
 import type { CarriedItem, MachineStatus } from '../logic/simulation';
@@ -9,6 +9,10 @@ import type { CarriedItem, MachineStatus } from '../logic/simulation';
 type Ctx = CanvasRenderingContext2D;
 
 const LIGHTS = { active: '#6ee7a0', waiting: '#ffc857', blocked: '#ff6b6b' };
+
+/** What goes in is orange, what comes out is green, everywhere in the game. */
+const WAY_IN = '#ffb938';
+const WAY_OUT = '#6ee7a0';
 
 const MACHINE_COLORS: Record<MachineId, { body: string; dark: string; light: string }> = {
   drill: { body: '#d98a3d', dark: '#8f5522', light: '#f3b26b' },
@@ -137,7 +141,7 @@ function polygon(ctx: Ctx, points: [number, number][], fill: string): void {
   ctx.fill();
 }
 
-/** A machine: `spin` turns while it works, `progress` fills its gauge. */
+/** A machine: `spin` turns while it works, `progress` fills the ring around its heart. */
 export function drawMachine(ctx: Ctx, piece: Piece, status: MachineStatus | null, progress: number, spin: number): void {
   if (!isMachine(piece.type)) return;
   const colors = MACHINE_COLORS[piece.type];
@@ -146,10 +150,8 @@ export function drawMachine(ctx: Ctx, piece: Piece, status: MachineStatus | null
   const cy = y + 1;
   const active = status?.kind === 'active';
   box(ctx, x + 0.06, y + 0.1, 1.88, 1.86, 0.26, 'rgb(0 0 0 / 0.4)');
-  drawExit(ctx, piece);
   box(ctx, x + 0.06, y + 0.06, 1.88, 1.84, 0.26, colors.dark);
   box(ctx, x + 0.12, y + 0.1, 1.76, 1.68, 0.22, colors.body);
-  box(ctx, x + 0.2, y + 0.15, 1.6, 0.14, 0.07, colors.light);
   disc(ctx, cx, cy, 0.62, colors.dark);
   if (piece.type === 'drill') {
     disc(ctx, cx, cy, 0.54, '#1b2338');
@@ -172,37 +174,78 @@ export function drawMachine(ctx: Ctx, piece: Piece, status: MachineStatus | null
     ctx.globalAlpha = 1;
     for (const bar of [-0.22, 0, 0.22]) box(ctx, cx + bar - 0.035, cy - 0.47, 0.07, 0.94, 0.03, '#1c0f17');
   }
-  box(ctx, x + 0.3, y + 1.68, 1.4, 0.12, 0.06, '#0e1526');
-  if (progress > 0) box(ctx, x + 0.3, y + 1.68, Math.max(0.12, 1.4 * progress), 0.12, 0.06, LIGHTS.active);
+  if (progress > 0) {
+    ctx.strokeStyle = LIGHTS.active;
+    ctx.lineWidth = 0.08;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 0.58, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+    ctx.stroke();
+  }
+  if (Object.keys(MACHINES[piece.type].recipe.inputs).length > 0) drawWaysIn(ctx, piece);
+  drawExit(ctx, piece);
 }
 
-/** The status light and, when the machine stands idle, what is wrong: drawn after everything else. */
+/** On the heart of a machine that stands idle, what is wrong: the item it lacks, or a bar when its exit is full. */
 export function drawStatus(ctx: Ctx, piece: Piece, status: MachineStatus): void {
-  if (status.kind === 'active') {
-    disc(ctx, piece.x + 1.7, piece.y + 0.34, 0.12, '#0e1526');
-    disc(ctx, piece.x + 1.7, piece.y + 0.34, 0.08, LIGHTS.active);
-    return;
-  }
-  const x = piece.x + 1.58;
-  const y = piece.y + 0.42;
-  disc(ctx, x, y, 0.36, '#0e1526');
-  disc(ctx, x, y, 0.3, LIGHTS[status.kind]);
+  if (status.kind === 'active') return;
+  const x = piece.x + 1;
+  const y = piece.y + 1;
+  disc(ctx, x, y, 0.5, '#0e1526');
+  disc(ctx, x, y, 0.42, LIGHTS[status.kind]);
   if (status.kind === 'waiting') {
     ctx.globalAlpha = 0.85;
-    drawItem(ctx, status.missing, x, y, 0.36);
+    drawItem(ctx, status.missing, x, y, 0.52);
     ctx.globalAlpha = 1;
   } else {
-    box(ctx, x - 0.17, y - 0.055, 0.34, 0.11, 0.03, '#3b0d12');
+    box(ctx, x - 0.24, y - 0.075, 0.48, 0.15, 0.04, '#3b0d12');
   }
 }
 
-/** The arrow on the side a machine's items come out of. */
+/** One small arrow into the machine per cell of the three sides that take items. */
+function drawWaysIn(ctx: Ctx, piece: Piece): void {
+  for (const side of [0, 1, 2, 3] as Direction[]) {
+    if (side === piece.dir) continue;
+    turned(ctx, piece.x + 1, piece.y + 1, side, () => {
+      for (const along of [-0.5, 0.5]) polygon(ctx, [[0.95, along - 0.17], [0.95, along + 0.17], [0.69, along]], WAY_IN);
+    });
+  }
+}
+
+/** Words beside the chosen machine: what goes in at the back, what comes out in front. */
+export function drawWayLabels(ctx: Ctx, room: Room, piece: Piece): void {
+  if (!isMachine(piece.type)) return;
+  const { inputs, output } = MACHINES[piece.type].recipe;
+  const [dx, dy] = MOVES[piece.dir];
+  const exit = exitCell(piece);
+  drawTag(ctx, room, 'Sortie', [output], exit.x + 0.5 + dx * 0.75, exit.y + 0.5 + dy * 0.35, WAY_OUT);
+  const items = Object.keys(inputs) as ItemId[];
+  if (items.length > 0) drawTag(ctx, room, 'Entrée', items, piece.x + 1 - dx * 2.25, piece.y + 1 - dy * 1.85, WAY_IN);
+}
+
+function drawTag(ctx: Ctx, room: Room, text: string, items: ItemId[], x: number, y: number, color: string): void {
+  const width = 1.5 + items.length * 0.5;
+  // Kept inside the room, whatever the machine's place.
+  const left = Math.min(room.width - width, Math.max(0, x - width / 2));
+  const middle = Math.min(room.height - 0.3, Math.max(0.3, y));
+  box(ctx, left, middle - 0.3, width, 0.6, 0.3, '#0e1526');
+  box(ctx, left + 0.05, middle - 0.25, width - 0.1, 0.5, 0.25, color);
+  items.forEach((item, i) => drawItem(ctx, item, left + 0.4 + i * 0.5, middle, 0.38));
+  ctx.fillStyle = '#0e1526';
+  ctx.font = '700 0.34px system-ui, sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillText(text, left + 0.17 + items.length * 0.5, middle + 0.02);
+}
+
+/** The spout a machine's items come out of: the only one, wide, green, out of the body. */
 function drawExit(ctx: Ctx, piece: Piece): void {
   const exit = exitCell(piece);
   const [dx, dy] = MOVES[piece.dir];
   turned(ctx, exit.x + 0.5 - dx * 0.5, exit.y + 0.5 - dy * 0.5, piece.dir, () => {
-    box(ctx, -0.2, -0.32, 0.26, 0.64, 0.06, '#0e1526');
-    polygon(ctx, [[0.04, -0.2], [0.24, 0], [0.04, 0.2]], '#6ee7a0');
+    polygon(ctx, [[-0.34, -0.4], [0.04, -0.4], [0.34, 0], [0.04, 0.4], [-0.34, 0.4]], '#0e1526');
+    polygon(ctx, [[-0.27, -0.32], [0, -0.32], [0.24, 0], [0, 0.32], [-0.27, 0.32]], WAY_OUT);
+    polygon(ctx, [[-0.14, -0.17], [0.08, 0], [-0.14, 0.17]], '#0e1526');
   });
 }
 

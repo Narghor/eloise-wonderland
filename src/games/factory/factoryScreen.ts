@@ -179,7 +179,7 @@ class FactoryScreen {
     if (selection.length === 1) return this.describe(selection[0]);
     if (tool === 'select') return 'Entoure les éléments à déplacer.';
     if (tool === 'erase') return 'Passe le doigt sur ce qu’il faut ranger.';
-    return 'Glisse le doigt pour tracer un tapis.';
+    return 'Glisse pour tracer un tapis, touche pour en poser un seul.';
   }
 
   private describe(piece: Piece): string {
@@ -189,7 +189,7 @@ class FactoryScreen {
     if (status?.kind === 'waiting') return `${name} en attente : il manque ${ITEMS[status.missing].some}.`;
     if (status?.kind === 'blocked') return `${name} bloquée : sa sortie est pleine.`;
     if (piece.type === 'hatchIn' && piece.item) return this.simulation.hold[piece.item] > 0 ? `${name} : ${ITEMS[piece.item].name}.` : `${name} : la soute n’a plus ça.`;
-    return piece.type === 'hatchOut' ? `${name} : range tout en soute.` : name;
+    return piece.type === 'hatchOut' ? `${name} : range tout en soute.` : `${name} : touche-le encore pour le tourner.`;
   }
 
   private fillBarButtons(): void {

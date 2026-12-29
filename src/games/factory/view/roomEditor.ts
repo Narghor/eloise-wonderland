@@ -1,6 +1,6 @@
 import { MACHINES } from '../data/machines';
 import type { Room } from '../data/rooms';
-import { beltsOf, extendPath, startPath, type BeltPath } from '../logic/beltPath';
+import { beltsOf, extendPath, singleBelt, startPath, type BeltPath } from '../logic/beltPath';
 import { History } from '../logic/history';
 import {
   MOVES, beltLine, cellsOf, exitCell, facingFloor, facingInward, isFloor, isMachine, nextId, pieceAt, refusal, sameCell, sendsToFloor, sizeOf,
@@ -15,7 +15,8 @@ export type PlaceableType = Exclude<PieceType, 'belt'>;
 /** What a finger is doing between touching and lifting. Positions are in cells. */
 type Gesture =
   | { kind: 'press'; piece: Piece | null }
-  | { kind: 'trace'; path: BeltPath; aim: Cell }
+  /** `nudge` is the way the finger leans while it stays in its first cell. */
+  | { kind: 'trace'; path: BeltPath; aim: Cell; nudge: Direction }
   | { kind: 'move'; originals: Piece[]; placed: Piece[]; problem: string | null; isNew: boolean }
   | { kind: 'area'; from: Cell; to: Cell }
   | { kind: 'erase'; ids: Set<number>; last: Cell };
@@ -148,7 +149,7 @@ export class RoomEditor {
     if (!gesture || gesture.kind === 'press') return null;
     const preview: Preview = { pieces: [], hidden: NOTHING, doomed: NOTHING, valid: true, aim: null, area: null };
     if (gesture.kind === 'trace') {
-      const belts = beltsOf(this.pieces, gesture.path);
+      const belts = this.tracedBelts(gesture);
       preview.pieces = belts;
       preview.aim = gesture.path.cells[gesture.path.cells.length - 1];
       // Belts whose direction the new line changes.
@@ -193,7 +194,7 @@ export class RoomEditor {
 
   private readonly onUp = (event: PointerEvent): void => {
     if (event.pointerId !== this.pointerId) return;
-    if (this.gesture?.kind === 'press') this.select(this.gesture.piece ? [this.gesture.piece.id] : []);
+    if (this.gesture?.kind === 'press') this.touch(this.gesture.piece, floorCell(this.start));
     else this.finish();
     this.end();
   };
@@ -237,12 +238,12 @@ export class RoomEditor {
         return null;
       }
       this.select([]);
-      return { kind: 'trace', path: startPath(exit, piece.dir), aim: exit };
+      return { kind: 'trace', path: startPath(exit, piece.dir), aim: exit, nudge: piece.dir };
     }
     const cell = floorCell(this.start);
     if (!isFloor(room, cell)) return null;
     this.select([]);
-    return { kind: 'trace', path: startPath(cell, null), aim: cell };
+    return { kind: 'trace', path: startPath(cell, null), aim: cell, nudge: 1 };
   }
 
   private moving(originals: Piece[]): Gesture {
@@ -261,6 +262,34 @@ export class RoomEditor {
     else if (gesture.kind === 'erase') this.eraseTo(gesture, floorCell(at));
   }
 
+  /**
+   * A touch without a drag. With the belt tool, a free cell gets one belt and a belt already chosen turns; when a
+   * machine is chosen, touching elsewhere only lets go of it.
+   */
+  private touch(piece: Piece | null, cell: Cell): void {
+    const { room } = this.host;
+    if (piece) {
+      if (this.tool === 'belt' && piece.type === 'belt' && this.selected.has(piece.id)) this.turnSelected();
+      else this.select([piece.id]);
+      return;
+    }
+    const lettingGo = this.selection.some((chosen) => chosen.type !== 'belt');
+    if (this.tool !== 'belt' || lettingGo || !isFloor(room, cell)) {
+      this.select([]);
+      return;
+    }
+    const belt = singleBelt(room, this.pieces, cell, null);
+    this.commit(withPieces(this.pieces, [belt]));
+    this.select([belt.id]);
+  }
+
+  private tracedBelts(gesture: Extract<Gesture, { kind: 'trace' }>): Piece[] {
+    const { path } = gesture;
+    const [first] = path.cells;
+    const aloneOnFreeCell = path.cells.length === 1 && path.end === null && path.startDir === null && !pieceAt(this.pieces, first);
+    return aloneOnFreeCell ? [singleBelt(this.host.room, this.pieces, first, gesture.nudge)] : beltsOf(this.pieces, path);
+  }
+
   /** The lift grows with the first cell of the drag, so nothing jumps when it starts. */
   private liftAt(at: Cell, lift: number): number {
     if (!this.lifts) return 0;
@@ -269,6 +298,9 @@ export class RoomEditor {
 
   private traceTo(gesture: Extract<Gesture, { kind: 'trace' }>, point: Cell): void {
     const { aim } = gesture;
+    const dx = point.x - this.start.x;
+    const dy = point.y - this.start.y;
+    gesture.nudge = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 1 : 3) : dy >= 0 ? 2 : 0;
     const stays = Math.abs(point.x - aim.x - 0.5) < CELL_HOLD && Math.abs(point.y - aim.y - 0.5) < CELL_HOLD;
     if (stays) return;
     gesture.aim = floorCell(point);
@@ -330,7 +362,7 @@ export class RoomEditor {
   /** The finger lifts: what the preview showed becomes the layout. */
   private finish(): void {
     const { gesture } = this;
-    if (gesture?.kind === 'trace') this.commit(withPieces(this.pieces, beltsOf(this.pieces, gesture.path)));
+    if (gesture?.kind === 'trace') this.commit(withPieces(this.pieces, this.tracedBelts(gesture)));
     else if (gesture?.kind === 'move') {
       if (gesture.problem === null && gesture.placed.length > 0) {
         const ids = gesture.placed.map((piece) => piece.id);

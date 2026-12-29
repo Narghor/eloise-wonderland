@@ -1,6 +1,6 @@
 import { ITEM_IDS, type ItemId } from '../data/items';
 import { BELT_STEPS, MACHINES, type Recipe } from '../data/machines';
-import { exitCell, isMachine, opposite, pieceAt, type Direction, type Piece } from './layout';
+import { exitCell, isMachine, pieceAt, takesFrom, type Direction, type Piece } from './layout';
 
 // The factory's engine: fixed steps, no clock, no randomness, no display. The same steps give the same result
 // whether they are played live or all at once.
@@ -178,9 +178,7 @@ export class RoomSimulation {
   private targetOf(piece: Piece, pieces: Piece[]): PieceState | null {
     if (piece.type === 'hatchOut') return null;
     const target = pieceAt(pieces, exitCell(piece));
-    if (!target || target.type === 'hatchIn') return null;
-    // Two belts face to face: neither feeds the other.
-    if (target.type === 'belt' && target.dir === opposite(piece.dir)) return null;
+    if (!target || !takesFrom(target, piece.dir)) return null;
     return this.byId.get(target.id) ?? null;
   }
 }

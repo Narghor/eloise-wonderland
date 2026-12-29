@@ -83,6 +83,14 @@ export function pieceAt(pieces: Piece[], cell: Cell): Piece | null {
   return pieces.find((piece) => cellsOf(piece).some((own) => sameCell(own, cell))) ?? null;
 }
 
+/** Whether a piece takes items arriving this way. A machine takes them by every side but the one of its exit. */
+export function takesFrom(piece: Piece, travel: Direction): boolean {
+  if (piece.type === 'hatchIn') return false;
+  if (piece.type === 'hatchOut') return true;
+  if (isMachine(piece.type) && Object.keys(MACHINES[piece.type].recipe.inputs).length === 0) return false;
+  return piece.dir !== opposite(travel);
+}
+
 export function sendsToFloor(room: Room, piece: Piece): boolean {
   return isFloor(room, exitCell(piece));
 }
