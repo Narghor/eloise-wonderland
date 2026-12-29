@@ -38,6 +38,7 @@ import { renderScrews } from './games/screws/screwsScreen';
 import { renderIslands } from './games/islands/islandsScreen';
 import { renderHive } from './games/hive/hiveScreen';
 import { renderDuo } from './games/duo/duoScreen';
+import { renderFair } from './games/fair/fairScreen';
 import { requestPersistentStorage } from './save';
 import { watchForUpdates } from './update';
 
@@ -82,6 +83,8 @@ const routes: Record<string, Screen> = {
   archipel: renderIslands,
   ruche: renderHive,
   duo: renderDuo,
+  // Being tried out: no tile on the home page yet, reached by its address only.
+  fete: renderFair,
 };
 
 const root = document.querySelector<HTMLElement>('#app')!;
