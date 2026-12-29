@@ -5,7 +5,7 @@
 // hidden in some tickets, the broom when the purse is empty, a short season, 5 talents.
 // Every value of the game lives here; the logic and the screens only read them.
 
-export const GAME_TITLE = 'Gratte-Manège';
+export const GAME_TITLE = 'Grattelune';
 export const CURRENCY = 'confettis';
 
 /** Confettis at the start of every season. */

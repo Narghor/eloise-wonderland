@@ -16,7 +16,9 @@ import type { TrioCell } from './logic/trio';
 
 const GAME_ID = 'fair';
 const BACKUP_KEY = 'mini-jeux.fair.backup';
-const FILE_APP = 'gratte-manege';
+const FILE_APP = 'grattelune';
+/** The game was called Gratte-Manège first: its exported files are still read. */
+const OLD_FILE_APPS = ['gratte-manege'];
 
 export interface Loaded {
   state: FairState;
@@ -50,7 +52,7 @@ export function saveFair(state: FairState): boolean {
 }
 
 export function exportFair(state: FairState): void {
-  download(`gratte-manege-sauvegarde-${today()}.json`, { app: FILE_APP, exportedAt: new Date().toISOString(), state });
+  download(`grattelune-sauvegarde-${today()}.json`, { app: FILE_APP, exportedAt: new Date().toISOString(), state });
 }
 
 /** The game in a file exported by exportFair. Throws an Error with a player-facing message. */
@@ -62,7 +64,8 @@ export async function importFair(file: File): Promise<FairState> {
     throw new Error("Ce fichier n'est pas une sauvegarde lisible.");
   }
   const data = asRecord(parsed);
-  if (data.app !== FILE_APP) throw new Error("Ce fichier n'est pas une sauvegarde du Gratte-Manège.");
+  const known = data.app === FILE_APP || OLD_FILE_APPS.includes(String(data.app));
+  if (!known) throw new Error("Ce fichier n'est pas une sauvegarde de Grattelune.");
   const state = readFair(data.state);
   if (!state) throw new Error('Cette sauvegarde est abîmée ou vient d’une version plus récente.');
   return state;
@@ -76,7 +79,7 @@ export function exportJournal(state: FairState): void {
     text: entry.text,
     ...(entry.playMs !== undefined ? { playMinutes: Math.round(entry.playMs / 6000) / 10 } : {}),
   }));
-  download(`gratte-manege-journal-${today()}.json`, {
+  download(`grattelune-journal-${today()}.json`, {
     app: FILE_APP,
     exportedAt: new Date().toISOString(),
     season: state.season.number,
