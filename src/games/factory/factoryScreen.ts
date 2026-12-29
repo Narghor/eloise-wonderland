@@ -73,6 +73,7 @@ class FactoryScreen {
   private readonly levelBar = el('span');
   private readonly rateBar = el('div', { class: 'factory-rates' });
   private readonly hint = el('p', { class: 'factory-hint' });
+  private readonly hintBand = el('div', { class: 'factory-hint-band' }, this.hint);
   private readonly busy = el('div', { class: 'factory-busy' }, el('span', { text: 'Le vaisseau rattrape le temps…' }));
   private readonly barText = el('p', { class: 'factory-bar-text' });
   private readonly barButtons = el('div', { class: 'factory-bar-buttons' });
@@ -101,7 +102,7 @@ class FactoryScreen {
       this.acted();
     });
 
-    const holder = el('div', { class: 'factory-room-holder' }, this.hint, this.busy);
+    const holder = el('div', { class: 'factory-room-holder' }, this.busy);
     const status = el('div', { class: 'factory-status' }, this.creditsText, this.powerText, el('span', { class: 'factory-level' }, this.levelText, el('span', { class: 'factory-gauge' }, this.levelBar)));
     const holdButton = chip('Soute', () => openHold(this.state, this.rates.perMinute()));
     const workshopButton = chip('Atelier', () => openWorkshop(this));
@@ -110,7 +111,7 @@ class FactoryScreen {
     const playPanel = el('div', { class: 'factory-play' }, this.board.element, el('div', { class: 'factory-play-buttons' }, holdButton, workshopButton, buildButton));
     const tools = el('div', { class: 'factory-tools' });
     const buildPanel = el('div', { class: 'factory-build' }, el('div', { class: 'factory-bar' }, this.barText, this.barButtons), this.palette, tools);
-    this.screen = el('div', { class: 'factory' }, topBar("L'Usine Filante", helpSlot(FACTORY_HELP)), status, this.rateBar, holder, this.toastBox, playPanel, buildPanel);
+    this.screen = el('div', { class: 'factory' }, topBar("L'Usine Filante", helpSlot(FACTORY_HELP)), status, this.rateBar, this.hintBand, holder, this.toastBox, playPanel, buildPanel);
     root.append(this.screen);
     this.view = new RoomView(this.room, holder);
     this.editor = new RoomEditor(this, state.pieces);
@@ -344,6 +345,7 @@ class FactoryScreen {
     this.refreshRates();
     setText(this.hint, this.hintText());
     this.hint.hidden = this.hint.textContent === '';
+    this.hintBand.hidden = level > 1;
     setText(this.barText, this.barMessage());
   }
 

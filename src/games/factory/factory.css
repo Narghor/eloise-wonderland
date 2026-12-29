@@ -370,23 +370,32 @@
   min-height: 46px;
 }
 
+/* Above the room, never over it. Its place is kept while level 1 lasts, so the room does not jump. */
+.factory-hint-band {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 46px;
+  padding: 0 12px;
+}
+
+.factory-hint-band[hidden],
+.factory-hint[hidden] {
+  display: none;
+}
+
 .factory-hint {
-  position: absolute;
-  top: 6px;
-  left: 50%;
-  z-index: 1;
-  width: max-content;
-  max-width: calc(100% - 24px);
+  max-width: 100%;
   margin: 0;
-  padding: 7px 14px;
-  transform: translateX(-50%);
+  padding: 5px 14px;
   border-radius: 12px;
   background: #ffd98a;
   color: #2b2208;
   font-size: 0.86rem;
   font-weight: 700;
+  line-height: 1.2;
   text-align: center;
-  pointer-events: none;
 }
 
 .factory-busy {
