@@ -15,11 +15,11 @@ public/scotty/                  le jeu publié, à l'adresse /scotty/ du site
   js/kit.js                     briques des salles : Scotty, ciel, glisser-déposer, cadenas, capteurs, sons, écran allumé
   js/logic/                     énigmes de logique générées (cadenas à indices, dalles)
   js/engine.js                  déroulement : accueil, chapitres, histoire, indices, victoire
-  adventures/chateau/           aventure 1 : adventure.js (histoire des 10 chapitres, objets du sac) et les chapitres publiés (1 à 5)
+  adventures/chateau/           aventure 1 : adventure.js (histoire des 10 chapitres, objets du sac) et les chapitres publiés (1 à 6)
 
 scotty-atelier/                 jamais publié
   a-publier/                    chapitres écrits et testés, en attente de publication (vide : les chapitres 3 à 5 sont publiés depuis le 2026-12-27)
-  brouillons/                   chapitres 6 à 10, joués jusqu'à la victoire par leur play_cN, pas encore essayés par la joueuse
+  brouillons/                   chapitres 7 à 10, joués jusqu'à la victoire par leur play_cN, pas encore essayés par la joueuse (le 6 est publié depuis le 2026-12-29)
   tous-les-niveaux.html         page de test : le jeu avec tous les chapitres, toutes les salles ouvertes
   tests/                        scripts de test dans Edge headless
 ```
@@ -64,6 +64,9 @@ Types de salle (`type`) : `astuce`, `logique`, `minijeu`, `capteur` (affiché «
   - mini-jeu (`minijeu`, `capteur`) : adresse, réflexes, mémoire, rythme, pour respirer entre deux salles de réflexion.
   Dans chaque chapitre, on alterne facile, plus dur et mini-jeu ; le boss est la salle la plus dure, mais juste.
 - Le hasard ne doit pas gagner : toucher n'importe quoi en boucle ne résout pas une salle (sauf les toutes premières, qui apprennent à toucher et à glisser). Une erreur coûte quelque chose de visible (le nuage revient, la jauge se remplit, le chef reprend sa clé). Vérifier avec `tests/hasard.mjs`.
+- Consignes (retour des testeurs, 2026-12-29 : « les jeux sont cool, mais les instructions sont souvent dures à comprendre, on devine ce qu'on attend de nous ») : le `goal` d'une salle tient en deux phrases courtes, l'objectif concret puis le geste et la règle (« Touche un blason pour changer son symbole. Trouve l'ordre qui respecte les six phrases du parchemin. »). Pas d'histoire dans le `goal` : elle va dans les écrans de chapitre, les `victory` et les répliques. La difficulté vient de l'énigme, jamais de la compréhension de la consigne. Une devinette garde son idée cachée, mais dit clairement ce qu'il faut obtenir et ce qu'on peut toucher. Les notes du panneau (règles affichées sous la scène) suivent la même règle.
+- Difficulté (même retour : « les niveaux 1 à 50 ont été terminés trop facilement ») : les chapitres 6 à 10 montent nettement (énigmes plus grandes, mini-jeux plus rapides avec moins de vies, devinettes avec une étape de plus, boss avec une manche de plus), toujours sans calepin.
+- Indices : le premier s'ouvre après 1 minute dans la salle, le second après 3, « Passer la salle » après 5 (engine.js, `HINT_DELAYS_SECONDS`, `SKIP_DELAY_SECONDS`) ; immédiats en mode test (?dev).
 - Quand le joueur touche quelque chose, un visuel (mouvement, flèche, tremblement, son, vibration) plutôt qu'un message.
 
 - L'`id` d'une salle ne change jamais une fois publiée : la sauvegarde s'appuie dessus.

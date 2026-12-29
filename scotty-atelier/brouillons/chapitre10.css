@@ -55,6 +55,9 @@
 .c10-cell.visited .c10-plank { fill: #a8784a; }
 .c10-cell.creaky .c10-plank { fill: #7a2a2a; }
 .c10-cell.creaky .c10-plank-count { fill: #ffb0a0; }
+.c10-cell.flagged .c10-plank { fill: #4a2a3a; }
+.c10-cell.flagged .c10-plank-count { font-size: 15px; stroke: none; }
+.c10-mode.c10-flag-mode { box-shadow: 0 0 0 2px #d64541; }
 .c10-creak { animation: c10-creak 0.4s ease-in-out; }
 @keyframes c10-creak { 25% { translate: 0 3px; } 50% { translate: 0 -2px; } 75% { translate: 0 2px; } }
 
@@ -85,6 +88,10 @@
 .c10-speed-bar .progress-fill { background: #4fae5a; transition: width 0.1s; }
 .c10-speed-bar.too-fast .progress-fill { background: #d64541; }
 .c10-jolt { animation: c10-jolt 0.5s ease-out; }
+/* Le Baron remue : la tête se tourne, les sourcils montent. */
+.c10-stir .c10-head-move { transform: rotate(8deg) translateY(-3px); }
+.c10-stir .c10-brows { transform: translateY(-3px); }
+.c10-brows { transition: transform 0.2s; }
 @keyframes c10-jolt { 25% { translate: 0 -10px; } 60% { translate: 0 3px; } }
 
 /* ---------- Salle 7 : le nid ---------- */
@@ -98,3 +105,6 @@
 .c10-walker-body { transform-box: fill-box; transform-origin: 50% 100%; animation: c10-sway 2.4s ease-in-out infinite; }
 @keyframes c10-sway { 50% { transform: rotate(2deg); } }
 .c10-pillow { transition: transform 0.3s ease-out; }
+.c10-grab-ring { animation: c10-grab-ring 1.2s linear infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes c10-grab-ring { to { transform: rotate(360deg); } }
+.c10-rule { min-height: 2.8em; }

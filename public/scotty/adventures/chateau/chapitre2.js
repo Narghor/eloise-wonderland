@@ -124,7 +124,7 @@
 
   const jarRoom = {
     id: 'c2-bocal',
-    goal: 'Libère la souris prisonnière du bocal.',
+    goal: 'Libère la souris : le couvercle du bocal est collé. Déplace le bocal, touche le décor, puis dévisse en tournant le doigt.',
     type: 'astuce',
     difficulty: 2,
     hints: [
@@ -341,7 +341,7 @@
 
   const duelRoom = {
     id: 'c2-duel',
-    goal: 'Gagne le duel contre le marmiton : 10 parades.',
+    goal: 'Pare 10 attaques avant de perdre tes 3 cœurs. Touche « Parer ! » quand la louche brille en blanc, jamais quand elle rougit.',
     type: 'minijeu',
     difficulty: 2,
     hints: [
@@ -495,9 +495,12 @@
      Salle 3 : le mot « fromage » (astuce d'interface, moyen)
      ------------------------------------------------------------------ */
 
+  // L'objectif s'affiche deux fois : en texte simple, puis réécrit par build() avec le mot « fromage » à faire glisser.
+  const CHEESE_WORD_GOAL = 'Mets du fromage dans l’assiette pour que le rat quitte le tuyau. Cherche partout, fais-le glisser, puis touche le tuyau.';
+
   const cheeseWordRoom = {
     id: 'c2-fromage',
-    goal: 'Trouve du fromage pour éloigner le rat.',
+    goal: CHEESE_WORD_GOAL,
     type: 'astuce',
     difficulty: 2,
     hints: [
@@ -548,7 +551,7 @@
       let hasCheese = false;
       let floating = null;
 
-      api.goal.innerHTML = 'Trouve du <span class="goal-word">fromage</span> pour éloigner le rat.';
+      api.goal.innerHTML = CHEESE_WORD_GOAL.replace('fromage', '<span class="goal-word">fromage</span>');
       const word = api.goal.querySelector('.goal-word');
       word.style.touchAction = 'none';
 
@@ -673,7 +676,7 @@
 
   const stoveRoom = {
     id: 'c2-fourneaux',
-    goal: 'Éteins les neuf feux en quatre pressions de bouton, avant que le gaz ne s’épuise.',
+    goal: 'Éteins les 9 feux en 4 pressions au plus. Chaque bouton inverse les feux de ses points dorés : allumé s’éteint, éteint s’allume.',
     type: 'logique',
     difficulty: 3,
     viewBox: '0 0 300 200',
@@ -799,7 +802,7 @@
 
   const melodyRoom = {
     id: 'c2-casseroles',
-    goal: 'Rejoue les mélodies de Pépite sur les casseroles.',
+    goal: 'Rejoue les 5 mélodies de Pépite sans fausse note. Touche « Écouter Pépite », puis frappe les casseroles dans le même ordre.',
     type: 'minijeu',
     difficulty: 3,
     viewBox: '0 0 300 230',
@@ -916,7 +919,7 @@
 
   const recipeRoom = {
     id: 'c2-recette',
-    goal: 'Prépare la soupe exactement comme le dit la recette.',
+    goal: 'Verse dans la marmite pile la quantité d’eau de la recette. Elle est écrite à l’envers : un objet du décor aide à la lire.',
     type: 'logique',
     difficulty: 3,
     viewBox: '0 0 300 300',
@@ -968,7 +971,7 @@
 
       Game.drawMouse(svg, 92, 296, 1);
       const recipe = Game.el('div', 'recipe mirrored', RECIPE_TEXT);
-      const help = Game.el('div', 'panel-note', 'Touche une carafe, puis l’endroit où la verser : pompe pour la remplir, seau pour la vider, autre carafe ou marmite.');
+      const help = Game.el('div', 'panel-note', 'Touche une carafe pour la choisir, puis touche : la pompe pour la remplir, le seau pour la vider, l’autre carafe pour y verser ce qui rentre, la marmite pour tout y verser.');
       api.panel.append(recipe, help);
 
       let selected = null;
@@ -1152,7 +1155,7 @@
 
   const oilRoom = {
     id: 'c2-huile',
-    goal: 'Arrête-toi pile sur la trappe, malgré l’huile renversée.',
+    goal: 'Arrête Scotty pile sur la trappe. Flèche ou doigt glissé : il file jusqu’au prochain obstacle et pousse un tonneau heurté.',
     type: 'logique',
     difficulty: 3,
     viewBox: '0 0 300 300',
@@ -1292,7 +1295,7 @@
   // qui laisse le plus de possibilités. Seule la bonne méthode en 2 pesées gagne à coup sûr.
   const cheeseScaleRoom = {
     id: 'c2-faux-fromage',
-    goal: 'Trouve le faux fromage, plus lourd que les autres, en deux pesées.',
+    goal: 'Trouve le fromage plus lourd que les 8 autres, en 2 pesées. Mets-en autant sur chaque plateau, pèse, puis désigne le faux.',
     type: 'logique',
     difficulty: 2,
     viewBox: '0 0 300 170',
@@ -1347,7 +1350,9 @@
         cheeseButtons[cheese] = button;
         grid.appendChild(button);
       }
-      const legend = Game.el('div', 'panel-note', 'Touche un fromage : il passe dans le plateau gauche, puis le droit, puis revient.');
+      const PLACING_NOTE = 'Chaque toucher sur un fromage le déplace : plateau gauche, puis plateau droit, puis retour à l’écart.';
+      const ACCUSING_NOTE = 'Touche le fromage que tu accuses, puis « C’est lui, le faux ! ».';
+      const legend = Game.el('div', 'panel-note', PLACING_NOTE);
       const actions = Game.el('div', 'row');
       const weighButton = Game.el('button', 'button small', 'Peser');
       const clearButton = Game.el('button', 'button secondary small', 'Tout reposer');
@@ -1405,7 +1410,7 @@
         weighButton.textContent = 'Peser (' + weighingsLeft + ')';
         accuseButton.textContent = isAccusing ? 'Annuler' : 'Désigner le faux';
         verdict.style.display = isAccusing && accused !== null ? 'flex' : 'none';
-        legend.textContent = isAccusing ? 'Touche le fromage que tu soupçonnes.' : 'Touche un fromage : il passe dans le plateau gauche, puis le droit, puis revient.';
+        legend.textContent = isAccusing ? ACCUSING_NOTE : PLACING_NOTE;
       }
 
       function onCheese(cheese) {
@@ -1517,7 +1522,7 @@
 
   const milkRoom = {
     id: 'c2-lait',
-    goal: 'Remplis la soucoupe de lait à ras bord, sans déborder.',
+    goal: 'Remplis la soucoupe jusqu’au bord, sans déborder. Pour verser, penche le téléphone à droite ou garde le doigt sur la scène.',
     type: 'capteur',
     difficulty: 2,
     hints: [
@@ -1648,7 +1653,7 @@
 
   const chefRoom = {
     id: 'c2-chef',
-    goal: 'Ouvre le garde-manger du chef sans le réveiller.',
+    goal: 'Ouvre le garde-manger. Prends la clé du tablier pendant que le chef goûte sa soupe, puis trouve les 4 épices du cadenas.',
     type: 'boss',
     difficulty: 3,
     hints: [
@@ -1765,7 +1770,7 @@
         }
       });
 
-      const lockNote = Game.el('div', 'panel-note', 'Cadenas du garde-manger : « Les épices, dans l’ordre de ma recette. »');
+      const lockNote = Game.el('div', 'panel-note', 'Cadenas : « Mes 4 épices, dans l’ordre de ma recette, qui commence au coup de cloche. » Une erreur, et le chef reprend sa clé.');
       const slots = Game.el('div', 'spice-slots');
       const spiceButtons = Game.el('div', 'row');
 

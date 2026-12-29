@@ -372,7 +372,7 @@
   }
 
   /* ------------------------------------------------------------------
-     Salle 1 : la potion rétrécissante (astuce, facile)
+     Salle 1 : la potion rétrécissante (astuce, moyen)
      ------------------------------------------------------------------ */
 
   Game.addItems('chateau', {
@@ -402,14 +402,21 @@
     },
   };
 
+  // Durée des effets des potions. Quand l'effet passe, la fiole bue se remplit et revient sur l'étagère.
+  const SHRINK_MS = 6000;
+  const GROW_MS = 5000;
+  const HICCUP_MS = 2000;
+  const CAT_HOME_X = 140;
+  const CAT_HOME_Y = 346;
+
   const shrinkRoom = {
     id: 'c7-retrecir',
-    goal: 'La porte du laboratoire est fermée à double tour. Trouve un autre moyen d’entrer.',
+    goal: 'Fais entrer Scotty dans le laboratoire, la porte reste fermée. Prends les fioles et donne-les à Scotty : chacune a son effet.',
     type: 'astuce',
-    difficulty: 1,
+    difficulty: 2,
     hints: [
-      'Pépite passe sans souci par le trou de souris. Et si Scotty devenait aussi petit qu’elle ?',
-      'Prends la fiole bleue (celle à la souris), choisis-la dans ton sac, touche Scotty pour qu’il la boive, puis touche le trou de souris.',
+      'Regarde où file Pépite : derrière la caisse, il y a un trou de souris. La caisse est trop lourde pour un chat de taille normale.',
+      'Fais boire à Scotty la fiole verte (la montagne) et touche la caisse tant qu’il est géant. Puis la fiole bleue (la souris), et touche le trou avant qu’elle cesse d’agir.',
     ],
     victory: 'Pas plus haut qu’une bobine de fil, Scotty se faufile dans le trou derrière Pépite. De l’autre côté, la potion cesse d’agir : pop ! Le voilà dans le laboratoire, à sa taille, un peu de poussière sur le chapeau.',
     build(api) {
@@ -426,11 +433,21 @@
         '<rect x="237" y="227" width="18" height="15" rx="3" fill="#c9a24a" stroke="#7a5a1a"/><circle cx="246" cy="233" r="2" fill="#3a2a10"/>' +
         '<rect x="226" y="182" width="40" height="12" fill="#efe2c4" transform="rotate(-3 246 188)"/>' +
         '<text x="246" y="191" text-anchor="middle" font-size="7" font-family="Georgia" fill="#5a2a1a" transform="rotate(-3 246 188)">Pas de visite</text>', svg);
-      // le trou de souris dans la plinthe
+      // le trou de souris dans la plinthe, caché derrière la grosse caisse de bocaux
       const hole = svgGroup(
         '<path d="M20 301 V292 Q34 276 48 292 V301 Z" fill="#06040a" stroke="#3a2a3a" stroke-width="2"/>' +
         '<path d="M24 300 V293 Q34 282 44 293" stroke="#1a1220" stroke-width="2" fill="none"/>' +
-        '<rect x="10" y="276" width="48" height="34" fill="transparent"/>', svg);
+        '<rect x="10" y="272" width="48" height="38" fill="transparent"/>', svg);
+      const mouse = Game.drawMouse(svg, 76, 346, 1);
+      const crate = svgGroup(
+        '<rect x="4" y="244" width="64" height="60" rx="2" fill="#8a5a34" stroke="#4a2e1a" stroke-width="2"/>' +
+        '<path d="M4 264 H68 M4 284 H68" stroke="#5a3a22" stroke-width="1.6"/>' +
+        '<path d="M8 248 L64 300 M64 248 L8 300" stroke="#6b4428" stroke-width="3"/>' +
+        '<rect x="14" y="230" width="12" height="15" rx="2" fill="#d8eef4" fill-opacity="0.3" stroke="#cfe6ee" stroke-opacity="0.6"/>' +
+        '<rect x="32" y="226" width="14" height="19" rx="2" fill="#d8eef4" fill-opacity="0.3" stroke="#cfe6ee" stroke-opacity="0.6"/>' +
+        '<rect x="50" y="232" width="10" height="13" rx="2" fill="#d8eef4" fill-opacity="0.3" stroke="#cfe6ee" stroke-opacity="0.6"/>' +
+        '<rect x="20" y="268" width="32" height="12" fill="#efe2c4" opacity="0.85"/>' +
+        '<text x="36" y="277" text-anchor="middle" font-size="7" font-family="Georgia" fill="#5a2a1a">Lourd !</text>', svg, 'c7-crate');
       // l'étagère des trois potions
       svgGroup('<rect x="66" y="176" width="112" height="7" fill="#5a3a22"/><rect x="66" y="176" width="112" height="1.5" fill="#8a5c34"/>' +
         '<path d="M74 183 l8 12 M170 183 l-8 12" stroke="#3a2414" stroke-width="3"/>' + candleMarkup(170, 176, 12), svg);
@@ -451,13 +468,27 @@
           '<circle cx="147" cy="166" r="2.4" fill="#fff" opacity="0.8"/><circle cx="154" cy="162" r="1.8" fill="#fff" opacity="0.8"/><circle cx="152" cy="170" r="1.4" fill="#fff" opacity="0.8"/>' +
           '<circle class="c7-fizz" cx="150" cy="160" r="1.2" fill="#fff"/><circle class="c7-fizz late" cx="153" cy="166" r="1" fill="#fff"/>', svg),
       };
-      const mouse = Game.drawMouse(svg, 66, 346, 1);
-      const cat = Game.drawCat(svg, 140, 346, 0.95);
+      const cat = Game.drawCat(svg, CAT_HOME_X, CAT_HOME_Y, 0.95);
       const lumignon = drawLumignon(svg, 186, 260, 1.1);
       lumignon.classList.add('c7-idle');
 
-      let isShrunk = false;
-      let isBusy = false;
+      // Taille de Scotty : 'normal', 'small' (fiole bleue), 'big' (fiole verte) ou 'hiccup' (fiole rose).
+      let size = 'normal';
+      let isCrateMoved = false;
+      let effectTimer = null;
+
+      // Au début, Pépite file derrière la caisse et en ressort : il y a quelque chose là-derrière.
+      function mouseVisitsHole() {
+        Game.moveCat(mouse, 34, 300, 500);
+        api.later(() => {
+          mouse.style.opacity = '0';
+        }, 500);
+        api.later(() => {
+          mouse.style.opacity = '1';
+          Game.moveCat(mouse, 76, 346, 500);
+        }, 1500);
+      }
+      api.later(mouseVisitsHole, 1200);
 
       for (const itemId of Object.keys(flasks)) {
         tap(flasks[itemId], () => {
@@ -468,65 +499,89 @@
         });
       }
 
+      // L'effet passe : Scotty reprend sa taille, la fiole bue revient pleine sur l'étagère.
+      function endEffect(itemId) {
+        size = 'normal';
+        effectTimer = null;
+        cat.dataset.scale = 0.95;
+        Game.moveCat(cat, CAT_HOME_X, CAT_HOME_Y, 500);
+        flasks[itemId].style.display = '';
+        replayClass(flasks[itemId], 'c7-pop');
+      }
+
       function drink(itemId) {
         api.bag.remove(itemId);
         if (itemId === 'fiole-bleue') {
-          isShrunk = true;
+          size = 'small';
           cat.dataset.scale = 0.32;
-          Game.moveCat(cat, 120, 346, 700);
+          Game.moveCat(cat, 120, CAT_HOME_Y, 700);
           Game.playTone(880, 160);
           api.later(() => Game.playTone(1320, 160), 160);
           api.later(() => Game.emote(svg, 120, 318, '✨'), 500);
+          effectTimer = api.later(() => endEffect(itemId), SHRINK_MS);
           return;
         }
-        isBusy = true;
         if (itemId === 'fiole-verte') {
-          cat.dataset.scale = 1.7;
-          Game.moveCat(cat, 140, 346, 600);
-          api.later(() => {
-            api.shakeScene();
-            Game.emote(svg, 140, 190, '💫');
-          }, 600);
-        } else {
-          for (let index = 0; index < 5; index += 1) {
-            api.later(() => {
-              const bubble = svgGroup('<circle cx="' + (128 + index * 6) + '" cy="300" r="' + (3 + index % 3) + '" fill="#f7a8cc" stroke="#fff" stroke-opacity="0.6"/>', svg, 'c7-hiccup');
-              api.later(() => bubble.remove(), 1600);
-              Game.playTone(600 + index * 60, 80);
-            }, index * 380);
-          }
+          size = 'big';
+          cat.dataset.scale = 1.6;
+          Game.moveCat(cat, CAT_HOME_X, CAT_HOME_Y, 600);
+          Game.playTone(220, 220);
+          api.later(() => Game.emote(svg, CAT_HOME_X, 170, '💪'), 600);
+          effectTimer = api.later(() => endEffect(itemId), GROW_MS);
+          return;
         }
-        api.later(() => {
-          cat.dataset.scale = 0.95;
-          Game.moveCat(cat, 140, 346, 500);
-          isBusy = false;
-        }, 2000);
+        size = 'hiccup';
+        for (let index = 0; index < 5; index += 1) {
+          api.later(() => {
+            const bubble = svgGroup('<circle cx="' + (128 + index * 6) + '" cy="300" r="' + (3 + index % 3) + '" fill="#f7a8cc" stroke="#fff" stroke-opacity="0.6"/>', svg, 'c7-hiccup');
+            api.later(() => bubble.remove(), 1600);
+            Game.playTone(600 + index * 60, 80);
+          }, index * 380);
+        }
+        effectTimer = api.later(() => endEffect(itemId), HICCUP_MS);
       }
 
       tap(cat, () => {
-        if (isBusy || api.isSolved()) return;
+        if (api.isSolved()) return;
         const selected = api.bag.selected();
-        if (selected && POTIONS[selected]) {
+        if (selected && POTIONS[selected] && size === 'normal') {
           drink(selected);
           return;
         }
         Game.wiggle(cat, true);
-        if (isShrunk) Game.emote(svg, 120, 318, '⚔️');
-        else Game.emote(svg, 140, 270, '❓');
+        if (size === 'small') Game.emote(svg, 120, 318, '⚔️');
+        else Game.emote(svg, CAT_HOME_X, 270, '❓');
+      });
+
+      // Géant, Scotty pousse la caisse hors du chemin. Sinon elle ne bouge pas, et Pépite passe derrière.
+      tap(crate, () => {
+        if (api.isSolved() || isCrateMoved) return;
+        if (size !== 'big') {
+          Game.wiggle(crate);
+          mouseVisitsHole();
+          return;
+        }
+        isCrateMoved = true;
+        Game.moveCat(cat, 112, CAT_HOME_Y, 400);
+        api.later(() => {
+          crate.classList.add('pushed');
+          Game.playTone(140, 300);
+          api.shakeScene();
+        }, 400);
       });
 
       // Trop grand : Pépite fait l'aller-retour par le trou, Scotty reste devant et frétille.
       tap(hole, () => {
-        if (api.isSolved()) return;
-        if (!isShrunk) {
-          Game.moveCat(mouse, 34, 300, 400);
-          api.later(() => Game.moveCat(mouse, 66, 346, 400), 900);
+        if (api.isSolved() || !isCrateMoved) return;
+        if (size !== 'small') {
+          mouseVisitsHole();
           api.later(() => {
             Game.wiggle(cat);
-            Game.emote(svg, 140, 270, '😿');
+            Game.emote(svg, CAT_HOME_X, 270, '😿');
           }, 450);
           return;
         }
+        clearTimeout(effectTimer);
         Game.moveCat(cat, 34, 302, 900);
         Game.moveCat(mouse, 34, 300, 500);
         api.later(() => {
@@ -544,7 +599,13 @@
       return {
         showHint(level) {
           if (level !== 2) return;
-          if (isShrunk) hole.classList.add('hinted');
+          if (!isCrateMoved) {
+            if (size === 'big') crate.classList.add('hinted');
+            else if (api.bag.has('fiole-verte')) cat.classList.add('hinted');
+            else flasks['fiole-verte'].classList.add('hinted');
+            return;
+          }
+          if (size === 'small') hole.classList.add('hinted');
           else if (api.bag.has('fiole-bleue')) cat.classList.add('hinted');
           else flasks['fiole-bleue'].classList.add('hinted');
         },
@@ -553,39 +614,59 @@
   };
 
   /* ------------------------------------------------------------------
-     Salle 2 : le présentoir à fioles (logique, moyen). Nouvelle notion : le mélange des couleurs
+     Salle 2 : le présentoir à fioles (logique, difficile). Nouvelle notion : le mélange des couleurs
      ------------------------------------------------------------------ */
 
   // Verser une couleur dans une rangée (ou une colonne) la verse dans toutes ses fioles.
-  // Chaque fiole mélange ce qu'elle reçoit. Solutions vérifiées par ordinateur : une seule par présentoir.
+  // Chaque fiole mélange ce qu'elle reçoit. Une couleur qui n'est pas dans la commande gâche les fioles : le présentoir se vide.
+  // Solutions vérifiées par ordinateur (script jetable, 2026-12-29) : une seule par présentoir, 10 puis 14 versements.
   const RACKS = [
-    { rows: [YELLOW, YELLOW | BLUE, RED | BLUE], cols: [BLUE, YELLOW, RED] },
-    { rows: [RED | BLUE, RED, BLUE, YELLOW], cols: [RED | YELLOW, BLUE, YELLOW, RED] },
+    { rows: [RED | BLUE, BLUE, RED, YELLOW], cols: [YELLOW, RED, BLUE, RED | YELLOW] },
+    { rows: [BLUE, RED | BLUE, RED | YELLOW, RED, YELLOW], cols: [RED | YELLOW, YELLOW, RED | BLUE, RED, BLUE] },
   ];
+  const SPOIL_MS = 1500;
 
   const mixingRoom = {
     id: 'c7-melange',
-    goal: 'Grimoald a commandé deux présentoirs de tisanes. Verse les couleurs par rangées et par colonnes pour obtenir sa commande.',
+    goal: 'Remplis chaque fiole de la couleur de la commande. Une couleur versée dans un entonnoir va dans toute sa rangée ou sa colonne.',
     type: 'logique',
-    difficulty: 2,
+    difficulty: 3,
     hints: [
-      'Comme en peinture : rouge et jaune font de l’orange, jaune et bleu du vert, rouge et bleu du violet, les trois ensemble du brun. Une fiole reçoit tout ce qu’on verse dans sa rangée et dans sa colonne.',
-      'Pars des fioles d’une seule couleur : une fiole jaune n’a reçu que du jaune, donc ni sa rangée ni sa colonne n’ont reçu de rouge ou de bleu.',
+      'Une fiole reçoit les couleurs de sa rangée et de sa colonne. Une rangée ne peut recevoir que les couleurs présentes dans toutes ses fioles.',
+      'Une fiole jaune n’a reçu que du jaune : ni sa rangée ni sa colonne ne reçoivent de rouge ou de bleu. Pars de ces fioles d’une seule couleur.',
     ],
     victory: 'Deux présentoirs parfaits, rangés sur le comptoir comme des vitraux. Pépite goûte une goutte de brun et ronfle aussitôt trois secondes. « C’est bien la tisane du Baron », bâille-t-elle.',
     build(api) {
       const svg = api.scene;
       drawTower(svg, { floorY: 300, isCrocodileShown: true });
-      svgGroup(cauldronMarkup(256, 300) + candleMarkup(26, 300, 16), svg);
+      svgGroup(cauldronMarkup(292, 300) + candleMarkup(20, 300, 16), svg);
       const rackLayer = svgGroup('', svg);
       Game.drawCat(svg, 40, 350, 0.8);
       Game.drawMouse(svg, 74, 352, 1);
-      drawLumignon(svg, 262, 200, 1).classList.add('c7-idle');
+      drawLumignon(svg, 284, 44, 1).classList.add('c7-idle');
 
       const stats = Game.el('div', 'stats');
       const order = Game.el('div', 'c7-order');
+      const legend = Game.el('div', 'c7-legend');
+      // La table des mélanges, toujours sous les yeux : deux pastilles de base donnent la pastille du mélange.
+      const MIX_LEGEND = [[RED, YELLOW], [YELLOW, BLUE], [RED, BLUE], [RED, YELLOW, BLUE]];
+      for (const parts of MIX_LEGEND) {
+        const item = Game.el('span', 'c7-legend-item');
+        let mask = 0;
+        parts.forEach((part, index) => {
+          if (index > 0) item.appendChild(Game.el('span', 'c7-legend-sign', '+'));
+          const dot = Game.el('span', 'c7-legend-dot');
+          dot.style.background = MIX_COLORS[part].fill;
+          item.appendChild(dot);
+          mask |= part;
+        });
+        item.appendChild(Game.el('span', 'c7-legend-sign', '='));
+        const result = Game.el('span', 'c7-legend-dot');
+        result.style.background = MIX_COLORS[mask].fill;
+        item.appendChild(result);
+        legend.appendChild(item);
+      }
       const colorRow = Game.el('div', 'row');
-      const actionRow = Game.el('div', 'row');
       const colorButtons = BASE_COLORS.map(base => {
         const button = Game.el('button', 'c7-color-button', base.label);
         button.style.setProperty('--color', MIX_COLORS[base.mask].fill);
@@ -593,17 +674,15 @@
         colorRow.appendChild(button);
         return button;
       });
-      const undoButton = Game.el('button', 'button secondary small', 'Annuler');
-      const resetButton = Game.el('button', 'button secondary small', 'Recommencer');
-      actionRow.append(undoButton, resetButton);
-      api.panel.append(stats, order, colorRow, actionRow);
+      const note = Game.el('div', 'panel-note', 'Choisis une couleur, puis touche un entonnoir. Une couleur en trop dans une fiole vide tout le présentoir.');
+      api.panel.append(stats, order, legend, colorRow, note);
 
       let rackIndex = 0;
       let rack = RACKS[0];
-      let size = 3;
+      let size = 4;
       let rowMasks = [];
       let colMasks = [];
-      let history = [];
+      let pourCount = 0;
       let selectedColor = RED;
       let vials = [];
       let funnels = [];
@@ -622,7 +701,7 @@
       function renderOrder() {
         order.replaceChildren();
         order.style.setProperty('--size', size);
-        order.appendChild(Game.el('div', 'c7-order-title', 'Commande de Grimoald (' + (rackIndex + 1) + ' sur ' + RACKS.length + ')'));
+        order.appendChild(Game.el('div', 'c7-order-title', 'Commande (' + (rackIndex + 1) + ' sur ' + RACKS.length + ')'));
         const grid = Game.el('div', 'c7-order-grid');
         for (let row = 0; row < size; row += 1) {
           for (let col = 0; col < size; col += 1) {
@@ -638,9 +717,9 @@
       // Le présentoir : fioles en grille, entonnoirs à gauche des rangées et au-dessus des colonnes.
       function buildRack() {
         rackLayer.replaceChildren();
-        const spacing = size === 3 ? 50 : 42;
+        const spacing = size === 4 ? 44 : 38;
         const left = 150 - (30 + spacing * size) / 2 + 30;
-        const top = 98;
+        const top = 90;
         svgGroup(
           '<rect x="' + (left - 4) + '" y="' + (top - 4) + '" width="' + (spacing * size + 8) + '" height="' + (spacing * size + 8) + '" rx="6" fill="#4a2e1c" stroke="#2a190f" stroke-width="2"/>' +
           '<rect x="' + (left - 4) + '" y="' + (top - 4) + '" width="' + (spacing * size + 8) + '" height="3" fill="#7a5030"/>' +
@@ -652,10 +731,10 @@
             const x = left + col * spacing + spacing / 2;
             const y = top + row * spacing + spacing / 2 + 2;
             const vial = svgGroup(
-              '<rect x="' + (x - 8) + '" y="' + (y - 16) + '" width="16" height="30" rx="7" fill="#d8eef4" fill-opacity="0.15" stroke="#cfe6ee" stroke-opacity="0.7" stroke-width="1.2"/>' +
-              '<rect class="c7-vial-liquid" x="' + (x - 6.5) + '" y="' + (y - 7) + '" width="13" height="19.5" rx="5.5" fill="#d8eef4" opacity="0.25"/>' +
-              '<rect x="' + (x - 4) + '" y="' + (y - 19) + '" width="8" height="4" fill="#8a5a34"/>' +
-              '<path d="M' + (x - 4) + ' ' + (y - 11) + ' v10" stroke="#fff" stroke-width="1.2" opacity="0.4" stroke-linecap="round"/>', rackLayer, 'c7-vial');
+              '<rect x="' + (x - 8) + '" y="' + (y - 15) + '" width="16" height="28" rx="7" fill="#d8eef4" fill-opacity="0.15" stroke="#cfe6ee" stroke-opacity="0.7" stroke-width="1.2"/>' +
+              '<rect class="c7-vial-liquid" x="' + (x - 6.5) + '" y="' + (y - 6) + '" width="13" height="17.5" rx="5.5" fill="#d8eef4" opacity="0.25"/>' +
+              '<rect x="' + (x - 4) + '" y="' + (y - 18) + '" width="8" height="4" fill="#8a5a34"/>' +
+              '<path d="M' + (x - 4) + ' ' + (y - 10) + ' v9" stroke="#fff" stroke-width="1.2" opacity="0.4" stroke-linecap="round"/>', rackLayer, 'c7-vial');
             line.push(vial);
           }
           vials.push(line);
@@ -681,17 +760,22 @@
         }
       }
 
+      // Vide le présentoir en cours (au début, ou après une couleur en trop).
+      function emptyRack() {
+        rowMasks = new Array(size).fill(0);
+        colMasks = new Array(size).fill(0);
+        pourCount = 0;
+        render();
+      }
+
       function startRack(index) {
         rackIndex = index;
         rack = RACKS[index];
         size = rack.rows.length;
-        rowMasks = new Array(size).fill(0);
-        colMasks = new Array(size).fill(0);
-        history = [];
         isHintShown = false;
         buildRack();
         renderOrder();
-        render();
+        emptyRack();
       }
 
       function render() {
@@ -701,9 +785,10 @@
             const liquid = vials[row][col].querySelector('.c7-vial-liquid');
             liquid.setAttribute('fill', MIX_COLORS[mask].fill);
             liquid.setAttribute('opacity', mask === 0 ? '0.25' : '0.95');
+            vials[row][col].classList.remove('c7-spoiled');
           }
         }
-        stats.textContent = 'Versements : ' + history.length;
+        stats.textContent = 'Versements : ' + pourCount;
         for (const funnel of funnels) funnel.element.classList.remove('hinted');
         if (isHintShown) showNextPour();
       }
@@ -717,21 +802,47 @@
         return true;
       }
 
+      // Les fioles qui contiennent une couleur absente de la commande.
+      function spoiledVials() {
+        const spoiled = [];
+        for (let row = 0; row < size; row += 1) {
+          for (let col = 0; col < size; col += 1) {
+            const extra = (rowMasks[row] | colMasks[col]) & ~targetMask(row, col);
+            if (extra !== 0) spoiled.push(vials[row][col]);
+          }
+        }
+        return spoiled;
+      }
+
       function pour(kind, index) {
         if (api.isSolved() || isSwitching) return;
-        history.push({ rows: rowMasks.slice(), cols: colMasks.slice() });
         if (kind === 'row') rowMasks[index] |= selectedColor;
         else colMasks[index] |= selectedColor;
+        pourCount += 1;
         Game.playTone(kind === 'row' ? 520 : 620, 90);
         render();
         for (let other = 0; other < size; other += 1) {
           const vial = kind === 'row' ? vials[index][other] : vials[other][index];
           replayClass(vial, 'c7-poured');
         }
+        const spoiled = spoiledVials();
+        if (spoiled.length > 0) {
+          // Une couleur en trop : les fioles gâchées tournent, puis tout le présentoir se vide.
+          isSwitching = true;
+          for (const vial of spoiled) vial.classList.add('c7-spoiled');
+          api.shakeScene();
+          Game.playSound('wrong');
+          Game.emote(svg, 150, 80, '🤢');
+          api.later(() => {
+            isSwitching = false;
+            emptyRack();
+          }, SPOIL_MS);
+          return;
+        }
         if (!isRackDone()) return;
         isSwitching = true;
         if (rackIndex + 1 < RACKS.length) {
-          Game.emote(svg, 150, 90, '✨');
+          Game.emote(svg, 150, 80, '✨');
           Game.playSound('pick');
           api.later(() => {
             isSwitching = false;
@@ -742,30 +853,8 @@
         api.later(() => api.solve(), 900);
       }
 
-      undoButton.addEventListener('click', () => {
-        if (isSwitching) return;
-        if (history.length === 0) {
-          Game.wiggle(undoButton);
-          return;
-        }
-        const previous = history.pop();
-        rowMasks = previous.rows;
-        colMasks = previous.cols;
-        render();
-      });
-      resetButton.addEventListener('click', () => {
-        if (isSwitching) return;
-        startRack(rackIndex);
-      });
-
-      // Pour l'indice : une couleur versée en trop, ou le prochain bon versement.
+      // Pour l'indice : le prochain bon versement (l'entonnoir brille).
       function showNextPour() {
-        for (let row = 0; row < size; row += 1) {
-          if ((rowMasks[row] & ~rack.rows[row]) !== 0) return 'Une rangée a reçu une couleur en trop : annule ou recommence.';
-        }
-        for (let col = 0; col < size; col += 1) {
-          if ((colMasks[col] & ~rack.cols[col]) !== 0) return 'Une colonne a reçu une couleur en trop : annule ou recommence.';
-        }
         for (const funnel of funnels) {
           const wanted = funnel.kind === 'row' ? rack.rows[funnel.index] : rack.cols[funnel.index];
           const done = funnel.kind === 'row' ? rowMasks[funnel.index] : colMasks[funnel.index];
@@ -795,22 +884,22 @@
      Salle 3 : les bulles numérotées (mini-jeu, moyen)
      ------------------------------------------------------------------ */
 
-  const BUBBLE_COUNT = 12;
+  const BUBBLE_COUNT = 15;
   const BUBBLE_ERRORS = 3;
   const BUBBLE_TOP = 18;
   // Toujours au moins trois bulles en l'air : il faut chercher le bon numéro, toucher au hasard ne suffit pas.
-  const BUBBLE_MIN_SHOWN = 3;
+  const BUBBLE_MIN_SHOWN = 4;
 
   const bubbleRoom = {
     id: 'c7-bulles',
-    goal: 'Le chaudron crache des bulles numérotées. Crève-les dans l’ordre, de 1 à 12, avant qu’elles ne touchent le plafond.',
+    goal: 'Touche les bulles dans l’ordre, de 1 à 15. Une mauvaise bulle, ou la bonne qui s’envole, compte une erreur : à 3, tout recommence.',
     type: 'minijeu',
     difficulty: 2,
     hints: [
-      'Cherche le prochain numéro avant de toucher. Une bulle qui s’échappe n’est pas perdue : elle repart du chaudron un peu plus tard.',
-      'Le prochain numéro brille. Trois mauvaises bulles, et le chaudron reprend son souffle puis recommence depuis le 1.',
+      'Repère le prochain numéro dès qu’il sort du chaudron, avant de toucher. Les autres bulles peuvent s’envoler sans risque.',
+      'Le prochain numéro brille. Les bulles montent de plus en plus vite : garde le doigt près du chaudron.',
     ],
-    victory: 'Douze bulles crevées dans l’ordre ! Le chaudron, vexé, ne fait plus qu’un petit « blop ». Lumignon fait un looping de joie dans la vapeur.',
+    victory: 'Quinze bulles crevées dans l’ordre ! Le chaudron, vexé, ne fait plus qu’un petit « blop ». Lumignon fait un looping de joie dans la vapeur.',
     build(api) {
       const svg = api.scene;
       drawTower(svg, { floorY: 300, shelves: [{ from: 10, to: 70, y: 210 }, { from: 230, to: 290, y: 210 }] });
@@ -836,11 +925,11 @@
         status.textContent = 'Prochaine bulle : ' + Math.min(next, BUBBLE_COUNT) + '   Erreurs : ' + errors + ' / ' + BUBBLE_ERRORS;
       }
 
-      // Ordre d'apparition un peu mélangé : un numéro sort au plus quatre places avant ou après son tour.
+      // Ordre d'apparition un peu mélangé : un numéro sort au plus cinq places avant ou après son tour.
       function shuffledQueue() {
         const items = [];
         for (let number = 1; number <= BUBBLE_COUNT; number += 1) {
-          items.push({ number, key: number + api.random() * 4 });
+          items.push({ number, key: number + api.random() * 5 });
         }
         items.sort((a, b) => a.key - b.key);
         return items.map(item => item.number);
@@ -903,23 +992,26 @@
         bubble.element.remove();
       }
 
+      // Une erreur : mauvaise bulle touchée, ou la bonne qui s'est envolée. À la troisième, tout repart du 1.
+      function addError() {
+        errors += 1;
+        api.shakeScene();
+        Game.playSound('wrong');
+        updateStatus();
+        if (errors < BUBBLE_ERRORS) return;
+        api.toast('Trois erreurs : le chaudron recommence au 1.', 2200);
+        isRunning = false;
+        restart();
+        countdown(api, 150, 170, () => {
+          isRunning = true;
+        });
+      }
+
       function popBubble(bubble) {
         if (!isRunning || api.isSolved()) return;
         if (bubble.number !== next) {
-          errors += 1;
           replayClass(bubble.element, 'c7-wrong');
-          api.shakeScene();
-          Game.playSound('wrong');
-          updateStatus();
-          if (errors >= BUBBLE_ERRORS) {
-            // Trois erreurs : tout repart du 1, après un nouveau compte à rebours.
-            api.toast('Trois erreurs : le chaudron recommence au 1.', 2200);
-            isRunning = false;
-            restart();
-            countdown(api, 150, 170, () => {
-              isRunning = true;
-            });
-          }
+          addError();
           return;
         }
         Game.playTone(420 + next * 40, 90);
@@ -938,18 +1030,27 @@
         refreshHint();
       }
 
-      // Une bulle qui touche le plafond repart dans la file : en tête si c'est la prochaine.
+      // Une bulle qui s'envole (en haut de l'aire de jeu) repart dans la file. Si c'était la prochaine, elle compte une erreur
+      // et repart en tête.
       function escape(bubble) {
         removeBubble(bubble);
         if (bubble.number < next) return;
-        if (bubble.number === next) queue.unshift(bubble.number);
-        else queue.splice(Math.min(queue.length, 2 + Math.floor(api.random() * 3)), 0, bubble.number);
+        if (bubble.number === next) {
+          const puff = svgGroup('<circle cx="' + bubble.x.toFixed(1) + '" cy="' + (BUBBLE_TOP + 4) + '" r="17" fill="none" stroke="#e0483e" stroke-width="2"/>', bubbleLayer, 'c7-pop-ring');
+          api.later(() => puff.remove(), 400);
+          queue.unshift(bubble.number);
+          addError();
+          return;
+        }
+        queue.splice(Math.min(queue.length, 2 + Math.floor(api.random() * 3)), 0, bubble.number);
       }
 
       api.onFrame(elapsed => {
         if (!isRunning) return;
-        const speed = 30 + (next - 1) * 2.6;
+        const speed = 36 + (next - 1) * 2.4;
         for (const bubble of bubbles.slice()) {
+          // Une troisième erreur vient de tout relancer : les bulles de cette image n'existent plus.
+          if (!isRunning) return;
           bubble.y -= speed * elapsed;
           bubble.phase += elapsed * 2.2;
           placeBubble(bubble);
@@ -982,7 +1083,7 @@
   };
 
   /* ------------------------------------------------------------------
-     Salle 4 : les bocaux en symboles (logique, moyen)
+     Salle 4 : les bocaux en symboles (logique, difficile)
      ------------------------------------------------------------------ */
 
   // Chaque lettre s'écrit avec un symbole d'alchimiste. Dessins dans une boîte de -8 à 8.
@@ -997,14 +1098,19 @@
     H: '<circle cx="-2" cy="2" r="4.5" fill="none"/><path d="M1.4 -1.4 L6.5 -6.5 M2.5 -6.5 H6.5 V-2.5" fill="none"/>',
     L: '<path d="M-2 -7 V5 M-5 -4 H1 M-2 0 Q4 -2 4 3 Q4 7 1 7" fill="none"/>',
     U: '<circle r="6.5" fill="none"/><path d="M0 -6.5 V6.5 M-6.5 0 H6.5" fill="none"/>',
+    O: '<circle r="6.5" fill="none"/><path d="M-6.5 0 H6.5" fill="none"/>',
+    R: '<path d="M-7 -3 q1.75 -3 3.5 0 q1.75 3 3.5 0 q1.75 -3 3.5 0 q1.75 3 3.5 0 M-7 4 q1.75 -3 3.5 0 q1.75 3 3.5 0 q1.75 -3 3.5 0 q1.75 3 3.5 0" fill="none"/>',
     G: '<rect x="-6" y="-6" width="12" height="12" fill="none"/><circle r="1.6" stroke="none" fill="currentColor"/>',
-    Y: '<path d="M0 -7 V7 M-5 -6 Q-5 1 0 1 Q5 1 5 -6 M-3 7 H3" fill="none"/>',
   };
-  const JAR_WORDS = ['ANIS', 'MENTHE', 'MIEL', 'SAUGE', 'THYM'];
+  // Les noms du carnet, dans l'ordre du carnet. Deux noms de chaque longueur : la longueur seule ne suffit pas.
+  // Le chemin : les deux bocaux de cinq symboles finissent par le même (E), celui de six où E revient est MENTHE,
+  // l'autre SUREAU (U revient) ; MIEL a un E, ANIS non ; SAUGE a un U, ORTIE non.
+  const JAR_WORDS = ['ANIS', 'MENTHE', 'MIEL', 'ORTIE', 'SAUGE', 'SUREAU'];
   // Les étiquettes des bocaux, dans l'ordre de l'étagère (pas celui du carnet).
-  const JAR_LABELS = ['MIEL', 'SAUGE', 'THYM', 'ANIS', 'MENTHE'];
-  const SAFE_WORD = 'TILLEUL';
-  const CIPHER_KEYS = 'AEGHILMNSTUY';
+  const JAR_LABELS = ['SUREAU', 'MIEL', 'ORTIE', 'MENTHE', 'ANIS', 'SAUGE'];
+  const SAFE_WORD = 'ROMARIN';
+  const CIPHER_KEYS = 'AEGHILMNORSTU';
+  const CIPHER_LOCK_MS = 2500;
 
   // data-glyph sert à allumer ensemble tous les symboles identiques quand on en touche un.
   function glyphSvg(letter, size) {
@@ -1018,17 +1124,25 @@
 
   const cipherRoom = {
     id: 'c7-symboles',
-    goal: 'Le coffre de Grimoald s’ouvre avec un mot écrit en symboles. Déchiffre-le grâce aux bocaux et au carnet.',
+    goal: 'Tape le mot du coffre, écrit en symboles. Les bocaux portent les six noms du carnet en symboles, dans le désordre : reconnais-les.',
     type: 'logique',
-    difficulty: 2,
+    difficulty: 3,
     hints: [
-      'Le carnet donne les cinq ingrédients en clair ; les bocaux portent les mêmes noms en symboles, dans le désordre. Commence par les longueurs : un seul ingrédient a six lettres, un seul en a cinq.',
-      'Le bocal aux six symboles, c’est MENTHE : il te donne M, E, N, T et H. Cherche ensuite le bocal de quatre symboles qui contient T, H et M.',
+      'Deux noms de chaque longueur : la longueur ne suffit pas. Regarde les deux bocaux de cinq symboles : ils finissent par le même symbole. Quelle lettre termine ORTIE et SAUGE ?',
+      'Ce dernier symbole, c’est E. Le bocal de six symboles où E revient deux fois, c’est MENTHE ; l’autre, SUREAU. Le bocal de quatre symboles avec un E, c’est MIEL.',
     ],
-    victory: 'TILLEUL ! Le coffre s’ouvre sur… dix ans de réserve de tisane. « Voilà pourquoi le Baron dort jusqu’à midi », souffle Pépite. Scotty en glisse un sachet dans sa botte. On ne sait jamais.',
+    victory: 'ROMARIN ! Le coffre s’ouvre sur… dix ans de réserve de tisane. « Voilà pourquoi le Baron dort jusqu’à midi », souffle Pépite. Scotty en glisse un sachet dans sa botte. On ne sait jamais.',
     build(api) {
       const svg = api.scene;
       drawTower(svg, { floorY: 300 });
+      // Les six noms du carnet, en clair, l'un sous l'autre.
+      function notebookLines() {
+        let markup = '';
+        JAR_WORDS.forEach((word, index) => {
+          markup += '<text x="112" y="' + (112 + index * 14) + '" text-anchor="middle" font-size="10" font-family="Georgia" fill="#2a1a10">' + word + '</text>';
+        });
+        return markup;
+      }
       // le bureau, le carnet de Grimoald et le coffre
       svgGroup(
         '<rect x="8" y="196" width="150" height="10" fill="#6b4226"/><rect x="8" y="196" width="150" height="2" fill="#9a6a3c"/>' +
@@ -1039,11 +1153,7 @@
         '<text x="50" y="113" text-anchor="middle" font-size="9.5" font-family="Georgia" font-style="italic" fill="#5a2a1a">Tisane</text>' +
         '<text x="50" y="124" text-anchor="middle" font-size="9.5" font-family="Georgia" font-style="italic" fill="#5a2a1a">du Baron</text>' +
         '<path d="M30 130 h40" stroke="#a08a5a" stroke-width="0.8"/>' +
-        '<text x="112" y="114" text-anchor="middle" font-size="10.5" font-family="Georgia" fill="#2a1a10">ANIS</text>' +
-        '<text x="112" y="129" text-anchor="middle" font-size="10.5" font-family="Georgia" fill="#2a1a10">MENTHE</text>' +
-        '<text x="112" y="144" text-anchor="middle" font-size="10.5" font-family="Georgia" fill="#2a1a10">MIEL</text>' +
-        '<text x="112" y="159" text-anchor="middle" font-size="10.5" font-family="Georgia" fill="#2a1a10">SAUGE</text>' +
-        '<text x="112" y="174" text-anchor="middle" font-size="10.5" font-family="Georgia" fill="#2a1a10">THYM</text>' +
+        notebookLines() +
         '<path d="M34 150 q8 -10 16 0 q8 10 16 0 M36 168 l10 6 l12 -14" stroke="#7a5a3a" stroke-width="1" fill="none"/></g>' +
         candleMarkup(146, 196, 14), svg);
       let safeGlyphs = '';
@@ -1062,17 +1172,17 @@
       // l'étagère des bocaux, étiquetés en symboles
       svgGroup('<rect x="6" y="80" width="288" height="6" fill="#5a3a22"/><rect x="6" y="80" width="288" height="1.5" fill="#8a5c34"/>', svg);
       JAR_LABELS.forEach((word, index) => {
-        const x = 34 + index * 58;
+        const x = 30 + index * 48;
         let label = '';
         word.split('').forEach((letter, position) => {
-          const offset = (position - (word.length - 1) / 2) * 7.2;
-          label += glyphMarkup(letter, x + offset, 60, 0.4, '#3a2410');
+          const offset = (position - (word.length - 1) / 2) * 6.4;
+          label += glyphMarkup(letter, x + offset, 60, 0.36, '#3a2410');
         });
         const jar = svgGroup(
-          '<path d="M' + (x - 18) + ' 80 V44 Q' + (x - 18) + ' 38 ' + (x - 12) + ' 38 H' + (x + 12) + ' Q' + (x + 18) + ' 38 ' + (x + 18) + ' 44 V80 Z" fill="#6a5a48" stroke="#3a2e22" stroke-width="1"/>' +
-          '<rect x="' + (x - 15) + '" y="30" width="30" height="9" rx="2" fill="#8a5a34"/>' +
-          '<path d="M' + (x - 14) + ' 46 v26" stroke="#fff" stroke-width="1.6" opacity="0.15" stroke-linecap="round"/>' +
-          '<rect x="' + (x - 17) + '" y="52" width="34" height="16" rx="2" fill="#e8dcbc"/>' + label, svg);
+          '<path d="M' + (x - 21) + ' 80 V44 Q' + (x - 21) + ' 38 ' + (x - 15) + ' 38 H' + (x + 15) + ' Q' + (x + 21) + ' 38 ' + (x + 21) + ' 44 V80 Z" fill="#6a5a48" stroke="#3a2e22" stroke-width="1"/>' +
+          '<rect x="' + (x - 17) + '" y="30" width="34" height="9" rx="2" fill="#8a5a34"/>' +
+          '<path d="M' + (x - 17) + ' 46 v26" stroke="#fff" stroke-width="1.6" opacity="0.15" stroke-linecap="round"/>' +
+          '<rect x="' + (x - 20) + '" y="52" width="40" height="16" rx="2" fill="#e8dcbc"/>' + label, svg);
         tap(jar, () => Game.wiggle(jar, true));
       });
       tap(safe, () => Game.wiggle(safe));
@@ -1118,6 +1228,7 @@
       });
 
       let entered = '';
+      let isLocked = false;
 
       function renderSlots() {
         slots.replaceChildren();
@@ -1128,7 +1239,7 @@
       }
 
       function typeLetter(letter) {
-        if (api.isSolved() || entered.length >= SAFE_WORD.length) return;
+        if (api.isSolved() || isLocked || entered.length >= SAFE_WORD.length) return;
         entered += letter;
         renderSlots();
         if (entered.length < SAFE_WORD.length) return;
@@ -1137,13 +1248,19 @@
           api.later(() => api.solve(), 600);
           return;
         }
+        // Mauvais mot : le coffre tremble et le clavier reste bloqué un moment.
+        isLocked = true;
+        keyboard.classList.add('locked');
         api.shakeScene();
         Game.playSound('wrong');
         Game.wiggle(safe, true);
+        Game.emote(svg, 232, 186, '🔒');
         api.later(() => {
+          isLocked = false;
+          keyboard.classList.remove('locked');
           entered = '';
           renderSlots();
-        }, 900);
+        }, CIPHER_LOCK_MS);
       }
 
       for (const letter of CIPHER_KEYS) {
@@ -1152,6 +1269,7 @@
         keyboard.appendChild(button);
       }
       eraseButton.addEventListener('click', () => {
+        if (isLocked) return;
         entered = entered.slice(0, -1);
         renderSlots();
       });
@@ -1159,7 +1277,9 @@
 
       return {
         showHint(level) {
-          if (level === 2) labelRows[JAR_LABELS.indexOf('MENTHE')].classList.add('hinted');
+          if (level !== 2) return;
+          labelRows[JAR_LABELS.indexOf('ORTIE')].classList.add('hinted');
+          labelRows[JAR_LABELS.indexOf('SAUGE')].classList.add('hinted');
         },
       };
     },
@@ -1169,16 +1289,23 @@
      Salle 5 : marmite surveillée ne bout jamais (astuce, moyen). Astuce d'interface : quitter le jeu un instant
      ------------------------------------------------------------------ */
 
-  const AWAY_MS = 1500;
+  const AWAY_MS = 3000;
+
+  Game.addItems('chateau', {
+    chandelle: {
+      name: 'Chandelle',
+      icon: '<svg viewBox="0 0 40 40"><ellipse cx="20" cy="35" rx="11" ry="3" fill="#8a6a3a"/><rect x="15" y="14" width="10" height="21" rx="2" fill="#efe6cf"/><path d="M20 14 v-3" stroke="#3a2a1a" stroke-width="1.4"/><ellipse cx="20" cy="7" rx="3" ry="5" fill="#f2c14e"/><ellipse cx="20" cy="8" rx="1.4" ry="2.4" fill="#fff6d0"/></svg>',
+    },
+  });
 
   const watchedPotRoom = {
     id: 'c7-marmite',
-    goal: 'La potion de Grimoald doit bouillir pour ouvrir le passage. Mais elle refuse obstinément de bouillir.',
+    goal: 'Fais bouillir la potion du chaudron. Tu peux prendre des objets et t’en servir ; l’écriteau au-dessus du chaudron donne la clé.',
     type: 'astuce',
     difficulty: 2,
     hints: [
-      'Lis bien l’écriteau. Comme dit le proverbe, marmite surveillée ne bout jamais. Et si plus personne ne la regardait ?',
-      'Quitte le jeu quelques secondes : change d’onglet ou d’application, ou éteins l’écran, puis reviens.',
+      'Le feu sous le chaudron est éteint : trouve de quoi le rallumer. Puis relis l’écriteau. Et si plus personne ne regardait la marmite ?',
+      'Prends la chandelle sur l’étagère de droite et utilise-la sur le foyer. Ensuite quitte le jeu au moins trois secondes (change d’application ou éteins l’écran), puis reviens.',
     ],
     victory: 'Pendant que personne ne regardait, la potion a bouilli à gros bouillons. La vapeur soulève la trappe du plafond : un passage ! Scotty jure qu’il n’a rien vu.',
     build(api) {
@@ -1206,9 +1333,15 @@
         '<path d="M126 211 q10 -5 20 0 M154 211 q10 -5 20 0" stroke="#3a6a2a" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
         '</g>' +
         '<ellipse class="c7-pot-liquid" cx="150" cy="229" rx="47" ry="4" fill="#6fd64a"/>', svg, 'c7-pot');
+      // le foyer : des braises grises tant que le feu n'est pas rallumé
+      const hearth = svgGroup(
+        '<ellipse cx="150" cy="298" rx="30" ry="5" fill="#2a1a14"/>' +
+        '<circle cx="138" cy="296" r="3" fill="#5a3a30"/><circle cx="150" cy="297" r="3.5" fill="#6a4a3a"/><circle cx="162" cy="296" r="3" fill="#5a3a30"/>' +
+        '<path d="M130 299 l40 -4 M134 294 l32 5" stroke="#3a2418" stroke-width="3" stroke-linecap="round"/>' +
+        '<rect x="112" y="270" width="76" height="34" fill="transparent"/>', svg);
       const fire = svgGroup(
         '<g class="flicker"><path d="M122 300 q8 -20 14 -6 q4 -16 12 -2 q6 -18 12 0 q6 -14 10 4 q4 -10 8 4 Z" fill="#ff8f2a"/>' +
-        '<path d="M134 300 q5 -10 8 -2 q4 -9 7 0 q4 -8 6 2 Z" fill="#ffe27a"/></g>', svg, 'c7-fire');
+        '<path d="M134 300 q5 -10 8 -2 q4 -9 7 0 q4 -8 6 2 Z" fill="#ffe27a"/></g>', svg, 'c7-fire out');
       const bellows = svgGroup(
         '<path d="M44 290 L82 276 L82 300 Z" fill="#8a5a34" stroke="#4a2e1a" stroke-width="1.5"/>' +
         '<path d="M50 288 q14 -6 30 -10 M52 294 q14 -4 28 -6" stroke="#5a3a22" stroke-width="1"/>' +
@@ -1216,12 +1349,16 @@
         '<path d="M44 290 l-14 -6 M44 292 l-14 6" stroke="#6b4226" stroke-width="3" stroke-linecap="round"/>', svg);
       const hourglass = svgGroup(
         '<path d="M236 132 h20 M236 150 h20" stroke="#8a6a3a" stroke-width="2.4"/>' +
-        '<path d="M238 133 h16 l-8 8 l8 8 h-16 l8 -8 Z" fill="#e8dcc0" opacity="0.7"/><path d="M242 149 h8 l-4 -4 Z" fill="#d9b45a"/>', svg);
+        '<path d="M238 133 h16 l-8 8 l8 8 h-16 l8 -8 Z" fill="#e8dcc0" opacity="0.7"/><path d="M242 149 h8 l-4 -4 Z" fill="#d9b45a"/>' +
+        '<rect x="228" y="124" width="36" height="34" fill="transparent"/>', svg, 'c7-hourglass');
+      // la chandelle allumée, sur l'étagère de droite
+      const candle = svgGroup(candleMarkup(272, 150, 14) + '<rect x="256" y="112" width="32" height="40" fill="transparent"/>', svg);
       const cat = Game.drawCat(svg, 248, 350, 0.9);
       Game.drawMouse(svg, 214, 352, 1);
       drawLumignon(svg, 60, 230, 1).classList.add('c7-idle');
 
       let awaySince = null;
+      let isFireLit = false;
       let isBoiling = false;
 
       function boil() {
@@ -1243,6 +1380,12 @@
         if (awaySince === null || isBoiling || api.isSolved()) return;
         const awayMs = Date.now() - awaySince;
         awaySince = null;
+        if (!isFireLit) {
+          // Sans feu, la potion n'a même pas tiédi : elle grelotte.
+          replayClass(pot, 'blink');
+          Game.emote(svg, 150, 196, '🥶');
+          return;
+        }
         if (awayMs >= AWAY_MS) {
           boil();
           return;
@@ -1279,6 +1422,34 @@
         Game.emote(svg, 150, 200, '👀');
       }
 
+      function lightFire() {
+        isFireLit = true;
+        api.bag.remove('chandelle');
+        fire.classList.remove('out');
+        replayClass(fire, 'roaring');
+        Game.playTone(180, 260);
+        api.later(stareBack, 700);
+      }
+
+      tap(candle, () => {
+        if (api.bag.has('chandelle') || isFireLit) return;
+        api.bag.add('chandelle');
+        candle.style.display = 'none';
+      });
+      tap(hearth, () => {
+        if (isBoiling) return;
+        if (isFireLit) {
+          Game.wiggle(fire, true);
+          api.later(stareBack, 300);
+          return;
+        }
+        if (api.bag.selected() === 'chandelle') {
+          lightFire();
+          return;
+        }
+        Game.wiggle(hearth);
+        Game.emote(svg, 150, 268, '🌑');
+      });
       tap(pot, () => {
         if (isBoiling) return;
         stareBack();
@@ -1286,15 +1457,17 @@
       tap(sign, () => Game.wiggle(sign, true));
       tap(bellows, () => {
         if (isBoiling) return;
+        if (!isFireLit) {
+          // Souffler sur des braises mortes : un nuage de cendre, rien de plus.
+          Game.wiggle(bellows);
+          Game.emote(svg, 120, 284, '💨');
+          return;
+        }
         replayClass(fire, 'roaring');
         Game.playTone(140, 220);
         api.later(stareBack, 400);
       });
-      tap(fire, () => {
-        Game.wiggle(fire, true);
-        api.later(stareBack, 300);
-      });
-      tap(hourglass, () => Game.wiggle(hourglass, true));
+      tap(hourglass, () => replayClass(hourglass, 'c7-flip'));
       tap(cat, () => {
         Game.wiggle(cat, true);
         stareBack();
@@ -1302,7 +1475,13 @@
 
       return {
         showHint(level) {
-          if (level === 1) sign.classList.add('hinted');
+          if (level === 1) {
+            sign.classList.add('hinted');
+            return;
+          }
+          if (isFireLit) return;
+          if (api.bag.has('chandelle')) hearth.classList.add('hinted');
+          else candle.classList.add('hinted');
         },
       };
     },
@@ -1312,18 +1491,22 @@
      Salle 6 : la fiole à secouer (téléphone, moyen)
      ------------------------------------------------------------------ */
 
-  const FIZZ_DECAY = 9;
-  const FIZZ_PER_SWING = 7;
-  const FIZZ_SHAKE_GAIN = 0.08;
+  const FIZZ_DECAY = 15;
+  const FIZZ_PER_SWING = 4.5;
+  const FIZZ_SHAKE_GAIN = 0.055;
+  // Un aller ou un retour de la fiole compte s'il fait au moins cette largeur (unités du dessin).
+  const FIZZ_SWING_WIDTH = 28;
+  // La fiole se calme dès qu'on la laisse tranquille un instant (secondes).
+  const FIZZ_QUIET_SECONDS = 0.35;
 
   const shakeRoom = {
     id: 'c7-secoue',
-    goal: 'Lumignon a goûté la tisane du Baron et s’endort. Secoue la fiole de remontant jusqu’à ce qu’elle pétille.',
+    goal: 'Fais pétiller la fiole jusqu’à remplir la jauge. Secoue le téléphone, ou garde le doigt sur la fiole et agite-la vite, sans t’arrêter.',
     type: 'capteur',
     difficulty: 2,
     hints: [
-      'Secoue le téléphone franchement, comme pour mélanger une boisson. Sans capteur, attrape la fiole et agite-la de gauche à droite.',
-      'Ne t’arrête pas en route : la fiole se calme dès qu’on la laisse tranquille. De grands allers-retours rapides.',
+      'La jauge redescend dès que tu t’arrêtes, même une demi-seconde. Secoue fort et longtemps, comme pour mélanger une boisson.',
+      'Sur l’écran : de grands allers-retours, d’un bord à l’autre de la fiole. Les petits gestes ne comptent pas.',
     ],
     victory: 'Pop ! Le bouchon saute jusqu’au crocodile empaillé. Une goutte de remontant, et Lumignon se rallume comme un lampion, tout fier, en faisant trois fois le tour du chapeau de Scotty.',
     build(api) {
@@ -1360,7 +1543,7 @@
       Game.drawCat(svg, 236, 352, 0.9);
       Game.drawMouse(svg, 200, 353, 1);
 
-      const note = Game.el('div', 'panel-note', 'Secoue le téléphone. Sur ordinateur : attrape la fiole et agite-la de gauche à droite.');
+      const note = Game.el('div', 'panel-note', 'Secoue le téléphone. Sans capteur : garde le doigt sur la fiole et fais de grands allers-retours.');
       const progress = Game.el('div', 'progress c7-fizz-bar');
       const progressFill = Game.el('div', 'progress-fill');
       progress.appendChild(progressFill);
@@ -1432,7 +1615,7 @@
         if (Math.abs(step) > 0.5) {
           const direction = step > 0 ? 1 : -1;
           if (direction !== drag.direction) {
-            if (Math.abs(drag.lastX - drag.turnX) > 18) addFizz(FIZZ_PER_SWING);
+            if (Math.abs(drag.lastX - drag.turnX) > FIZZ_SWING_WIDTH) addFizz(FIZZ_PER_SWING);
             drag.turnX = drag.lastX;
             drag.direction = direction;
           }
@@ -1441,7 +1624,7 @@
       });
       function release() {
         if (drag === null) return;
-        if (Math.abs(drag.lastX - drag.turnX) > 18) addFizz(FIZZ_PER_SWING);
+        if (Math.abs(drag.lastX - drag.turnX) > FIZZ_SWING_WIDTH) addFizz(FIZZ_PER_SWING);
         drag = null;
         body.style.transform = '';
       }
@@ -1450,7 +1633,7 @@
 
       api.onFrame(elapsed => {
         quietTime += elapsed;
-        if (!isDone && quietTime > 0.6) fizz = Math.max(0, fizz - FIZZ_DECAY * elapsed);
+        if (!isDone && quietTime > FIZZ_QUIET_SECONDS) fizz = Math.max(0, fizz - FIZZ_DECAY * elapsed);
         progressFill.style.width = fizz.toFixed(1) + '%';
         const level = fizz / 100;
         tonic.setAttribute('fill', level > 0.98 ? '#f2c84b' : 'rgb(' + Math.round(138 + level * 104) + ',' + Math.round(122 + level * 78) + ',' + Math.round(154 - level * 80) + ')');
@@ -1475,19 +1658,25 @@
      Salle 7 : les constellations d'un seul trait (logique, difficile)
      ------------------------------------------------------------------ */
 
-  // Coordonnées dans la carte du ciel (disque centré en 150, 150).
-  // La Chaumière : 88 tracés possibles. Le Crapaud savant : une marche au hasard depuis la bonne étoile
-  // ne réussit qu'une fois sur quatre (vérifié par ordinateur), et il n'y a que deux étoiles de départ.
+  // Coordonnées dans la carte du ciel (disque centré en 150, 150). Trois constellations, de plus en plus grandes.
+  // Chance de réussir en marchant au hasard depuis une bonne étoile de départ (calculée par ordinateur) :
+  // le Crapaud savant 1 sur 4, le Chat botté 13 sur 100, le Grand Hibou 9 sur 100. Il n'y a chaque fois que deux étoiles de départ.
+  // Les deux dernières sont tracées sur un réseau en triangles : deux traits ne se croisent jamais.
   const CONSTELLATIONS = [
-    {
-      name: 'La Chaumière',
-      stars: [[150, 60], [95, 120], [205, 120], [95, 220], [205, 220]],
-      lines: [[0, 1], [0, 2], [1, 2], [1, 3], [2, 4], [3, 4], [1, 4], [2, 3]],
-    },
     {
       name: 'Le Crapaud savant',
       stars: [[70, 70], [150, 45], [230, 70], [45, 150], [118, 118], [182, 118], [255, 150], [88, 205], [150, 178], [212, 205], [150, 255]],
       lines: [[4, 8], [5, 9], [7, 8], [7, 10], [2, 6], [3, 4], [4, 7], [0, 4], [0, 3], [5, 8], [5, 6], [1, 2], [8, 9], [1, 5]],
+    },
+    {
+      name: 'Le Chat botté',
+      stars: [[98, 60], [150, 60], [202, 60], [72, 105], [124, 105], [176, 105], [98, 150], [150, 150], [72, 195], [124, 195], [176, 195], [98, 240], [150, 240], [202, 240]],
+      lines: [[11, 12], [9, 12], [8, 9], [6, 8], [3, 6], [3, 4], [1, 4], [1, 5], [2, 5], [1, 2], [0, 1], [0, 4], [4, 6], [6, 9], [7, 9], [7, 10], [10, 12], [12, 13]],
+    },
+    {
+      name: 'Le Grand Hibou',
+      stars: [[98, 60], [150, 60], [72, 105], [124, 105], [176, 105], [228, 105], [46, 150], [98, 150], [202, 150], [254, 150], [72, 195], [124, 195], [176, 195], [228, 195], [98, 240], [150, 240], [202, 240]],
+      lines: [[0, 3], [2, 3], [2, 7], [6, 7], [6, 10], [10, 14], [11, 14], [11, 15], [15, 16], [12, 16], [8, 12], [4, 8], [4, 5], [5, 9], [8, 9], [8, 13], [12, 13], [11, 12], [10, 11], [7, 10], [3, 7], [1, 3]],
     },
   ];
 
@@ -1509,14 +1698,14 @@
 
   const starRoom = {
     id: 'c7-etoiles',
-    goal: 'À la lunette, Grimoald trace les constellations d’un seul trait. Relie toutes les étoiles sans lever le doigt et sans repasser sur un trait.',
+    goal: 'Touche les étoiles l’une après l’autre pour repasser sur tous les pointillés d’un seul tracé, sans reprendre un trait. Trois constellations.',
     type: 'logique',
     difficulty: 3,
     hints: [
-      'Compte les traits qui partent de chaque étoile. Une étoile d’où partent un nombre impair de traits ne peut être que le début ou la fin du tracé.',
-      'Ne garde jamais pour plus tard le seul trait qui te permet de revenir dans une partie du ciel.',
+      'Compte les traits qui partent de chaque étoile. Seules deux étoiles en ont un nombre impair : le tracé commence par l’une et finit par l’autre.',
+      'Ne prends jamais le dernier trait qui relie une partie du ciel encore à tracer au reste : tu ne pourrais plus y revenir.',
     ],
-    victory: 'Les deux constellations brillent d’un seul trait. Dans l’oculaire, Scotty aperçoit la tour de l’horloge, toute proche. Grimoald, lui, regarde toujours dans le mauvais bout de sa lunette.',
+    victory: 'Les trois constellations brillent d’un seul trait. Dans l’oculaire, Scotty aperçoit la tour de l’horloge, toute proche. Grimoald, lui, regarde toujours dans le mauvais bout de sa lunette.',
     build(api) {
       const svg = api.scene;
       drawTower(svg, { floorY: 304, isWindowShown: false });
@@ -1738,27 +1927,30 @@
   };
 
   /* ------------------------------------------------------------------
-     Salle 8 : l'alambic (mini-jeu, moyen)
+     Salle 8 : l’alambic (mini-jeu, difficile)
      ------------------------------------------------------------------ */
 
-  // Trois étapes de distillation, chacune avec sa zone de température (sur 100).
+  // Quatre étapes de distillation, chacune avec sa zone de température (sur 100), de plus en plus étroite.
   const STILL_STEPS = [
-    { low: 28, high: 46, label: 'Étape 1 : chauffer doucement' },
-    { low: 58, high: 76, label: 'Étape 2 : à gros bouillons' },
-    { low: 40, high: 58, label: 'Étape 3 : laisser frémir' },
+    { low: 30, high: 45, label: 'Étape 1 sur 4 : chauffer doucement' },
+    { low: 64, high: 78, label: 'Étape 2 sur 4 : à gros bouillons' },
+    { low: 42, high: 55, label: 'Étape 3 sur 4 : laisser frémir' },
+    { low: 72, high: 84, label: 'Étape 4 sur 4 : coup de feu final' },
   ];
-  const STILL_SECONDS_PER_STEP = 6;
+  const STILL_SECONDS_PER_STEP = 5;
+  // Au-dessus, l'alambic déborde : l'étape en cours est perdue.
+  const STILL_OVERFLOW = 92;
   const STILL_TOP = 60;
   const STILL_BOTTOM = 262;
 
   const stillRoom = {
     id: 'c7-alambic',
-    goal: 'Distille l’élixir : garde la température dans la zone verte jusqu’à ce que le flacon soit plein.',
+    goal: 'Remplis le flacon : l’élixir ne coule que si le mercure est dans la zone verte. Garde le bouton appuyé pour chauffer, relâche pour refroidir.',
     type: 'minijeu',
-    difficulty: 2,
+    difficulty: 3,
     hints: [
-      'Souffle par petites touches : le feu met un instant à réagir, et la chaleur continue de monter quand tu relâches.',
-      'Relâche un peu avant d’atteindre le haut de la zone verte. Et méfie-toi des courants d’air froid de la lucarne.',
+      'Souffle par petites touches : le feu met un instant à réagir, et la chaleur continue de monter quand tu relâches. Tout en haut, l’alambic déborde et l’étape recommence.',
+      'Relâche un peu avant d’atteindre le haut de la zone verte. Quand le vent 🌬️ souffle, rappuie aussitôt : il refroidit d’un coup.',
     ],
     victory: 'Goutte après goutte, le flacon d’élixir se remplit et brille comme un rayon de soleil. Grimoald, qui rentre de sa sieste, renifle l’air : « Qui a touché à mon alambic ? »',
     build(api) {
@@ -1815,7 +2007,7 @@
       let fill = 0;
       let isHolding = false;
       let hasStarted = false;
-      let gustTimer = 7;
+      let gustTimer = 5;
       let isDone = false;
 
       function stepIndex() {
@@ -1850,8 +2042,8 @@
           temperature = clamp(temperature + velocity * elapsed, 0, 100);
           gustTimer -= elapsed;
           if (gustTimer <= 0) {
-            gustTimer = 6 + api.random() * 4;
-            velocity -= 22;
+            gustTimer = 4 + api.random() * 3;
+            velocity -= 28;
             // Le courant d'air froid se voit : un souffle sur le fourneau, le feu qui se couche.
             Game.emote(svg, 150, 112, '🌬️');
             Game.wiggle(fire, true);
@@ -1863,9 +2055,10 @@
           } else {
             drop.classList.remove('dripping');
           }
-          if (temperature > 94) {
+          if (temperature > STILL_OVERFLOW) {
+            // Débordement : l'élixir de l'étape en cours est perdu.
             const stepStart = stepIndex() / STILL_STEPS.length;
-            fill = Math.max(stepStart, fill - 0.08);
+            fill = stepStart;
             temperature = 62;
             velocity = -10;
             api.shakeScene();
@@ -1904,12 +2097,13 @@
      Salle 9 : la recette secrète (logique, difficile)
      ------------------------------------------------------------------ */
 
-  // Quatre ingrédients différents parmi sept (840 recettes possibles). Le chaudron répond pour chaque place,
+  // Quatre ingrédients différents parmi huit (1 680 recettes possibles). Le chaudron répond pour chaque place,
   // comme au jeu du mot à deviner : bulle dorée = bon ingrédient à la bonne place, bulle argentée = ingrédient
   // de la recette mais à une autre place, pas de bulle = pas dans la recette. Tout se lit sur la ligne de l'essai
   // et sur les boutons d'ingrédients (éteints, argentés ou dorés) : rien à noter.
-  // Vérifié par ordinateur : en goûtant toujours une recette qui colle avec les bulles vues, on trouve
-  // en trois ou quatre essais, cinq au pire. On en laisse six, pour les erreurs de raisonnement.
+  // Vérifié par ordinateur (script jetable, 2026-12-29) : en goûtant toujours une recette qui colle avec tout ce
+  // qu'on a vu, on trouve en trois ou quatre essais, cinq pour 7 recettes sur 100, jamais plus. On en laisse cinq :
+  // un essai qui ne tient pas compte des bulles déjà vues se paie.
   const INGREDIENTS = [
     { name: 'Champignon', icon: '<path d="M-8 1 Q-8 -8 0 -8 Q8 -8 8 1 Z" fill="#d2453a"/><circle cx="-3" cy="-4" r="1.6" fill="#fff"/><circle cx="3" cy="-2" r="1.3" fill="#fff"/><rect x="-2.5" y="1" width="5" height="7" rx="2" fill="#efe2c4"/>' },
     { name: 'Plume de corbeau', icon: '<path d="M-7 8 Q-4 -6 7 -8 Q3 4 -7 8 Z" fill="#3a3a48"/><path d="M-7 8 L7 -8" stroke="#8a8aa0" stroke-width="1"/>' },
@@ -1918,9 +2112,10 @@
     { name: 'Poudre d’étoile', icon: '<path d="M0 -8 L2.2 -2.4 L8 -2.4 L3.4 1.2 L5 7 L0 3.6 L-5 7 L-3.4 1.2 L-8 -2.4 L-2.2 -2.4 Z" fill="#f2c84b" stroke="#b8902a" stroke-width="0.8"/>' },
     { name: 'Goutte de rosée', icon: '<path d="M0 -8 Q7 2 5 5 Q2 9 0 9 Q-2 9 -5 5 Q-7 2 0 -8 Z" fill="#3a86c8"/><path d="M-2 0 q0 3 2 4" stroke="#fff" stroke-width="1" fill="none" opacity="0.7"/>' },
     { name: 'Racine de mandragore', icon: '<path d="M-3 -6 h6 l-1 5 q4 5 1 11 l-2 -4 l-1 5 l-1 -5 l-2 4 q-3 -6 1 -11 Z" fill="#a8754a" stroke="#6a4424" stroke-width="0.8"/><path d="M-1 -6 q-4 -4 -5 -2 M1 -6 q4 -4 5 -2 M0 -6 v-3" stroke="#4f8a45" stroke-width="1.5" fill="none" stroke-linecap="round"/>' },
+    { name: 'Pétale de rose', icon: '<path d="M0 -8 Q8 -6 6 2 Q4 8 0 8 Q-4 8 -6 2 Q-8 -6 0 -8 Z" fill="#e8609c" stroke="#a83a6a" stroke-width="0.8"/><path d="M0 -5 Q2 1 0 6" stroke="#a83a6a" stroke-width="1" fill="none"/>' },
   ];
   const RECIPE_LENGTH = 4;
-  const RECIPE_TRIES = 6;
+  const RECIPE_TRIES = 5;
 
   function ingredientSvg(index, size) {
     return '<svg width="' + size + '" height="' + size + '" viewBox="-10 -10 20 20" aria-hidden="true">' + INGREDIENTS[index].icon + '</svg>';
@@ -1941,12 +2136,12 @@
 
   const recipeRoom = {
     id: 'c7-recette',
-    goal: 'Retrouve la recette secrète de Grimoald : quatre ingrédients différents, dans le bon ordre. Le chaudron répond par des bulles.',
+    goal: 'Trouve la recette en 5 essais : 4 ingrédients différents parmi 8, dans l’ordre. Doré : bonne place ; argenté : ailleurs ; éteint : absent.',
     type: 'logique',
     difficulty: 3,
     hints: [
-      'Bulle dorée : bon ingrédient, bonne place. Bulle argentée : il est dans la recette, mais ailleurs. Pas de bulle : il n’y est pas. Les boutons d’ingrédients gardent la couleur de ce que tu sais déjà.',
-      'Garde les ingrédients dorés à leur place et change les autres de place ou d’ingrédient.',
+      'Avec deux premiers essais sans ingrédient commun, tu sais déjà lesquels sont dans la recette. Les boutons d’ingrédients gardent la couleur de ce que tu as appris.',
+      'Garde chaque ingrédient doré à sa place. Un ingrédient argenté ne va jamais à une place où il a déjà été goûté.',
     ],
     victory: 'Le chaudron vire au rose et chante une petite note : c’est la recette de la tisane-qui-endort ! Scotty la recopie soigneusement… en remplaçant la lavande par du piment. Le Baron risque d’avoir des réveils très matinaux.',
     build(api) {
@@ -1964,9 +2159,9 @@
       const bubbleLayer = svgGroup('', svg);
       let jarsMarkup = '';
       INGREDIENTS.forEach((ingredient, index) => {
-        const x = 170 + index * 19;
-        jarsMarkup += '<rect x="' + (x - 8) + '" y="' + 124 + '" width="16" height="26" rx="3" fill="#d8eef4" fill-opacity="0.15" stroke="#cfe6ee" stroke-opacity="0.6"/>' +
-          '<rect x="' + (x - 7) + '" y="120" width="14" height="5" fill="#8a5a34"/>' +
+        const x = 167 + index * 17;
+        jarsMarkup += '<rect x="' + (x - 7.5) + '" y="' + 124 + '" width="15" height="26" rx="3" fill="#d8eef4" fill-opacity="0.15" stroke="#cfe6ee" stroke-opacity="0.6"/>' +
+          '<rect x="' + (x - 6.5) + '" y="120" width="13" height="5" fill="#8a5a34"/>' +
           '<g transform="translate(' + x + ' 139) scale(0.6)">' + ingredient.icon + '</g>';
       });
       svgGroup(jarsMarkup, svg);
@@ -2107,7 +2302,7 @@
         }
         Game.playTone(300 + marks.filter(mark => mark === 'gold').length * 80, 120);
         if (history.length >= RECIPE_TRIES) {
-          // Six essais ratés : Grimoald se retourne dans son sommeil et change de recette.
+          // Cinq essais ratés : Grimoald se retourne dans son sommeil et change de recette.
           api.later(() => {
             replayClass(grimoald, 'c7-stagger');
             Game.emote(svg, 58, 190, '💢');
@@ -2152,26 +2347,35 @@
   };
 
   /* ------------------------------------------------------------------
-     Salle 10 : Maître Grimoald (boss, difficile). Duel de potions, puis bonneteau
+     Salle 10 : Maître Grimoald (boss, difficile). Duel de potions simples, puis doubles, puis bonneteau
      ------------------------------------------------------------------ */
 
-  const DUEL_ROUNDS = [YELLOW | RED, BLUE | YELLOW, RED | BLUE, RED | YELLOW | BLUE, BLUE, RED | YELLOW];
+  // Trois manches. 1 : une potion à la fois, de moins en moins de temps. 2 : deux potions à la fois, il faut
+  // renvoyer leur mélange (une couleur déjà présente ne change rien : rouge + violet = violet). 3 : le bonneteau.
+  const SINGLE_ROUNDS = [YELLOW | RED, BLUE | YELLOW, RED | BLUE, RED | YELLOW | BLUE, BLUE, RED | YELLOW];
+  const DOUBLE_ROUNDS = [
+    [RED, BLUE],
+    [RED | YELLOW, BLUE],
+    [RED | BLUE, RED],
+    [YELLOW, YELLOW | BLUE],
+    [YELLOW | BLUE, RED | YELLOW],
+  ];
   const DUEL_HEARTS = 3;
   const CUP_XS = [112, 150, 188];
   // Deux bonneteaux : Grimoald, méfiant, renifle la première bonne tasse et remélange plus vite.
   const CUP_ROUNDS = [
-    { swaps: 8, swapMs: 460 },
-    { swaps: 12, swapMs: 350 },
+    { swaps: 10, swapMs: 420 },
+    { swaps: 14, swapMs: 320 },
   ];
 
   const grimoaldRoom = {
     id: 'c7-grimoald',
-    goal: 'Maître Grimoald te lance ses potions. Renvoie-lui chaque fois la même couleur, en mélangeant tes fioles.',
+    goal: 'Renvoie à Grimoald la couleur qu’il lance (s’il en lance deux, leur mélange) en allumant tes fioles de base. Puis suis la tasse qui brille.',
     type: 'boss',
     difficulty: 3,
     hints: [
-      'Allume les bonnes fioles de base, puis lance : orange = rouge + jaune, vert = jaune + bleu, violet = rouge + bleu, brun = les trois. Ensuite, ne quitte pas des yeux la tasse qui a brillé : une mauvaise tasse coûte un cœur.',
-      'Les fioles à allumer brillent. Pendant le bonneteau, suis une seule tasse du regard, pas Grimoald. Il remélange une deuxième fois, plus vite.',
+      'Allume les fioles dont la couleur est faite : orange = rouge + jaune, vert = jaune + bleu, violet = rouge + bleu, brun = les trois. Pour deux potions, allume les fioles de l’une et de l’autre.',
+      'Les fioles à allumer brillent. Rouge et violet donnent violet : une couleur déjà là ne change rien. Au bonneteau, suis une seule tasse des yeux. Sans cœur, seule la manche en cours recommence.',
     ],
     victory: 'Grimoald avale sa « potion de victoire » d’un trait… et blop ! Le voilà têtard, faisant des bulles furieuses au fond d’un bocal. Pépite colle une étiquette dessus : « Ne pas boire. »',
     build(api) {
@@ -2183,9 +2387,15 @@
         '<rect x="88" y="252" width="124" height="9" fill="#6b4226"/><rect x="88" y="252" width="124" height="2" fill="#9a6a3c"/>' +
         '<rect x="98" y="261" width="8" height="39" fill="#4a2e1a"/><rect x="194" y="261" width="8" height="39" fill="#4a2e1a"/>', svg);
       const grimoald = drawFigure(svg, GRIMOALD_MARKUP, 236, 300, 1.15, 'figure');
-      const enemyFlask = svgGroup('<g class="c7-enemy-flask"><path d="M-4 -26 v8 l-9 16 q-2 8 6 8 h14 q8 0 6 -8 l-9 -16 v-8 Z" fill="#d8eef4" fill-opacity="0.2" stroke="#cfe6ee" stroke-width="1.2"/>' +
-        '<path class="c7-enemy-liquid" d="M-9 -8 l-4 6 q-2 8 6 8 h14 q8 0 6 -8 l-4 -6 Z" fill="#e98a2b"/><rect x="-5" y="-29" width="10" height="4" fill="#8a5a34"/></g>', svg, 'c7-thrown');
-      const enemyLiquid = enemyFlask.querySelector('.c7-enemy-liquid');
+
+      // Une fiole de Grimoald : elle part de sa main (handX, handY).
+      function makeEnemyFlask(handX, handY) {
+        const group = svgGroup('<g class="c7-enemy-flask"><path d="M-4 -26 v8 l-9 16 q-2 8 6 8 h14 q8 0 6 -8 l-9 -16 v-8 Z" fill="#d8eef4" fill-opacity="0.2" stroke="#cfe6ee" stroke-width="1.2"/>' +
+          '<path class="c7-enemy-liquid" d="M-9 -8 l-4 6 q-2 8 6 8 h14 q8 0 6 -8 l-4 -6 Z" fill="#e98a2b"/><rect x="-5" y="-29" width="10" height="4" fill="#8a5a34"/></g>', svg, 'c7-thrown');
+        group.style.opacity = '0';
+        return { group, liquid: group.querySelector('.c7-enemy-liquid'), handX, handY };
+      }
+      const enemyFlasks = [makeEnemyFlask(212, 250), makeEnemyFlask(262, 250)];
       const playerFlask = svgGroup('<path d="M-4 -24 v8 l-8 14 q-2 8 6 8 h12 q8 0 6 -8 l-8 -14 v-8 Z" fill="#d8eef4" fill-opacity="0.2" stroke="#cfe6ee" stroke-width="1.2"/>' +
         '<path class="c7-player-liquid" d="M-8 -7 l-4 5 q-2 8 6 8 h12 q8 0 6 -8 l-4 -5 Z" fill="#d8eef4"/><rect x="-5" y="-27" width="10" height="4" fill="#8a5a34"/>', svg, 'c7-thrown');
       const playerLiquid = playerFlask.querySelector('.c7-player-liquid');
@@ -2211,7 +2421,8 @@
       const throwButton = Game.el('button', 'button', 'Lancer !');
       api.panel.append(status, timer, colorRow, throwButton);
 
-      let phase = 'duel';
+      // phase : 'single' (manche 1), 'double' (manche 2), 'cups' (manche 3) puis 'done'.
+      let phase = 'single';
       let round = 0;
       let hearts = DUEL_HEARTS;
       let selection = 0;
@@ -2224,18 +2435,29 @@
       let cupRound = 0;
       let isShuffling = false;
 
+      function isDuelPhase() {
+        return phase === 'single' || phase === 'double';
+      }
+
+      function roundsOfPhase() {
+        return phase === 'single' ? SINGLE_ROUNDS : DOUBLE_ROUNDS;
+      }
+
       function heartsText() {
         return '♥'.repeat(hearts) + '♡'.repeat(DUEL_HEARTS - hearts);
       }
 
       function renderStatus() {
-        if (phase === 'duel') {
-          status.textContent = 'Potions renvoyées : ' + round + ' / ' + DUEL_ROUNDS.length + '   ' + heartsText();
+        if (isDuelPhase()) {
+          const manche = phase === 'single' ? 1 : 2;
+          status.textContent = 'Manche ' + manche + ' sur 3 · ' + round + ' / ' + roundsOfPhase().length + '   ' + heartsText();
+        } else if (phase === 'cups') {
+          status.textContent = 'Manche 3 sur 3 · tasse ' + (cupRound + 1) + ' / ' + CUP_ROUNDS.length + '   ' + heartsText();
         }
       }
 
       function toggleColor(mask) {
-        if (phase !== 'duel') return;
+        if (!isDuelPhase()) return;
         selection ^= mask;
         playerLiquid.setAttribute('fill', MIX_COLORS[selection].fill);
         colorButtons.forEach((button, index) => button.classList.toggle('selected', (selection & BASE_COLORS[index].mask) !== 0));
@@ -2249,18 +2471,39 @@
 
       function refreshHint() {
         colorButtons.forEach((button, index) => {
-          const isWanted = phase === 'duel' && isHintShown && (target & BASE_COLORS[index].mask) !== 0;
+          const isWanted = isDuelPhase() && isHintShown && (target & BASE_COLORS[index].mask) !== 0;
           button.classList.toggle('hinted', isWanted);
         });
       }
 
+      // Grimoald tient une potion (manche 1) ou deux (manche 2), de ces couleurs.
+      function showEnemyFlasks(masks) {
+        enemyFlasks.forEach((flask, index) => {
+          const isUsed = index < masks.length;
+          flask.group.style.opacity = isUsed ? '1' : '0';
+          if (!isUsed) return;
+          flask.liquid.setAttribute('fill', MIX_COLORS[masks[index]].fill);
+          Game.place(flask.group, flask.handX, flask.handY, 0);
+        });
+      }
+
+      function shownEnemyFlasks() {
+        return enemyFlasks.filter(flask => flask.group.style.opacity === '1');
+      }
+
       function startRound() {
-        target = DUEL_ROUNDS[round];
-        enemyLiquid.setAttribute('fill', MIX_COLORS[target].fill);
-        Game.place(enemyFlask, 212, 250, 0);
-        enemyFlask.style.opacity = '1';
+        let masks = [];
+        if (phase === 'single') {
+          target = SINGLE_ROUNDS[round];
+          masks = [target];
+          roundTime = 6 - round * 0.45;
+        } else {
+          masks = DOUBLE_ROUNDS[round];
+          target = masks[0] | masks[1];
+          roundTime = 8 - round * 0.4;
+        }
+        showEnemyFlasks(masks);
         replayClass(grimoald, 'c7-wind-up');
-        roundTime = 7 - round * 0.5;
         timeLeft = roundTime;
         isRoundOpen = true;
         clearSelection();
@@ -2273,97 +2516,110 @@
         api.later(() => cloud.remove(), 900);
       }
 
-      // Scotty reçoit une potion : un cœur de moins. Plus de cœur : tout le duel recommence.
+      // Scotty reçoit les potions lancées : un cœur de moins. Plus de cœur : la manche en cours recommence.
       // afterHit : ce qui suit quand il reste des cœurs (la manche suivante, ou un nouveau bonneteau).
       function hitScotty(color, afterHit) {
         isRoundOpen = false;
-        enemyLiquid.setAttribute('fill', color);
-        Game.place(enemyFlask, 212, 250, 0);
-        enemyFlask.style.opacity = '1';
+        const flying = shownEnemyFlasks();
         // Un instant plus tard, pour que le navigateur parte bien de la main de Grimoald.
-        api.later(() => Game.place(enemyFlask, 64, 300, 450), 20);
         api.later(() => {
-          enemyFlask.style.opacity = '0';
+          for (const flask of flying) Game.place(flask.group, 64, 300, 450);
+        }, 20);
+        api.later(() => {
+          for (const flask of flying) flask.group.style.opacity = '0';
           puff(64, 300, color);
           replayClass(cat, 'c7-splashed');
           api.shakeScene();
           Game.playSound('wrong');
           hearts -= 1;
           renderStatus();
-          if (phase === 'cups') status.textContent = heartsText();
           if (hearts <= 0) {
-            api.toast('Plus de cœur ! Grimoald ricane : « Recommençons, petit chat. »', 2800);
-            api.later(restartDuel, 2200);
+            api.toast('Plus de cœur ! Grimoald ricane : « On recommence cette manche, petit chat. »', 2800);
+            api.later(restartManche, 2200);
             return;
           }
           api.later(afterHit, 1500);
         }, 490);
       }
 
-      function restartDuel() {
-        phase = 'duel';
-        round = 0;
+      function restartManche() {
         hearts = DUEL_HEARTS;
-        cupLayer.replaceChildren();
-        cups = [];
-        isShuffling = false;
-        timer.style.display = '';
-        colorRow.style.display = '';
-        throwButton.style.display = '';
+        if (phase === 'cups') {
+          startCups();
+          return;
+        }
+        round = 0;
         startRound();
       }
 
       throwButton.addEventListener('click', () => {
-        if (phase !== 'duel' || !isRoundOpen || api.isSolved()) return;
+        if (!isDuelPhase() || !isRoundOpen || api.isSolved()) return;
         if (selection === 0) {
           Game.wiggle(throwButton);
           return;
         }
         if (selection !== target) {
-          // Les deux potions ne s'annulent pas : celle de Grimoald passe et arrose Scotty.
+          // Les potions ne s'annulent pas : celles de Grimoald passent et arrosent Scotty.
           hitScotty(MIX_COLORS[target].fill, startRound);
           return;
         }
         isRoundOpen = false;
+        const flying = shownEnemyFlasks();
         playerLiquid.setAttribute('fill', MIX_COLORS[selection].fill);
         Game.place(playerFlask, 70, 300, 0);
         playerFlask.style.opacity = '1';
         api.later(() => {
           Game.place(playerFlask, 150, 236, 380);
-          Game.place(enemyFlask, 150, 236, 380);
+          for (const flask of flying) Game.place(flask.group, 150, 236, 380);
         }, 20);
         api.later(() => {
           playerFlask.style.opacity = '0';
-          enemyFlask.style.opacity = '0';
+          for (const flask of flying) flask.group.style.opacity = '0';
           puff(150, 228, MIX_COLORS[target].fill);
           Game.playTone(520 + round * 60, 140);
           replayClass(grimoald, 'c7-stagger');
           round += 1;
           renderStatus();
-          if (round >= DUEL_ROUNDS.length) {
-            api.later(startCups, 900);
+          if (round < roundsOfPhase().length) {
+            api.later(startRound, 900);
             return;
           }
-          api.later(startRound, 900);
+          if (phase === 'single') {
+            api.later(startDoubles, 900);
+            return;
+          }
+          api.later(startCups, 900);
         }, 420);
       });
 
       api.onFrame(elapsed => {
-        if (phase !== 'duel' || !isRoundOpen) return;
+        if (!isDuelPhase() || !isRoundOpen) return;
         timeLeft -= elapsed;
         timerFill.style.width = Math.max(0, (timeLeft / roundTime) * 100).toFixed(1) + '%';
         if (timeLeft <= 0) hitScotty(MIX_COLORS[target].fill, startRound);
       });
 
-      // Deuxième temps : le bonneteau. Pépite a versé la potion du têtard dans une tasse.
+      // Deuxième manche : deux potions à la fois.
+      function startDoubles() {
+        phase = 'double';
+        round = 0;
+        renderStatus();
+        Game.emote(svg, 236, 196, '😠');
+        api.toast('Deux potions à la fois ! Renvoie leur mélange.', 2600);
+        api.later(startRound, 2400);
+      }
+
+      // Troisième manche : le bonneteau. Pépite a versé la potion du têtard dans une tasse.
       function startCups() {
         phase = 'cups';
         cupRound = 0;
+        isShuffling = true;
+        for (const flask of enemyFlasks) flask.group.style.opacity = '0';
         timer.style.display = 'none';
         colorRow.style.display = 'none';
         throwButton.style.display = 'none';
-        status.textContent = heartsText();
-        api.toast('« Assez ! Je vais boire ma potion de victoire ! » Pépite en profite pour verser la potion du têtard dans une des tasses.', 4200);
+        renderStatus();
+        api.toast('« Assez ! Je vais boire ma potion de victoire ! » Pépite verse en douce la potion du têtard dans une des tasses.', 4200);
         cupLayer.replaceChildren();
         cups = CUP_XS.map((x, index) => {
           const cup = svgGroup(
@@ -2371,7 +2627,8 @@
             '<path d="M-11 -20 h22 l-3 18 q-8 4 -16 0 Z" fill="#efe6d8" stroke="#8a7a6a" stroke-width="1"/>' +
             '<path d="M11 -16 q7 0 6 6 q-1 5 -7 4" stroke="#8a7a6a" stroke-width="1.6" fill="none"/>' +
             '<ellipse cx="0" cy="-20" rx="11" ry="2.6" fill="#6b4a2a"/>' +
-            '<path d="M-6 -14 q6 2 12 0" stroke="#d9b45a" stroke-width="1" fill="none"/>', cupLayer, 'c7-cup');
+            '<path d="M-6 -14 q6 2 12 0" stroke="#d9b45a" stroke-width="1" fill="none"/>' +
+            '<rect x="-16" y="-30" width="32" height="34" fill="transparent"/>', cupLayer, 'c7-cup');
           cup.dataset.slot = index;
           Game.place(cup, x, 252, 0);
           cup.addEventListener('click', () => chooseCup(cup));
@@ -2386,6 +2643,7 @@
 
       function shuffleCups() {
         isShuffling = true;
+        renderStatus();
         cups.forEach(cup => {
           cup.classList.remove('tap', 'hinted');
           cup.style.opacity = '1';
@@ -2431,8 +2689,11 @@
             Game.emote(svg, 236, 200, '😋');
             Game.place(cup, CUP_XS[Number(cup.dataset.slot)], 252, 400);
           }, 600);
-          const revengeColor = DUEL_ROUNDS[Game.randomInt(api.random, 0, DUEL_ROUNDS.length - 1)];
-          api.later(() => hitScotty(MIX_COLORS[revengeColor].fill, shuffleCups), 1200);
+          const revengeColor = SINGLE_ROUNDS[Game.randomInt(api.random, 0, SINGLE_ROUNDS.length - 1)];
+          api.later(() => {
+            showEnemyFlasks([revengeColor]);
+            hitScotty(MIX_COLORS[revengeColor].fill, shuffleCups);
+          }, 1200);
           return;
         }
         if (cupRound + 1 < CUP_ROUNDS.length) {
@@ -2478,7 +2739,7 @@
         showHint(level) {
           if (level !== 2) return;
           isHintShown = true;
-          if (phase === 'duel') refreshHint();
+          if (isDuelPhase()) refreshHint();
           else if (phase === 'cups' && !isShuffling) refreshCupHint();
         },
       };

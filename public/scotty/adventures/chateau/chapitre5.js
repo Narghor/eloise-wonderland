@@ -365,7 +365,7 @@
 
   const torchRoom = {
     id: 'c5-torches',
-    goal: 'Guide Lumignon jusqu’aux trois torches pour les rallumer.',
+    goal: 'Rallume les 3 torches en y amenant Lumignon. Touche l’écran là où il doit voler, et contourne les toiles d’araignée.',
     type: 'astuce',
     difficulty: 1,
     hints: [
@@ -517,7 +517,7 @@
 
   const lockpickRoom = {
     id: 'c5-crochet',
-    goal: 'Crochète la serrure de la cellule de Brioche, goupille après goupille.',
+    goal: 'Lève les 5 goupilles, une par une. Appuie quand leur fente passe sur la ligne dorée : un raté fait tout retomber.',
     type: 'minijeu',
     difficulty: 2,
     hints: [
@@ -685,7 +685,7 @@
 
   const draftRoom = {
     id: 'c5-courant-air',
-    goal: 'Praline la chèvre bêle quelque part derrière ce mur. Trouve un passage.',
+    goal: 'Trouve la pierre creuse qui mène à Praline. Observe bien le mur, puis frappe la bonne pierre plusieurs fois de suite.',
     type: 'astuce',
     difficulty: 2,
     hints: [
@@ -917,7 +917,7 @@
 
   const patrolRoom = {
     id: 'c5-ronde',
-    goal: 'Traverse la ronde des gardes jusqu’à la cellule des grenouilles, sans entrer dans la lumière.',
+    goal: 'Amène Scotty aux grenouilles, en haut à droite. Les gardes avancent à chacun de tes pas : n’entre jamais dans leur lumière.',
     type: 'logique',
     difficulty: 3,
     viewBox: '0 0 300 304',
@@ -978,7 +978,7 @@
       let steps = 0;
       let isBusy = false;
 
-      const note = Game.el('div', 'panel-note', 'Chaque fois que Scotty bouge ou attend (⏳), les gardes avancent d’une case.');
+      const note = Game.el('div', 'panel-note', 'À chaque pas ou attente (⏳) de Scotty, chaque garde avance d’une case. Sa lanterne éclaire jusqu’à 3 cases devant lui.');
       const pad = Game.el('div', 'pad c5-pad');
       const stats = Game.el('div', 'stats');
       const buttons = {};
@@ -1098,7 +1098,7 @@
 
   const tapCodeRoom = {
     id: 'c5-coups',
-    goal: 'Dans la cellule voisine, Caramel l’âne frappe au mur le mot qui ouvre sa serrure. Écoute-le.',
+    goal: 'Écris le mot que frappe Caramel. Pour chaque lettre, il frappe le numéro de sa ligne sur le clavier, puis de sa colonne.',
     type: 'logique',
     difficulty: 2,
     hints: [
@@ -1225,7 +1225,7 @@
 
   const winchRoom = {
     id: 'c5-treuil',
-    goal: 'Remonte la cage d’Hector le coq du fond de l’oubliette.',
+    goal: 'Remonte la cage en 4 tours, sans pause. Fais tourner le téléphone posé à plat, ou la manivelle du doigt.',
     type: 'capteur',
     difficulty: 2,
     hints: [
@@ -1277,7 +1277,7 @@
       const progress = Game.el('div', 'progress');
       const progressFill = Game.el('div', 'progress-fill');
       progress.appendChild(progressFill);
-      const note = Game.el('div', 'panel-note', 'Téléphone à plat : fais-le tourner comme une manivelle. Ou tourne la manivelle du doigt.');
+      const note = Game.el('div', 'panel-note', 'Au doigt : fais des cercles autour de l’axe de la manivelle. Si tu t’arrêtes, la cage redescend.');
       api.panel.append(progress, note);
       Game.addSensorButton(api.panel, api.toast);
 
@@ -1438,7 +1438,7 @@
 
   const strawRoom = {
     id: 'c5-caisses',
-    goal: 'Pousse une botte de paille sur chaque dalle à ressort pour lever la grille des porcelets.',
+    goal: 'Mets une botte sur chacune des 2 dalles dorées. Avec les flèches ou en glissant, Scotty peut pousser une botte, jamais la tirer.',
     type: 'logique',
     difficulty: 3,
     viewBox: '0 0 300 330',
@@ -1611,7 +1611,7 @@
 
   const corridorRoom = {
     id: 'c5-rats',
-    goal: 'Fais traverser le couloir aux trois canetons, un par un, entre les rats et les tonneaux.',
+    goal: 'Fais traverser les 3 canetons jusqu’à leur maman. Touche « Avancer » pour sauter d’une rangée ; un choc, et retour au départ.',
     type: 'minijeu',
     difficulty: 2,
     hints: [
@@ -1771,7 +1771,7 @@
 
   const pawRoom = {
     id: 'c5-pattes',
-    goal: 'La porte de Pompon le lapin ne s’ouvre qu’aux trois pattes d’or.',
+    goal: 'Pose trois pattes d’or dans les empreintes de la porte. Trouve-les, puis fais-les glisser du doigt jusqu’aux empreintes.',
     type: 'astuce',
     difficulty: 3,
     hints: [
@@ -1943,7 +1943,7 @@
 
   const croutonRoom = {
     id: 'c5-crouton',
-    goal: 'Bats le Sergent Croûton au jeu des clés pour gagner son trousseau.',
+    goal: 'Chacun prend 1 à 3 clés à son tour (1 à 4 à la revanche). Celui qui prend la dernière perd : laisse-la au Sergent.',
     type: 'boss',
     difficulty: 3,
     hints: [
@@ -2015,7 +2015,7 @@
         keysLeft = KEY_ROUNDS[round].keys;
         isPlayerTurn = true;
         isBusy = false;
-        rule.textContent = 'À tour de rôle, on prend de 1 à ' + KEY_ROUNDS[round].maxTake + ' clés. Celui qui prend la dernière a perdu.';
+        rule.textContent = 'Manche ' + (round + 1) + ' sur ' + KEY_ROUNDS.length + ' : à ton tour, prends de 1 à ' + KEY_ROUNDS[round].maxTake + ' clés. Celui qui prend la dernière perd.';
         renderButtons();
         renderKeys();
       }

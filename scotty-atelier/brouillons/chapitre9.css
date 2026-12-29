@@ -24,7 +24,7 @@
 /* ---------- Salle 1 : les regards ---------- */
 
 .c9-panel { transition: transform 0.8s ease-in-out; }
-.c9-panel.c9-slid { transform: translateX(-46px); }
+.c9-panel.c9-slid { transform: translateX(-38px); }
 .c9-passage { transition: opacity 0.4s; }
 
 /* ---------- Salle 2 : les différences ---------- */
@@ -58,10 +58,17 @@
 .c9-greet-hat .c9-anc-hat, .c9-greet-hat .c9-hat-slot { transform: translate(6px, -12px) rotate(18deg); }
 .c9-greet-bow .c9-head { transform: translateY(5px) scaleY(0.92); }
 .c9-gesture { cursor: pointer; }
+/* L'épée du Général, levée seulement pendant le premier geste de son salut. */
+.c9-gen-sword { opacity: 0; transition: opacity 0.25s; }
+.c9-greet-sword .c9-gen-sword { opacity: 1; }
 
 /* ---------- Salle 6 : les lustres ---------- */
 
 .c9-chandelier.c9-in-reach .c9-flame { fill: #fff3b0; filter: drop-shadow(0 0 3px #ffe08a); }
+/* Le lustre qui va lâcher Scotty : chaîne rouge, flammes qui crachotent. */
+.c9-chandelier.c9-creaking path[stroke-dasharray] { stroke: #e0483e; }
+.c9-chandelier.c9-creaking .c9-flame { fill: #ff7a4a; animation: c9-sputter 0.12s steps(2) infinite; }
+@keyframes c9-sputter { 50% { opacity: 0.3; } }
 
 /* ---------- Salle 7 : les anneaux ---------- */
 

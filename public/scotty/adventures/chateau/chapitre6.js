@@ -46,10 +46,20 @@
 
   /* ---------- Objets du sac ---------- */
 
+  // La burette, dessinée avec une goutte de la couleur de ce qu'elle contient (aucune goutte : vide).
+  function oilCanIcon(dropColor) {
+    let drop = '';
+    if (dropColor !== '') drop = `<path d="M37 15 q-2.6 4 0 5.4 q2.6 -1.4 0 -5.4 Z" fill="${dropColor}"/>`;
+    return '<svg viewBox="0 0 40 40"><path d="M10 34 h18 l-2 -16 h-14 Z" fill="#b8862e"/><path d="M14 18 q5 -6 10 0" fill="#8a6420"/><path d="M26 22 L37 10" stroke="#8a6420" stroke-width="3" stroke-linecap="round"/><path d="M10 26 q-6 0 -6 -5 q0 -4 5 -4" stroke="#8a6420" stroke-width="2.5" fill="none"/>' + drop + '</svg>';
+  }
+
   Game.addItems('chateau', {
-    burette: {
-      name: 'Burette d’huile',
-      icon: '<svg viewBox="0 0 40 40"><path d="M10 34 h18 l-2 -16 h-14 Z" fill="#b8862e"/><path d="M14 18 q5 -6 10 0" fill="#8a6420"/><path d="M26 22 L37 10" stroke="#8a6420" stroke-width="3" stroke-linecap="round"/><path d="M10 26 q-6 0 -6 -5 q0 -4 5 -4" stroke="#8a6420" stroke-width="2.5" fill="none"/><circle cx="37" cy="12" r="1.8" fill="#e8c35a"/></svg>',
+    burette: { name: 'Burette vide', icon: oilCanIcon('') },
+    'burette-huile': { name: 'Burette pleine d’huile', icon: oilCanIcon('#f2c14e') },
+    'burette-eau': { name: 'Burette pleine d’eau', icon: oilCanIcon('#7fc8ff') },
+    aiguille: {
+      name: 'Grande aiguille de l’horloge',
+      icon: '<svg viewBox="0 0 40 40"><path d="M6 22 L34 20 L6 18 Z" fill="#2a2a33"/><circle cx="34" cy="20" r="3" fill="#2a2a33"/><circle cx="8" cy="20" r="2.4" fill="#d9b45a"/></svg>',
     },
   });
 
@@ -316,12 +326,12 @@
 
   const boulonRoom = {
     id: 'c6-boulon',
-    goal: 'Une petite armure rouillée appelle à l’aide. Rends-lui ses genoux.',
+    goal: 'Huile les genoux rouillés de Boulon. Touche les objets pour fouiller ; pour te servir d’un objet du sac, choisis-le puis touche sa cible.',
     type: 'astuce',
     difficulty: 1,
     hints: [
-      'Boulon a besoin d’huile, et pas n’importe laquelle : celle d’une burette. Les heaumes ont parfois des choses à cacher.',
-      'Relève la visière du heaume posé sur le guéridon : la burette est dedans. Prends-la, choisis-la dans ton sac, puis touche Boulon.',
+      'Il faut d’abord une burette : un heaume peut cacher quelque chose sous sa visière. Elle est vide ; dans cette salle, un seul objet contient de l’huile, et il brûle.',
+      'Relève la visière du heaume sur le guéridon et prends la burette. Choisis-la dans le sac, touche la lampe à huile pour la remplir (pas le seau d’eau), puis touche Boulon.',
     ],
     victory: 'Boulon plie un genou, puis l’autre, puis esquisse une petite gigue. « Écuyer Boulon, à votre service ! Je connais la salle d’armes comme ma poche… enfin, je n’ai pas de poche. »',
     build(api) {
@@ -340,6 +350,7 @@
         <path d="M34 300 V262 M76 300 V262" stroke="#4a2e1a" stroke-width="4"/>
         <ellipse cx="55" cy="260" rx="30" ry="6" fill="#7a5230"/><ellipse cx="55" cy="258" rx="30" ry="5" fill="#8a5c34"/>`, svg);
       const lamp = svgGroup(`
+        <rect x="232" y="126" width="54" height="32" fill="transparent"/>
         <path d="M238 158 q2 -10 10 -10 h10 q8 0 10 10 Z" fill="#c9a24a"/>
         <path d="M268 150 l10 -6" stroke="#c9a24a" stroke-width="3" stroke-linecap="round"/>
         <g class="flicker"><path d="M279 143 q3 -7 0 -11 q-3 4 0 11 Z" fill="#ffb04a"/></g>`, svg);
@@ -373,9 +384,27 @@
       let isOiled = false;
       let hasAskedForOil = false;
 
+      // Remplace la burette du sac par une autre (vide, d'huile ou d'eau).
+      function swapOilCan(newItem) {
+        api.bag.remove('burette');
+        api.bag.remove('burette-huile');
+        api.bag.remove('burette-eau');
+        api.bag.add(newItem);
+      }
+
       tap(boulon, () => {
         if (isOiled) return;
-        if (api.bag.selected() !== 'burette') {
+        const selected = api.bag.selected();
+        if (selected === 'burette-eau') {
+          // De l'eau sur de la rouille : pire qu'avant. La burette revient vide.
+          swapOilCan('burette');
+          replayClass(boulon, 'c6-squeak');
+          Game.playSound('wrong');
+          Game.emote(svg, 112, 236, '😖');
+          api.later(() => Game.emote(svg, 112, 262, '💦'), 300);
+          return;
+        }
+        if (selected !== 'burette-huile') {
           replayClass(boulon, 'c6-squeak');
           Game.playTone(1400, 80);
           Game.emote(svg, 112, 236, '💧');
@@ -387,7 +416,7 @@
           return;
         }
         isOiled = true;
-        api.bag.remove('burette');
+        api.bag.remove('burette-huile');
         boulon.classList.add('c6-oiled');
         Game.emote(svg, 106, 284, '💧');
         Game.playSound('select');
@@ -415,22 +444,34 @@
         api.bag.add('burette');
         oilCan.style.display = 'none';
       });
-      // La lampe et le seau ne conviennent pas : Boulon recule en grinçant.
+      // La lampe à huile : une burette vide s'y remplit d'huile.
       tap(lamp, () => {
-        Game.wiggle(lamp);
-        replayClass(boulon, 'c6-squeak');
-        Game.emote(svg, 112, 236, '😖');
+        if (api.bag.selected() !== 'burette') {
+          Game.wiggle(lamp);
+          Game.emote(svg, 279, 128, '🔥');
+          return;
+        }
+        swapOilCan('burette-huile');
+        Game.playTone(520, 120);
+        Game.emote(svg, 252, 140, '💧');
       });
+      // Le seau d'eau : une burette vide s'y remplit aussi, mais l'eau ne vaut rien contre la rouille.
       tap(bucket, () => {
-        Game.wiggle(bucket);
-        replayClass(boulon, 'c6-squeak');
+        if (api.bag.selected() !== 'burette') {
+          Game.wiggle(bucket);
+          Game.emote(svg, 160, 262, '💦');
+          return;
+        }
+        swapOilCan('burette-eau');
+        Game.playTone(330, 120);
         Game.emote(svg, 160, 262, '💦');
       });
 
       return {
         showHint(level) {
           if (level !== 2) return;
-          if (api.bag.has('burette')) boulon.classList.add('hinted');
+          if (api.bag.has('burette-huile')) boulon.classList.add('hinted');
+          else if (api.bag.has('burette') || api.bag.has('burette-eau')) lamp.classList.add('hinted');
           else if (isVisorOpen) oilCan.classList.add('hinted');
           else visor.classList.add('hinted');
         },
@@ -444,22 +485,23 @@
 
   const TARGET = { x: 196, y: 168 };
   const RING_STEP = 8;
-  const BULLS_NEEDED = 3;
+  const BULLS_NEEDED = 4;
   // Après un raté, Boulon ramasse les carreaux et retend l'arbalète : le tir suivant attend.
-  // Sans ce temps, tirer à l'aveugle en boucle finirait par aligner trois coups chanceux.
-  const RELOAD_MS = 2000;
-  const WIND_SEQUENCE = [2, -1, 0, -2, 1, 2, -2, -1, 1, 0];
+  // Sans ce temps, tirer à l'aveugle en boucle finirait par aligner quatre coups chanceux.
+  const RELOAD_MS = 2500;
+  // Vent en anneaux : jusqu'à trois flèches, le viseur (42 de part et d'autre) peut toujours compenser.
+  const WIND_SEQUENCE = [2, -1, 3, -2, 0, -3, 1, 2, -2, 3, -1, 0];
 
   const crossbowRoom = {
     id: 'c6-tir',
-    goal: 'Plante trois carreaux d’affilée en plein cœur de la cible, malgré le courant d’air.',
+    goal: 'Plante quatre carreaux d’affilée dans le cœur jaune. Le vent pousse le carreau d’un anneau par flèche : vise à côté pour compenser.',
     type: 'minijeu',
     difficulty: 2,
     hints: [
-      'Le fanion montre le courant d’air qui sort de la meurtrière : il pousse le carreau sur le côté pendant son vol. Il change après chaque tir.',
-      'Chaque flèche du vent décale le tir d’un anneau. Avec deux flèches vers la droite, tire quand le viseur est deux anneaux à gauche du centre.',
+      'Regarde le fanion avant chaque tir : chaque flèche ← ou → décale le carreau d’un anneau pendant son vol. Le vent change après chaque tir.',
+      'Avec → →, tire quand le viseur est deux anneaux à gauche du centre ; avec ← ← ←, trois anneaux à droite. Le viseur accélère à chaque réussite, mais il repasse toujours : attends le bon moment.',
     ],
-    victory: 'Trois carreaux dans le mille, serrés comme des sardines. Boulon en laisse tomber sa mâchoire, ce qui fait un bruit de casserole.',
+    victory: 'Quatre carreaux dans le mille, serrés comme des sardines. Boulon en laisse tomber sa mâchoire, ce qui fait un bruit de casserole.',
     build(api) {
       const svg = api.scene;
       drawArmoury(svg, {
@@ -537,14 +579,14 @@
 
       function renderStatus() {
         status.textContent = 'Dans le mille d’affilée : ' + bulls + ' / ' + BULLS_NEEDED;
-        windLine.textContent = windText() + '. Le carreau dévie d’un anneau par flèche.';
+        windLine.textContent = windText() + '. Un raté remet la série à zéro.';
         fireButton.disabled = isReloading;
         fireButton.textContent = isReloading ? 'Boulon recharge…' : 'Tirer !';
       }
 
       api.onFrame(elapsed => {
         if (api.isSolved()) return;
-        phase += elapsed * (2.1 + bulls * 0.45);
+        phase += elapsed * (2.5 + bulls * 0.5);
         sightX = Math.sin(phase) * 42;
         sight.setAttribute('transform', 'translate(' + (TARGET.x + sightX).toFixed(1) + ' 0)');
         svg.dataset.sight = sightX.toFixed(1);
@@ -620,25 +662,28 @@
      Salle 3 : les boucliers miroirs (logique, difficile) — nouvelle notion : la lumière renvoyée
      ------------------------------------------------------------------ */
 
-  // Grille de 5 colonnes sur 6 lignes. M = bouclier poli (numéro), G = gemme, B = armure qui arrête la lumière.
-  // Un seul trajet de lumière allume les trois gemmes (vérifié par ordinateur sur les 3^10 positions) :
-  // une spirale de 8 reflets, et 2 boucliers couchés que la lumière doit survoler, dont le tout premier.
-  // Dix boucliers : toucher au hasard ne tombe pas sur la bonne position (une chance sur 59 049).
+  // Grille de 6 colonnes sur 7 lignes. M = bouclier poli (numéro), G = gemme, B = armure qui arrête la lumière.
+  // Un seul réglage des 13 boucliers allume les quatre gemmes (vérifié par ordinateur sur les 3^13 positions) :
+  // une spirale de 9 reflets, et 4 boucliers couchés que la lumière doit survoler, dont le tout premier.
+  // Tous les boucliers sont sur le trajet. Toucher au hasard ne tombe pas sur la bonne position (une chance sur 1,6 million).
   const MIRROR_GRID = [
-    '. M8 . . M3',
-    'B M5 M0 . G',
-    'M4 . M9 . .',
-    'M7 . . G .',
-    'B . . . .',
-    'M2 . M1 G M6',
+    '. . B . G .',
+    '. . B . . .',
+    'M4 M12 . G . M2',
+    'M3 . M9 G . M8',
+    '. B M5 . M7 .',
+    'M6 . M11 . . M1',
+    'M0 . . . G M10',
   ];
-  const MIRROR_START_ROW = 5;
+  const MIRROR_COLUMNS = 6;
+  const MIRROR_ROWS = 7;
+  const MIRROR_START_ROW = 6;
   // Positions : 0 = « / », 1 = « \ », 2 = couché (la lumière passe au-dessus).
-  const MIRROR_SOLUTION = [1, 2, 2, 1, 0, 1, 0, 1, 0, 0];
-  // Au départ, le premier bouclier renvoie la lumière droit dans une armure.
-  const MIRROR_FIRST = [2, 0, 0, 2, 1, 2, 1, 2, 1, 1];
-  const MIRROR_CELL = 44;
-  const MIRROR_ORIGIN = { x: 40, y: 26 };
+  const MIRROR_SOLUTION = [2, 1, 1, 2, 0, 1, 1, 0, 0, 0, 0, 2, 2];
+  // Au départ, chaque bouclier est une position après la bonne.
+  const MIRROR_FIRST = [0, 2, 2, 0, 1, 2, 2, 1, 1, 1, 1, 0, 0];
+  const MIRROR_CELL = 40;
+  const MIRROR_ORIGIN = { x: 30, y: 20 };
   const TURN_SLASH = { E: 'N', N: 'E', W: 'S', S: 'W' };
   const TURN_BACKSLASH = { E: 'S', S: 'E', W: 'N', N: 'W' };
   const STEP = { E: [1, 0], W: [-1, 0], N: [0, -1], S: [0, 1] };
@@ -656,10 +701,10 @@
     const litGems = [];
     const mirrorsHit = [];
     const seen = new Set();
-    while (cells.length < 60) {
+    while (cells.length < 100) {
       x += STEP[direction][0];
       y += STEP[direction][1];
-      const isOutside = x < 0 || y < 0 || x >= 5 || y >= 6;
+      const isOutside = x < 0 || y < 0 || x >= MIRROR_COLUMNS || y >= MIRROR_ROWS;
       if (isOutside) break;
       const key = x + ',' + y + direction;
       if (seen.has(key)) break;
@@ -684,36 +729,36 @@
 
   const mirrorRoom = {
     id: 'c6-reflets',
-    goal: 'Renvoie la lumière de Lumignon de bouclier en bouclier, pour allumer les trois gemmes.',
+    goal: 'Allume les quatre gemmes avec la lumière de Lumignon. Touche un bouclier pour le tourner ; couché, il laisse passer la lumière.',
     type: 'logique',
     difficulty: 3,
     hints: [
-      'Touche un bouclier pour le tourner : il renvoie la lumière à angle droit. Touche encore pour le coucher : couché, la lumière passe au-dessus.',
-      'Les trois gemmes sont sur un seul trajet, qui fait le tour de la salle. Le bouclier qui brille n’est pas encore dans la bonne position.',
+      'Suis le rayon depuis Lumignon : un bouclier debout le renvoie à angle droit, un bouclier couché le laisse filer. Les quatre gemmes sont sur un seul trajet, et tous les boucliers servent.',
+      'Le tout premier bouclier doit être couché, et le rayon fait une spirale de l’extérieur vers le centre. Le bouclier qui brille n’est pas encore dans la bonne position.',
     ],
-    victory: 'Les trois gemmes s’embrasent, et la porte au soleil s’ouvre toute seule. Lumignon, ébloui par son propre talent, fait trois loopings.',
+    victory: 'Les quatre gemmes s’embrasent, et la porte au soleil s’ouvre toute seule. Lumignon, ébloui par son propre talent, fait trois loopings.',
     build(api) {
       const svg = api.scene;
       drawArmoury(svg, { floorY: 304, rose: true, banners: [{ x: 18, top: 6, length: 50, color: '#7a1f24' }, { x: 282, top: 6, length: 50, color: '#24407a' }] });
       const grid = parseMirrorGrid();
-      const boardWidth = MIRROR_CELL * 5;
-      const boardHeight = MIRROR_CELL * 6;
+      const boardWidth = MIRROR_CELL * MIRROR_COLUMNS;
+      const boardHeight = MIRROR_CELL * MIRROR_ROWS;
       let board = `<rect x="${MIRROR_ORIGIN.x - 8}" y="${MIRROR_ORIGIN.y - 8}" width="${boardWidth + 16}" height="${boardHeight + 16}" rx="6" fill="#3a2a1c" stroke="#d9b45a" stroke-width="1.5"/>`;
-      for (let y = 0; y < 6; y += 1) {
-        for (let x = 0; x < 5; x += 1) {
+      for (let y = 0; y < MIRROR_ROWS; y += 1) {
+        for (let x = 0; x < MIRROR_COLUMNS; x += 1) {
           const shade = (x + y) % 2 === 0 ? '#2b2826' : '#33302d';
           board += `<rect x="${MIRROR_ORIGIN.x + x * MIRROR_CELL}" y="${MIRROR_ORIGIN.y + y * MIRROR_CELL}" width="${MIRROR_CELL}" height="${MIRROR_CELL}" fill="${shade}" stroke="#1a1816" stroke-width="1"/>`;
         }
       }
       // La niche de Lumignon, à gauche de la dernière ligne.
       const startCenter = mirrorCenter(0, MIRROR_START_ROW);
-      board += `<rect x="4" y="${startCenter.y - 16}" width="30" height="32" rx="4" fill="#1a1512" stroke="#6a5c50"/>`;
+      board += `<rect x="1" y="${startCenter.y - 16}" width="20" height="32" rx="4" fill="#1a1512" stroke="#6a5c50"/>`;
       svgGroup(board, svg);
       const beamLayer = svgGroup('', svg, 'c6-beam');
       const gemElements = {};
       const mirrors = [];
-      for (let y = 0; y < 6; y += 1) {
-        for (let x = 0; x < 5; x += 1) {
+      for (let y = 0; y < MIRROR_ROWS; y += 1) {
+        for (let x = 0; x < MIRROR_COLUMNS; x += 1) {
           const cell = grid[y][x];
           const center = mirrorCenter(x, y);
           if (cell === 'B') {
@@ -736,9 +781,11 @@
           }
         }
       }
-      drawLumignon(svg, startCenter.x - MIRROR_CELL + 4, startCenter.y + 8, 1.3);
+      drawLumignon(svg, startCenter.x - MIRROR_CELL + 1, startCenter.y + 8, 1.1);
       Game.drawCat(svg, 268, 352, 0.7);
       drawBoulon(svg, 26, 352, 0.85);
+
+      api.panel.appendChild(Game.el('div', 'panel-note', 'Chaque bouclier a trois positions : ╱, puis ╲, puis couché. Les armures arrêtent la lumière.'));
 
       const states = MIRROR_FIRST.slice();
       let isDone = false;
@@ -784,7 +831,8 @@
           renderMirror(index);
           Game.playTone(states[index] === 2 ? 300 : 620, 60);
           const result = renderLight();
-          if (new Set(result.litGems).size === 3) {
+          const gemCount = Object.keys(gemElements).length;
+          if (new Set(result.litGems).size === gemCount) {
             isDone = true;
             Game.playTone(990, 200);
             api.later(() => api.solve(), 700);
@@ -814,7 +862,9 @@
      ------------------------------------------------------------------ */
 
   const CLOCK = { x: 150, y: 112, r: 58 };
-  const MINUTE_TOLERANCE = 6;
+  const MINUTE_TOLERANCE = 3;
+  // Après une mauvaise heure, l'horloge se remonte : on ne peut pas la refaire sonner tout de suite.
+  const CLOCK_REWIND_MS = 3000;
   const HOUR_TOLERANCE_DEGREES = 20;
 
   function angleDifference(a, b) {
@@ -824,12 +874,12 @@
 
   const clockRoom = {
     id: 'c6-horloge',
-    goal: 'Ouvre le coffre du maître d’armes.',
+    goal: 'Ouvre le coffre : fais sonner l’horloge à la bonne heure. Il lui manque sa grande aiguille ; trouve-la et pose-la d’abord.',
     type: 'astuce',
     difficulty: 2,
     hints: [
-      'Il est quelle heure, au fait ? Pas dans le château, où le temps s’est arrêté : chez toi.',
-      'Règle les aiguilles sur l’heure de ton téléphone ou de ton ordinateur (à quelques minutes près), puis fais sonner l’horloge.',
+      'La grande aiguille est noire avec une boule au bout, comme la petite. Et la bonne heure ? Pas celle du château, où le temps s’est arrêté : celle de chez toi.',
+      'Prends l’aiguille sur le râtelier, choisis-la dans le sac et touche le cadran. Puis règle les aiguilles sur l’heure de ton téléphone (à 3 minutes près) et fais sonner.',
     ],
     victory: 'Dong ! L’horloge sonne l’heure juste et le coffre s’ouvre en grinçant : dedans, une épée d’exercice et un mot du maître d’armes : « À l’heure, comme un chat. »',
     build(api) {
@@ -878,9 +928,25 @@
         <g class="c6-chest-lid"><path d="M96 254 Q150 224 204 254 Z" fill="#7a5230" stroke="#3a2614" stroke-width="1.4"/>
         <path d="M112 246 Q112 236 116 236 M188 246 Q188 236 184 236" stroke="#3a3e4e" stroke-width="5" fill="none"/></g>
         <rect x="142" y="258" width="16" height="16" rx="2" fill="url(#c6-brass)"/><circle cx="150" cy="265" r="2.4" fill="#3a2614"/>`, svg);
+      // Le râtelier du mur gauche : deux dagues, et la grande aiguille rangée parmi elles.
+      svgGroup(`
+        <rect x="6" y="100" width="64" height="82" rx="4" fill="#4a2e1a" stroke="#2a1a10" stroke-width="1.4"/>
+        <rect x="6" y="100" width="64" height="82" rx="4" fill="url(#wood)" opacity="0.5"/>
+        <circle cx="14" cy="114" r="2" fill="#d9b45a"/><circle cx="14" cy="141" r="2" fill="#d9b45a"/><circle cx="14" cy="168" r="2" fill="#d9b45a"/>`, svg);
+      const rackItems = [
+        svgGroup(`<rect x="8" y="101" width="60" height="26" fill="transparent"/>
+          <path d="M22 114 L60 112 L64 114 L60 116 Z" fill="url(#c6-steel)" stroke="#2c2f3a" stroke-width="0.6"/>
+          <path d="M22 108 V120" stroke="#8a6a2a" stroke-width="3"/><path d="M12 114 H22" stroke="#6b4226" stroke-width="3.4"/>`, svg, 'c6-rack-item'),
+        svgGroup(`<rect x="8" y="128" width="60" height="26" fill="transparent"/>
+          <path d="M18 143.5 L60 141 L18 138.5 Z" fill="#2a2a33"/><circle cx="60" cy="141" r="2.4" fill="#2a2a33"/><circle cx="20" cy="141" r="2.2" fill="#d9b45a"/>`, svg, 'c6-rack-item c6-minute-spare'),
+        svgGroup(`<rect x="8" y="155" width="60" height="26" fill="transparent"/>
+          <path d="M24 168 L58 166 Q64 168 58 170 Z" fill="url(#c6-steel)" stroke="#2c2f3a" stroke-width="0.6"/>
+          <path d="M24 162 V174" stroke="#3a3e4e" stroke-width="3"/><path d="M12 168 H24" stroke="#2a2a33" stroke-width="3.4"/><circle cx="12" cy="168" r="2.4" fill="#3a3e4e"/>`, svg, 'c6-rack-item'),
+      ];
+      const minuteSpare = rackItems[1];
       Game.drawCat(svg, 60, 352, 0.85);
       Game.drawMouse(svg, 96, 352, 1);
-      drawBoulon(svg, 244, 352, 1);
+      const boulon = drawBoulon(svg, 244, 352, 1);
 
       const button = Game.el('button', 'button', 'Faire sonner l’horloge');
       api.panel.appendChild(button);
@@ -891,11 +957,14 @@
       let hourAngle = (((now.getHours() + 5) % 12) + now.getMinutes() / 60) * 30;
       let draggedHand = null;
       let wrongTries = 0;
+      let hasMinuteHand = false;
+      minuteHand.style.display = 'none';
 
       function renderHands() {
         minuteHand.setAttribute('transform', 'rotate(' + minuteAngle.toFixed(1) + ' ' + CLOCK.x + ' ' + CLOCK.y + ')');
         hourHand.setAttribute('transform', 'rotate(' + hourAngle.toFixed(1) + ' ' + CLOCK.x + ' ' + CLOCK.y + ')');
         svg.dataset.hands = hourAngle.toFixed(1) + ' ' + minuteAngle.toFixed(1);
+        svg.dataset.minuteHand = hasMinuteHand ? 'oui' : 'non';
       }
 
       function pointerAngle(event) {
@@ -907,12 +976,21 @@
       dial.addEventListener('pointerdown', event => {
         if (api.isSolved()) return;
         event.preventDefault();
-        Game.capturePointer(dial, event);
         api.clearHints();
+        // L'aiguille choisie dans le sac se pose sur le cadran.
+        if (hasMinuteHand === false && api.bag.selected() === 'aiguille') {
+          hasMinuteHand = true;
+          api.bag.remove('aiguille');
+          minuteHand.style.display = '';
+          Game.playTone(880, 90);
+          renderHands();
+          return;
+        }
+        Game.capturePointer(dial, event);
         const angle = pointerAngle(event);
-        // On attrape l'aiguille la plus proche du doigt ; à égalité, la grande.
+        // On attrape l'aiguille la plus proche du doigt ; à égalité, la grande. Sans grande aiguille, la petite.
         const isHourCloser = angleDifference(angle, hourAngle) + 8 < angleDifference(angle, minuteAngle);
-        draggedHand = isHourCloser ? 'hour' : 'minute';
+        draggedHand = isHourCloser || hasMinuteHand === false ? 'hour' : 'minute';
       });
       dial.addEventListener('pointermove', event => {
         if (draggedHand === null) return;
@@ -936,8 +1014,28 @@
         return isMinuteRight && isHourRight;
       }
 
+      // Les dagues ne servent à rien ; l'aiguille rangée parmi elles va dans le sac.
+      for (const item of rackItems) {
+        tap(item, () => {
+          if (item !== minuteSpare) {
+            Game.wiggle(item);
+            Game.playTone(1300, 50);
+            return;
+          }
+          api.bag.add('aiguille');
+          minuteSpare.style.display = 'none';
+        });
+      }
+
       button.addEventListener('click', () => {
-        if (api.isSolved()) return;
+        if (api.isSolved() || button.disabled) return;
+        if (hasMinuteHand === false) {
+          // Il manque une aiguille : l'horloge tousse, rien de plus.
+          Game.wiggle(dial);
+          Game.playTone(196, 200);
+          Game.emote(svg, CLOCK.x, CLOCK.y - 20, '❓');
+          return;
+        }
         if (isRightTime()) {
           [523, 659, 784, 1046].forEach((frequency, index) => api.later(() => Game.playTone(frequency, 300), index * 260));
           chest.classList.add('open');
@@ -949,6 +1047,13 @@
         Game.playSound('wrong');
         api.shakeScene();
         Game.wiggle(chest, true);
+        // L'horloge se remonte : le bouton attend, ce qui se voit.
+        button.disabled = true;
+        button.textContent = 'L’horloge se remonte…';
+        api.later(() => {
+          button.disabled = false;
+          button.textContent = 'Faire sonner l’horloge';
+        }, CLOCK_REWIND_MS);
         // Ces deux phrases sont l'indice (l'heure du vrai monde) : elles ne peuvent pas se dessiner.
         if (wrongTries === 1) {
           api.toast('Dong… Le coffre ne bronche pas. Boulon : « Depuis que le Baron a volé l’horloge du soleil, plus personne ne sait l’heure ici. »', 5000);
@@ -959,13 +1064,23 @@
         }
       });
       tap(chest, () => Game.wiggle(chest));
+      tap(boulon, () => {
+        replayClass(boulon, 'c6-squeak');
+        Game.emote(svg, 244, 290, '🤷');
+      });
       renderHands();
 
       return {
         showHint(level) {
           if (level !== 2) return;
-          hourHand.classList.add('hinted');
-          minuteHand.classList.add('hinted');
+          if (hasMinuteHand) {
+            hourHand.classList.add('hinted');
+            minuteHand.classList.add('hinted');
+          } else if (api.bag.has('aiguille')) {
+            dial.classList.add('hinted');
+          } else {
+            minuteSpare.classList.add('hinted');
+          }
         },
       };
     },
@@ -976,13 +1091,16 @@
      ------------------------------------------------------------------ */
 
   // Hauteur de chaque armure (0 = case vide). Une armure qui tombe renverse celles à portée : autant de cases que sa hauteur.
-  // Minimum : 3 poussées, vérifié par ordinateur : la case 1 vers la droite, la case 11 vers la gauche
-  // (la petite renverse la grande de la case 9, qui saute le trou), puis la case 13 ou 14 l'une vers l'autre.
-  // Le piège : pousser la grande de la case 9 elle-même laisse toujours une armure debout d'un côté.
-  // Trois poussées au hasard réussissent moins d'une fois sur cent.
-  const DOMINO_HEIGHTS = [3, 1, 2, 0, 1, 0, 1, 0, 3, 1, 1, 0, 1, 2];
-  const DOMINO_SOLUTION_SLOTS = [0, 10, 13];
-  const DOMINO_PUSHES = 3;
+  // Les deux armures dorées (cases 7 et 12 à l'écran) ne doivent pas tomber, et on ne peut pas les pousser.
+  // Minimum : 4 poussées, une seule solution (vérifié par ordinateur) : la petite de la case 11 vers la gauche d'abord,
+  // sinon la grande de la case 8, poussée vers la droite, la renverse sur la dorée ; puis la case 13 vers la droite,
+  // la case 6 vers la gauche (toute la gauche tombe) et la case 8 vers la droite, dans n'importe quel ordre.
+  // Quatre poussées au hasard réussissent environ une fois sur 700.
+  const DOMINO_HEIGHTS = [2, 1, 2, 1, 0, 2, 1, 3, 1, 0, 1, 3, 3, 2];
+  const DOMINO_GOLDEN_SLOTS = [6, 11];
+  // Ordre conseillé par l'indice : la case 11 (index 10) doit tomber avant la poussée de la case 8 (index 7).
+  const DOMINO_SOLUTION_SLOTS = [10, 12, 5, 7];
+  const DOMINO_PUSHES = 4;
   const DOMINO_SLOT = 19;
   const DOMINO_LEFT = 17;
   const DOMINO_FLOOR = 236;
@@ -991,13 +1109,13 @@
 
   const dominoRoom = {
     id: 'c6-dominos',
-    goal: 'Fais tomber toutes les armures de l’estrade en trois poussées seulement.',
+    goal: 'Fais tomber toutes les armures grises en quatre poussées, sans faire tomber les dorées. Touche une armure, puis choisis le sens.',
     type: 'logique',
-    difficulty: 2,
+    difficulty: 3,
     viewBox: '0 0 300 330',
     hints: [
-      'Une armure qui tombe renverse celles qui sont à sa portée : une petite atteint la case d’à côté, une moyenne deux cases, une grande trois cases, par-dessus les trous.',
-      'La grande armure du milieu ne va jamais assez loin si on la pousse elle-même : fais-la tomber par une petite. L’armure qui brille est à pousser.',
+      'Une armure qui a une dorée à sa portée ne doit pas tomber de ce côté-là. Et l’ordre compte : une armure déjà couchée ne renverse plus rien.',
+      'Commence par la petite armure juste à gauche de la grande dorée : pousse-la vers la gauche. L’armure qui brille est la prochaine à pousser.',
     ],
     victory: 'Patatras ! Toute la rangée s’écroule dans un vacarme de casseroles. Boulon applaudit, ce qui fait encore plus de bruit.',
     build(api) {
@@ -1030,12 +1148,16 @@
         const x = DOMINO_LEFT + slot * DOMINO_SLOT + DOMINO_SLOT / 2;
         const scale = DOMINO_SCALES[height];
         const plumes = ['', '#d9b45a', '#b8342f', '#7a2ad9'];
+        const isGolden = DOMINO_GOLDEN_SLOTS.includes(slot);
+        const steel = isGolden ? 'url(#c6-brass)' : 'url(#c6-steel)';
+        // Zone à toucher : toute la colonne, même pour une petite armure.
+        const zoneHeight = Math.max(80 * scale + 6, 64);
         const group = svgGroup(`
-          <rect x="${x - DOMINO_SLOT / 2}" y="${DOMINO_FLOOR - 80 * scale - 6}" width="${DOMINO_SLOT}" height="${80 * scale + 6}" fill="transparent"/>
+          <rect x="${x - DOMINO_SLOT / 2}" y="${DOMINO_FLOOR - zoneHeight}" width="${DOMINO_SLOT}" height="${zoneHeight}" fill="transparent"/>
           <g class="c6-domino" style="transform-origin:${x}px ${DOMINO_FLOOR}px">
-            <g transform="translate(${x} ${DOMINO_FLOOR}) scale(${scale})">${armourMarkup({ weapon: height === 1 ? 'epee' : '', plume: plumes[height] })}</g>
-          </g>`, svg, 'c6-domino-slot');
-        armours.push({ group, slot, height, isDown: false });
+            <g transform="translate(${x} ${DOMINO_FLOOR}) scale(${scale})">${armourMarkup({ weapon: height === 1 ? 'epee' : '', plume: isGolden ? '#fff3a0' : plumes[height], steel })}</g>
+          </g>`, svg, isGolden ? 'c6-domino-slot c6-golden' : 'c6-domino-slot');
+        armours.push({ group, slot, height, isGolden, isDown: false });
       });
       Game.drawCat(svg, 64, 322, 0.8);
       Game.drawMouse(svg, 100, 322, 1);
@@ -1053,12 +1175,21 @@
       let selected = null;
       let isBusy = false;
 
+      // Armures grises encore debout.
       function standingCount() {
-        return armours.filter(armour => armour !== null && !armour.isDown).length;
+        let count = 0;
+        for (const armour of armours) {
+          if (armour !== null && armour.isGolden === false && armour.isDown === false) count += 1;
+        }
+        return count;
+      }
+
+      function isGoldenDown() {
+        return armours.some(armour => armour !== null && armour.isGolden && armour.isDown);
       }
 
       function renderStatus() {
-        status.textContent = 'Poussées : ' + pushes + ' / ' + DOMINO_PUSHES + '   Debout : ' + standingCount();
+        status.textContent = 'Poussées : ' + pushes + ' / ' + DOMINO_PUSHES + '   Grises debout : ' + standingCount();
         const canPush = selected !== null && !isBusy;
         leftButton.disabled = !canPush;
         rightButton.disabled = !canPush;
@@ -1066,6 +1197,12 @@
 
       function select(armour) {
         if (isBusy || armour.isDown) return;
+        // Les dorées ne se poussent pas.
+        if (armour.isGolden) {
+          Game.wiggle(armour.group);
+          Game.emote(svg, DOMINO_LEFT + armour.slot * DOMINO_SLOT + DOMINO_SLOT / 2, 150, '🚫');
+          return;
+        }
         for (const other of armours) {
           if (other !== null) other.group.classList.remove('c6-selected');
         }
@@ -1084,7 +1221,7 @@
 
       function push(direction) {
         if (selected === null || isBusy) return;
-        if (pushes >= DOMINO_PUSHES) {
+        if (pushes >= DOMINO_PUSHES || isGoldenDown()) {
           Game.wiggle(resetButton);
           return;
         }
@@ -1113,7 +1250,13 @@
         api.later(() => {
           isBusy = false;
           renderStatus();
-          if (standingCount() === 0) {
+          if (isGoldenDown()) {
+            // Une dorée est tombée : c'est perdu, il faut tout relever.
+            Game.playSound('wrong');
+            api.shakeScene();
+            Game.wiggle(resetButton, true);
+            Game.emote(svg, 236, 280, '😱');
+          } else if (standingCount() === 0) {
             api.solve();
           } else if (pushes >= DOMINO_PUSHES) {
             // Plus de poussées : il en reste debout, le bouton « Tout relever » frétille.
@@ -1153,6 +1296,7 @@
       for (const armour of armours) {
         if (armour !== null) tap(armour.group, () => select(armour));
       }
+      api.panel.appendChild(Game.el('div', 'panel-note', 'Une armure qui tombe renverse celles à sa portée, même par-dessus un trou : 1 case pour une petite, 2 pour une moyenne, 3 pour une grande.'));
       leftButton.addEventListener('click', () => push(-1));
       rightButton.addEventListener('click', () => push(1));
       resetButton.addEventListener('click', resetAll);
@@ -1177,11 +1321,13 @@
      Salle 6 : le jonglage de Boulon (mini-jeu)
      ------------------------------------------------------------------ */
 
-  const JUGGLE_GOAL = 30;
-  const JUGGLE_DROPS = 3;
-  const JUGGLE_GRAVITY = 260;
+  const JUGGLE_GOAL = 40;
+  const JUGGLE_DROPS = 2;
+  const JUGGLE_GRAVITY = 300;
   const JUGGLE_FLOOR = 290;
-  const JUGGLE_ADD_AT = [6, 15];
+  // Rebonds où un heaume de plus arrive : jusqu'à quatre en l'air.
+  const JUGGLE_ADD_AT = [5, 14, 26];
+  const JUGGLE_ADD_X = [80, 220, 150];
 
   const HELMET_MARKUP = `
     <path d="M-11 9 Q-13 -12 0 -13 Q13 -12 11 9 Z" fill="url(#c6-steel)" stroke="#2c2f3a" stroke-width="1"/>
@@ -1192,14 +1338,14 @@
 
   const juggleRoom = {
     id: 'c6-jonglage',
-    goal: 'Aide Boulon à jongler : 30 rebonds de heaumes, sans en laisser tomber trois.',
+    goal: 'Fais rebondir les heaumes 40 fois en les touchant, sans en laisser tomber deux. Un heaume de plus arrive à 5, 14 et 26 rebonds.',
     type: 'minijeu',
     difficulty: 2,
     hints: [
-      'Touche un heaume pour le relancer. Inutile d’attendre qu’il soit tout en bas, et il n’y a pas de mal à le toucher deux fois de suite.',
-      'Relance toujours celui qui est le plus bas : les heaumes repartent vers le milieu, alors garde les yeux au centre.',
+      'Inutile d’attendre qu’un heaume soit tout en bas pour le relancer, et rien n’empêche de toucher deux fois de suite le même.',
+      'Relance toujours celui qui est le plus bas : les heaumes repartent vers le milieu, alors garde les yeux au centre. Un ❗ annonce d’où tombe le prochain.',
     ],
-    victory: 'Trente rebonds ! Le maître d’armes en aurait pleuré de fierté. Boulon, qui n’avait jamais réussi l’épreuve des écuyers, salue la foule imaginaire.',
+    victory: 'Quarante rebonds ! Le maître d’armes en aurait pleuré de fierté. Boulon, qui n’avait jamais réussi l’épreuve des écuyers, salue la foule imaginaire.',
     build(api) {
       const svg = api.scene;
       drawArmoury(svg, {
@@ -1245,14 +1391,15 @@
       }
 
       function bounce(helmet) {
-        helmet.vy = -300 - api.random() * 20;
+        helmet.vy = -330 - api.random() * 20;
         const towardCenter = (150 - helmet.x) * 0.5;
         helmet.vx = clamp(towardCenter + (api.random() - 0.5) * 70, -90, 90);
         helmet.spin = (api.random() - 0.5) * 400;
         bounces += 1;
         Game.playTone(500 + bounces * 12, 50);
-        if (JUGGLE_ADD_AT.includes(bounces)) {
-          addHelmet(bounces === JUGGLE_ADD_AT[0] ? 80 : 220);
+        const addIndex = JUGGLE_ADD_AT.indexOf(bounces);
+        if (addIndex >= 0) {
+          addHelmet(JUGGLE_ADD_X[addIndex]);
           replayClass(boulon, 'c6-hop');
         }
         renderStatus();
@@ -1340,17 +1487,20 @@
      ------------------------------------------------------------------ */
 
   // Règles des « ponts » : chaque bouclier reçoit autant de lances que son nombre, deux lances au plus
-  // entre deux boucliers, pas de croisement, et tout doit être relié. Solution unique (vérifiée par ordinateur).
+  // entre deux boucliers, pas de croisement, et tout doit être relié. 20 boucliers, jamais deux voisins
+  // (la zone à toucher entre deux boucliers reste assez longue). Solution unique (vérifiée par ordinateur).
   const LANCE_SHIELDS = [
-    { x: 6, y: 6, n: 3 }, { x: 6, y: 4, n: 6 }, { x: 3, y: 6, n: 4 }, { x: 3, y: 3, n: 3 },
-    { x: 6, y: 2, n: 3 }, { x: 1, y: 6, n: 4 }, { x: 6, y: 0, n: 3 }, { x: 4, y: 4, n: 4 },
-    { x: 3, y: 0, n: 2 }, { x: 4, y: 2, n: 4 }, { x: 0, y: 3, n: 4 }, { x: 1, y: 2, n: 2 },
-    { x: 0, y: 0, n: 2 }, { x: 1, y: 4, n: 2 },
+    { x: 5, y: 5, n: 2 }, { x: 3, y: 3, n: 2 }, { x: 5, y: 3, n: 3 }, { x: 6, y: 1, n: 2 },
+    { x: 0, y: 0, n: 2 }, { x: 2, y: 4, n: 4 }, { x: 4, y: 6, n: 2 }, { x: 4, y: 1, n: 2 },
+    { x: 1, y: 1, n: 3 }, { x: 3, y: 5, n: 3 }, { x: 6, y: 4, n: 3 }, { x: 0, y: 6, n: 3 },
+    { x: 2, y: 0, n: 3 }, { x: 1, y: 5, n: 2 }, { x: 1, y: 3, n: 2 }, { x: 5, y: 0, n: 3 },
+    { x: 2, y: 6, n: 2 }, { x: 4, y: 4, n: 2 }, { x: 0, y: 4, n: 5 }, { x: 6, y: 6, n: 2 },
   ];
   // Lances de la solution : [bouclier, bouclier, nombre].
   const LANCE_SOLUTION = [
-    [1, 0, 2], [2, 0, 1], [3, 2, 1], [4, 1, 2], [5, 2, 2], [6, 4, 1], [7, 1, 2],
-    [8, 6, 2], [9, 7, 2], [10, 3, 2], [11, 9, 2], [12, 10, 2], [13, 5, 2],
+    [1, 2, 1], [2, 0, 1], [3, 10, 2], [4, 12, 1], [4, 18, 1], [5, 17, 2], [6, 19, 1],
+    [8, 7, 2], [8, 14, 1], [9, 0, 1], [10, 19, 1], [11, 16, 1], [12, 15, 2], [13, 9, 2],
+    [14, 1, 1], [15, 2, 1], [16, 6, 1], [18, 5, 2], [18, 11, 2],
   ];
   const LANCE_CELL = 38;
   const LANCE_ORIGIN = { x: 36, y: 34 };
@@ -1414,12 +1564,12 @@
 
   const lanceRoom = {
     id: 'c6-lances',
-    goal: 'Accroche des lances entre les boucliers : chaque nombre dit combien de lances doivent le toucher.',
+    goal: 'Relie tous les boucliers par des lances : chaque nombre dit combien de lances il reçoit. Touche l’espace entre deux boucliers pour en poser.',
     type: 'logique',
     difficulty: 3,
     hints: [
-      'Touche l’espace entre deux boucliers pour y mettre une lance, puis deux, puis aucune. Jamais plus de deux, jamais de croisement, et tous les boucliers doivent être reliés entre eux.',
-      'Commence par ceux qui n’ont pas le choix : le 6 de droite n’a que trois voisins, il lui faut donc deux lances de chaque côté. La lance qui brille est fausse ou manquante.',
+      'Un bouclier ne peut être relié qu’aux boucliers qu’il voit en ligne droite, sans rien entre les deux. Compte ses voisins : un 5 qui n’en a que trois reçoit au moins une lance de chacun.',
+      'Le 5 du bord gauche a trois voisins : une lance vers celui du coin en haut, deux vers celui du bas, deux vers le 4 de droite. La lance qui brille est fausse ou manquante.',
     ],
     victory: 'Le dernier bouclier s’illumine, et le mur de lances pivote sur un gond secret. Boulon siffle : « Même le maître d’armes n’y arrivait qu’avec son dictionnaire. »',
     build(api) {
@@ -1437,8 +1587,8 @@
         const from = lanceCenter(LANCE_SHIELDS[pair.a]);
         const to = lanceCenter(LANCE_SHIELDS[pair.b]);
         const zone = pair.isHorizontal
-          ? `<rect x="${from.x + 15}" y="${from.y - 11}" width="${to.x - from.x - 30}" height="22" fill="transparent"/>`
-          : `<rect x="${from.x - 11}" y="${from.y + 15}" width="22" height="${to.y - from.y - 30}" fill="transparent"/>`;
+          ? `<rect x="${from.x + 15}" y="${from.y - 14}" width="${to.x - from.x - 30}" height="28" fill="transparent"/>`
+          : `<rect x="${from.x - 14}" y="${from.y + 15}" width="28" height="${to.y - from.y - 30}" fill="transparent"/>`;
         pair.zone = svgGroup(zone + '<g class="c6-lance-art"></g>', svg, 'c6-gap');
       });
       const shieldElements = LANCE_SHIELDS.map(shield => {
@@ -1452,6 +1602,8 @@
       Game.drawCat(svg, 270, 352, 0.75);
       Game.drawMouse(svg, 236, 352, 1);
       drawBoulon(svg, 30, 352, 0.9);
+
+      api.panel.appendChild(Game.el('div', 'panel-note', 'Touche encore pour deux lances, puis aucune. Jamais de croisement, et tous les boucliers reliés en un seul réseau.'));
 
       let isDone = false;
 
@@ -1566,25 +1718,34 @@
   const LAUNCH = { x: 72, y: 250 };
   const LAUNCH_SPEED = 300;
   const LAUNCH_GRAVITY = 260;
-  // Cinq pelotes pour trois heaumes : deux tirs de réglage. Plus de pelote : Boulon remet les heaumes en place.
+  // Cinq pelotes pour quatre heaumes : un seul tir de réglage. Plus de pelote : Boulon remet les heaumes en place.
   const TREBUCHET_BALLS = 5;
-  const TREBUCHET_RESET_MS = 2200;
+  const TREBUCHET_RESET_MS = 2500;
+  const TREBUCHET_HIT_RADIUS = 7;
+  // Angles qui touchent (calculés avec la même physique) : caisse 26 à 34°, étagère 60 à 65° (ou 72 à 74° en retombant),
+  // fond 20 à 24°, crochet 38 à 42°. Aucun tir n'en décroche deux à la fois.
   const TREBUCHET_TARGETS = [
     { x: 158, y: 214 },
     { x: 204, y: 116 },
     { x: 268, y: 236 },
+    { x: 250, y: 178 },
+  ];
+  // L'étagère et le crochet arrêtent la pelote : pas de tir en cloche qui décroche tout d'un coup.
+  const TREBUCHET_WALLS = [
+    { x1: 186, y1: 128, x2: 226, y2: 134 },
+    { x1: 236, y1: 186, x2: 264, y2: 191 },
   ];
 
   const trebuchetRoom = {
     id: 'c6-trebuchet',
-    goal: 'Avec le trébuchet miniature, décroche les trois heaumes à coups de pelote de laine.',
+    goal: 'Décroche les quatre heaumes avec le trébuchet, en cinq pelotes au plus. Penche le téléphone ou garde le doigt sur ▲ ▼ pour régler l’angle.',
     type: 'capteur',
     difficulty: 2,
     hints: [
-      'Penche le téléphone à gauche ou à droite pour régler l’angle du bras, puis lance. Sans capteur, garde le doigt sur les flèches. Le pointillé montre le tir d’avant.',
-      'Un tir tendu, vers 30°, pour le heaume sur la caisse ; vers 22° pour celui du fond ; et presque à la verticale, vers 62°, pour celui du haut.',
+      'Le pointillé rose montre le trajet de la pelote d’avant : corrige l’angle d’après lui. Plus l’angle est grand, plus la pelote monte haut et retombe près.',
+      'Vers 30° pour le heaume sur la caisse, 22° pour celui du fond, 40° pour celui du crochet et 62° pour celui de l’étagère.',
     ],
-    victory: 'Bong, bong, bong ! Les trois heaumes roulent par terre. Pépite récupère la pelote : « Je la garde, elle est bien trop douce pour la guerre. »',
+    victory: 'Bong, bong, bong, bong ! Les quatre heaumes roulent par terre. Pépite récupère la pelote : « Je la garde, elle est bien trop douce pour la guerre. »',
     build(api) {
       const svg = api.scene;
       drawArmoury(svg, {
@@ -1598,7 +1759,8 @@
         <rect x="140" y="226" width="36" height="74" fill="#7a5230" stroke="#3a2614" stroke-width="1.2"/>
         <path d="M140 226 L176 300 M176 226 L140 300" stroke="#5c3c22" stroke-width="2"/>
         <rect x="248" y="248" width="40" height="52" fill="#7a5230" stroke="#3a2614" stroke-width="1.2"/>
-        <path d="M248 266 H288 M248 284 H288" stroke="#5c3c22" stroke-width="2"/>`, svg);
+        <path d="M248 266 H288 M248 284 H288" stroke="#5c3c22" stroke-width="2"/>
+        <rect x="236" y="186" width="28" height="5" fill="#3a3e4e"/><path d="M262 191 L270 206 V160" stroke="#3a3e4e" stroke-width="3" fill="none"/>`, svg);
       const targets = TREBUCHET_TARGETS.map(target => {
         const group = svgGroup(`<g transform="translate(${target.x} ${target.y})">${HELMET_MARKUP}</g>`, svg, 'c6-target-helmet');
         return { element: group, x: target.x, y: target.y, isDown: false };
@@ -1636,6 +1798,7 @@
       function knockedCount() {
         return targets.filter(target => target.isDown).length;
       }
+      const targetCount = TREBUCHET_TARGETS.length;
 
       function renderAim() {
         const radians = angle * Math.PI / 180;
@@ -1643,7 +1806,7 @@
         const endX = LAUNCH.x + Math.cos(radians) * 34;
         const endY = LAUNCH.y - Math.sin(radians) * 34;
         aimLine.innerHTML = `<path d="M${LAUNCH.x} ${LAUNCH.y} L${endX.toFixed(1)} ${endY.toFixed(1)}" stroke="#f2c14e" stroke-width="1.6" stroke-dasharray="3 3"/>`;
-        status.textContent = 'Angle : ' + Math.round(angle) + '°   Heaumes : ' + knockedCount() + ' / 3   Pelotes : ' + '●'.repeat(ballsLeft) + '○'.repeat(TREBUCHET_BALLS - ballsLeft);
+        status.textContent = 'Angle : ' + Math.round(angle) + '°   Heaumes : ' + knockedCount() + ' / ' + targetCount + '   Pelotes : ' + '●'.repeat(ballsLeft) + '○'.repeat(TREBUCHET_BALLS - ballsLeft);
         svg.dataset.angle = Math.round(angle);
       }
 
@@ -1709,7 +1872,7 @@
         shot = null;
         ball.style.display = 'none';
         trail.innerHTML = `<polyline points="${trailPoints}" fill="none" stroke="#e07aa0" stroke-width="1.4" stroke-dasharray="2 4" opacity="0.8"/>`;
-        const isEverythingDown = knockedCount() === 3;
+        const isEverythingDown = knockedCount() === targetCount;
         if (isEverythingDown === false && ballsLeft === 0) resetTargets();
       }
 
@@ -1727,13 +1890,20 @@
           shot.y += shot.vy * dt;
           for (const target of targets) {
             if (target.isDown) continue;
-            if (Math.hypot(shot.x - target.x, shot.y - target.y) < 10) {
+            if (Math.hypot(shot.x - target.x, shot.y - target.y) < TREBUCHET_HIT_RADIUS) {
               target.isDown = true;
               target.element.classList.add('c6-knocked');
               Game.playTone(740, 160);
               renderAim();
-              if (knockedCount() === 3) api.later(() => api.solve(), 700);
+              if (knockedCount() === targetCount) api.later(() => api.solve(), 700);
             }
+          }
+          // La pelote s'arrête net sur l'étagère ou le crochet.
+          const wall = TREBUCHET_WALLS.find(box => shot.x >= box.x1 && shot.x <= box.x2 && shot.y >= box.y1 && shot.y <= box.y2);
+          if (wall !== undefined) {
+            Game.playTone(200, 60);
+            endShot();
+            return;
           }
         }
         ball.setAttribute('transform', 'translate(' + shot.x.toFixed(1) + ' ' + shot.y.toFixed(1) + ')');
@@ -1768,17 +1938,19 @@
      ------------------------------------------------------------------ */
 
   // La manivelle tourne dans le sens des aiguilles d'une montre ; le tambour doit tourner dans l'autre sens.
-  // Il faut les quatre roues, et une seule disposition marche (vérifié par ordinateur sur toutes les dispositions) ;
-  // plusieurs chaînes plus courtes atteignent le tambour, mais dans le mauvais sens.
+  // Cinq roues et huit pivots : une seule disposition marche (vérifié par ordinateur sur toutes les dispositions),
+  // une chaîne de quatre roues ; la plus grande ne sert pas. Une vingtaine d'autres dispositions atteignent
+  // le tambour, mais dans le mauvais sens, et certaines bloquent le mécanisme.
   const GEAR_CRANK = { x: 70, y: 196, r: 22 };
   const GEAR_DRUM = { x: 230, y: 196, r: 22 };
-  const GEAR_SIZES = [14, 18, 22, 28];
+  const GEAR_SIZES = [12, 15, 18, 22, 26];
   const GEAR_PEGS = [
-    { x: 101.8, y: 179.13 }, { x: 142.71, y: 188.66 }, { x: 184.95, y: 161.91 },
-    { x: 224.57, y: 156.37 }, { x: 105.11, y: 215.16 }, { x: 188.14, y: 209.55 },
+    { x: 61.58, y: 156.46 }, { x: 106.05, y: 178.68 }, { x: 104.34, y: 207.14 }, { x: 133.66, y: 160.59 },
+    { x: 144.01, y: 202.55 }, { x: 154.31, y: 177.98 }, { x: 213.88, y: 160.56 }, { x: 187.92, y: 183.16 },
   ];
-  const GEAR_SOLUTION = [0, 3, 2, 1];
-  const GEAR_TRAY = [{ x: 46, y: 288 }, { x: 102, y: 288 }, { x: 166, y: 288 }, { x: 240, y: 288 }];
+  // La chaîne gagnante, depuis la manivelle : [roue, pivot].
+  const GEAR_CHAIN = [[2, 1], [1, 3], [0, 5], [3, 7]];
+  const GEAR_TRAY = [{ x: 40, y: 288 }, { x: 77, y: 288 }, { x: 120, y: 288 }, { x: 170, y: 288 }, { x: 228, y: 288 }];
   const GEAR_TOLERANCE = 1.6;
 
   function gearPath(radius) {
@@ -1807,12 +1979,12 @@
 
   const gearRoom = {
     id: 'c6-engrenages',
-    goal: 'Place les roues dentées pour que la manivelle lève la herse.',
+    goal: 'Lève la herse : glisse des roues sur les pivots pour relier la manivelle au tambour, puis tourne. Le tambour doit suivre la flèche bleue.',
     type: 'logique',
     difficulty: 3,
     hints: [
-      'Deux roues qui se touchent tournent en sens contraire. La manivelle tourne dans le sens des aiguilles d’une montre ; pour lever la herse, le tambour doit tourner dans l’autre sens.',
-      'Il faut les quatre roues. La plus petite va tout contre la manivelle, sur le pivot qui brille.',
+      'La manivelle tourne comme les aiguilles d’une montre, le tambour doit tourner dans l’autre sens : compte les roues entre les deux. Une roue ne se pose que si elle ne chevauche rien.',
+      'Il faut quatre des cinq roues ; la plus grande ne sert pas. La roue qui brille va sur le pivot qui brille.',
     ],
     victory: 'Cric, cric, cric… La herse remonte en grinçant, juste assez pour un chat, une souris, une luciole et un écuyer. Boulon passe en dernier et se cogne quand même.',
     build(api) {
@@ -1840,11 +2012,11 @@
       const pegElements = GEAR_PEGS.map(peg => svgGroup(`<circle cx="${peg.x}" cy="${peg.y}" r="5" fill="#15171e" stroke="#8a8fa8" stroke-width="1.4"/><circle cx="${peg.x}" cy="${peg.y}" r="1.6" fill="#8a8fa8"/>`, svg, 'c6-peg'));
       const crank = svgGroup(`<g transform="translate(${GEAR_CRANK.x} ${GEAR_CRANK.y})"><g class="c6-spin-target">${gearMarkup(GEAR_CRANK.r, '#9aa0b4')}
         <path d="M0 0 L-16 14" stroke="#5c3c22" stroke-width="4" stroke-linecap="round"/><circle cx="-16" cy="14" r="4" fill="#8a5c34"/></g></g>
-        <path d="M${GEAR_CRANK.x - 30} ${GEAR_CRANK.y - 30} a40 40 0 0 1 22 -10" stroke="#f2c14e" stroke-width="2" fill="none"/>
-        <path d="M${GEAR_CRANK.x - 8} ${GEAR_CRANK.y - 40} l-6 -4 l1 7 Z" fill="#f2c14e"/>`, svg, 'c6-crank');
+        <path d="M${GEAR_CRANK.x - 8} ${GEAR_CRANK.y + 38} a40 40 0 0 1 -24 -14" stroke="#f2c14e" stroke-width="2" fill="none"/>
+        <path d="M${GEAR_CRANK.x - 36} ${GEAR_CRANK.y + 20} l8 2 l-4 6 Z" fill="#f2c14e"/>`, svg, 'c6-crank');
       const drum = svgGroup(`<g transform="translate(${GEAR_DRUM.x} ${GEAR_DRUM.y})"><g class="c6-spin-target">${gearMarkup(GEAR_DRUM.r, '#9aa0b4')}<circle r="10" fill="#4a3020"/></g></g>
-        <path d="M${GEAR_DRUM.x + 30} ${GEAR_DRUM.y + 30} a40 40 0 0 1 -22 10" stroke="#7fd1ff" stroke-width="2" fill="none"/>
-        <path d="M${GEAR_DRUM.x + 8} ${GEAR_DRUM.y + 40} l6 4 l-1 -7 Z" fill="#7fd1ff"/>
+        <path d="M${GEAR_DRUM.x + 4} ${GEAR_DRUM.y + 40} a40 40 0 0 0 26 -12" stroke="#7fd1ff" stroke-width="2" fill="none"/>
+        <path d="M${GEAR_DRUM.x + 34} ${GEAR_DRUM.y + 24} l-9 1 l5 7 Z" fill="#7fd1ff"/>
         <text x="${GEAR_DRUM.x + 8}" y="${GEAR_DRUM.y + 56}" text-anchor="middle" font-size="8" fill="#7fd1ff" font-family="Georgia">lève la herse</text>`, svg, 'c6-drum');
       const gears = GEAR_SIZES.map((radius, index) => {
         const home = GEAR_TRAY[index];
@@ -1856,7 +2028,7 @@
       drawBoulon(svg, 270, 352, 0.9);
 
       const turnButton = Game.el('button', 'button', 'Tourner la manivelle');
-      api.panel.appendChild(turnButton);
+      api.panel.append(Game.el('div', 'panel-note', 'Deux roues qui se touchent tournent en sens contraire. Glisse une roue hors du panneau pour la rendre à la caisse.'), turnButton);
 
       let isTurning = false;
       let hasSaidWrongWay = false;
@@ -2007,19 +2179,19 @@
       return {
         showHint(level) {
           if (level !== 2) return;
-          const smallest = gears[0];
-          if (smallest.peg !== GEAR_SOLUTION[0]) {
-            pegElements[GEAR_SOLUTION[0]].classList.add('hinted');
-            smallest.group.classList.add('hinted');
-            return;
-          }
-          for (let index = 1; index < gears.length; index += 1) {
-            if (gears[index].peg !== GEAR_SOLUTION[index]) {
-              pegElements[GEAR_SOLUTION[index]].classList.add('hinted');
-              gears[index].group.classList.add('hinted');
+          // La première roue de la chaîne qui n'est pas à sa place, depuis la manivelle.
+          for (const link of GEAR_CHAIN) {
+            const gear = gears[link[0]];
+            const pegIndex = link[1];
+            if (gear.peg !== pegIndex) {
+              pegElements[pegIndex].classList.add('hinted');
+              gear.group.classList.add('hinted');
               return;
             }
           }
+          // La chaîne est en place : c'est la roue de trop qui gêne, s'il y en a une.
+          const extra = gears.find(gear => gear.peg >= 0 && GEAR_CHAIN.every(link => gears[link[0]] !== gear));
+          if (extra !== undefined) extra.group.classList.add('hinted');
         },
       };
     },
@@ -2029,14 +2201,17 @@
      Salle 10 : le duel contre Sire Cliquetis (boss)
      ------------------------------------------------------------------ */
 
-  // Phase 1 : six coups annoncés par un symbole, puis les mêmes six sans symbole : il faut les avoir retenus.
-  // Phase 2 : il reprend son souffle, ses sangles de cuir brillent une à une : il faut trancher celle qui brille
-  // (une autre sangle, et il se redresse pour frapper).
-  // Phase 3 : la furie, plus rapide, au hasard, avec des coups d'estoc qu'on ne pare pas : on les esquive.
-  const DUEL_PATTERN = ['gauche', 'haut', 'droite', 'haut', 'gauche', 'droite'];
-  const DUEL_FURY = 8;
+  // Manche 1 : sept coups annoncés par un symbole, puis les mêmes sept sans symbole : il faut les avoir retenus.
+  // Manche 2 : il reprend son souffle, ses quatre sangles de cuir brillent l'une après l'autre ; il faut les trancher
+  // dans le même ordre (une mauvaise sangle ou trop lent : il se redresse, frappe, et montre un nouvel ordre).
+  // Manche 3 : la furie, plus rapide, au hasard, avec des coups d'estoc qu'on ne pare pas : on les esquive.
+  const DUEL_PATTERN = ['gauche', 'haut', 'droite', 'haut', 'gauche', 'droite', 'droite'];
+  const DUEL_FURY = 10;
   const DUEL_HEARTS = 3;
-  const DUEL_STRAPS = [{ x: 194, y: 230 }, { x: 236, y: 250 }, { x: 221, y: 280 }];
+  const DUEL_STRAPS = [{ x: 196, y: 230 }, { x: 234, y: 236 }, { x: 202, y: 262 }, { x: 230, y: 284 }];
+  // Temps d'éclat de chaque sangle quand il montre l'ordre, puis temps laissé pour trancher les quatre.
+  const STRAP_SHOW_MS = 550;
+  const STRAP_CUT_MS = 4500;
   const DUEL_SYMBOLS = { gauche: '◀', haut: '▲', droite: '▶', estoc: '▼' };
 
   const CLIQUETIS_MARKUP = `
@@ -2048,12 +2223,12 @@
 
   const cliquetisRoom = {
     id: 'c6-cliquetis',
-    goal: 'Bats Sire Cliquetis, le champion du Baron, en duel à l’épée.',
+    goal: 'Bats Sire Cliquetis en trois manches. Pare chaque coup du côté de son symbole, avec les boutons ou en glissant le doigt.',
     type: 'boss',
     difficulty: 3,
     hints: [
-      'Le symbole au-dessus de Sire Cliquetis annonce son coup : pare du même côté, avec les boutons ou en glissant le doigt. Retiens ses six premiers coups : il les refait dans le même ordre, sans prévenir.',
-      'Ses six coups : ◀ ▲ ▶ ▲ ◀ ▶. Quand il reprend son souffle, touche vite la sangle qui brille, et elle seule. Dans la furie, le symbole rouge annonce un coup d’estoc : celui-là, on l’esquive vers le bas.',
+      'Manche 1 : retiens ses sept premiers coups, il les refait dans le même ordre sous un « ? ». Manche 2 : regarde l’ordre dans lequel ses sangles brillent, puis touche-les dans cet ordre.',
+      'Ses sept coups : ◀ ▲ ▶ ▲ ◀ ▶ ▶. Dans la furie, le symbole rouge ▼ annonce un coup d’estoc : celui-là, on l’esquive vers le bas.',
     ],
     victory: 'Sire Cliquetis lâche son épée, vacille, et s’effondre en un tas de ferraille… qui se met à ronfler. Scotty rengaine avec panache : « En garde, toujours. En retard, jamais. »',
     build(api) {
@@ -2071,7 +2246,7 @@
         <path d="M2 -6 V6" stroke="#d9b45a" stroke-width="3"/><circle cx="6" cy="0" r="3" fill="#d9b45a"/></g>`, svg, 'c6-sword-arm');
       swordArm.setAttribute('transform', 'translate(185 262)');
       const straps = DUEL_STRAPS.map(strap => svgGroup(`
-        <rect x="${strap.x - 12}" y="${strap.y - 12}" width="24" height="24" fill="transparent"/>
+        <rect x="${strap.x - 14}" y="${strap.y - 14}" width="28" height="28" fill="transparent"/>
         <rect x="${strap.x - 7}" y="${strap.y - 3}" width="14" height="6" rx="2" fill="#7a4a24" stroke="#3a2614" stroke-width="0.8"/>
         <circle class="c6-strap-glint" cx="${strap.x}" cy="${strap.y}" r="9" fill="none" stroke="#ffe27a" stroke-width="2"/>`, svg, 'c6-strap'));
       const tell = svgGroup('', svg, 'c6-tell');
@@ -2090,20 +2265,29 @@
         buttons[move] = button;
         controls.appendChild(button);
       }
-      api.panel.append(status, controls);
+      const phaseNote = Game.el('div', 'panel-note');
+      api.panel.append(status, phaseNote, controls);
 
       let phase = 1;
       let hearts = DUEL_HEARTS;
       let progress = 0;
       let expected = '';
       let attackTimer = null;
-      let strapIndex = -1;
+      // Manche 2 : l'ordre des sangles à trancher, et si c'est au joueur de les toucher.
+      let strapOrder = [];
+      let isCutting = false;
       let token = 0;
 
       function phaseName() {
-        if (phase === 1) return 'Les coups du champion';
-        if (phase === 2) return 'Les sangles';
-        return 'La furie';
+        if (phase === 1) return 'Manche 1, les coups';
+        if (phase === 2) return 'Manche 2, les sangles';
+        return 'Manche 3, la furie';
+      }
+
+      function phaseRule() {
+        if (phase === 1) return 'Retiens ses 7 coups : il les refait ensuite sans symbole.';
+        if (phase === 2) return 'Ses sangles brillent l’une après l’autre : tranche-les dans le même ordre.';
+        return 'Symbole rouge ▼ : coup d’estoc, esquive vers le bas.';
       }
 
       function goalCount() {
@@ -2114,6 +2298,7 @@
 
       function renderStatus() {
         status.textContent = phaseName() + ' · ' + progress + ' / ' + goalCount() + '   ' + '♥'.repeat(hearts) + '♡'.repeat(DUEL_HEARTS - hearts);
+        phaseNote.textContent = phaseRule();
       }
 
       function poseFor(move) {
@@ -2154,7 +2339,8 @@
       }
 
       function windupMs() {
-        return phase === 3 ? 820 : 1150;
+        if (phase === 3) return 720;
+        return 1000;
       }
 
       // Un coup : il prévient, puis frappe. Il faut répondre avant la frappe.
@@ -2178,7 +2364,7 @@
         api.shakeScene();
         Game.playTone(150, 250);
         if (hearts <= 0) {
-          api.toast('Touché, encore ! Scotty reprend son souffle… et la phase recommence.', 3500);
+          api.toast('Touché, encore ! Scotty reprend son souffle… et la manche recommence.', 3500);
           hearts = DUEL_HEARTS;
           progress = 0;
           renderStatus();
@@ -2212,8 +2398,8 @@
         if (phase === 2) {
           for (const strap of straps) strap.classList.remove('cut', 'glint');
           cliquetis.classList.add('c6-panting');
-          api.toast('Sire Cliquetis reprend son souffle : ses sangles de cuir sont à nu ! Tranche celle qui brille.', 4000);
-          api.later(nextStrap, 1500);
+          api.toast('Sire Cliquetis reprend son souffle : ses sangles sont à nu ! Retiens l’ordre où elles brillent.', 4000);
+          api.later(showStrapOrder, 2000);
           return;
         }
         cliquetis.classList.remove('c6-panting');
@@ -2224,7 +2410,7 @@
       function continuePhase() {
         if (api.isSolved()) return;
         if (phase === 2) {
-          nextStrap();
+          showStrapOrder();
           return;
         }
         strike({
@@ -2248,27 +2434,56 @@
         });
       }
 
-      function nextStrap() {
+      // Les sangles encore entières brillent l'une après l'autre, dans un ordre nouveau à chaque fois.
+      function showStrapOrder() {
         if (api.isSolved()) return;
         token += 1;
         const myToken = token;
-        strapIndex = progress;
-        const strap = straps[strapIndex];
-        strap.classList.add('glint');
-        svg.dataset.strap = String(strapIndex);
+        isCutting = false;
+        svg.dataset.strapOrder = '';
+        cliquetis.classList.add('c6-panting');
+        strapOrder = [];
+        for (let index = 0; index < straps.length; index += 1) {
+          if (straps[index].classList.contains('cut') === false) strapOrder.push(index);
+        }
+        // Mélange de Fisher-Yates avec le hasard de la salle.
+        for (let index = strapOrder.length - 1; index > 0; index -= 1) {
+          const other = Math.floor(api.random() * (index + 1));
+          const kept = strapOrder[index];
+          strapOrder[index] = strapOrder[other];
+          strapOrder[other] = kept;
+        }
+        strapOrder.forEach((strapIndex, step) => {
+          api.later(() => {
+            if (token !== myToken) return;
+            straps[strapIndex].classList.add('glint');
+            Game.playTone(660 + step * 110, 120);
+          }, step * STRAP_SHOW_MS);
+          api.later(() => {
+            if (token !== myToken) return;
+            straps[strapIndex].classList.remove('glint');
+          }, step * STRAP_SHOW_MS + STRAP_SHOW_MS - 120);
+        });
+        // À toi : il faut trancher avant qu'il ne se redresse.
         api.later(() => {
-          if (token !== myToken || !strap.classList.contains('glint')) return;
-          counterAttack();
-        }, 1400);
+          if (token !== myToken) return;
+          isCutting = true;
+          svg.dataset.strapOrder = strapOrder.join(',');
+          Game.emote(svg, 214, 120, '⚔️');
+          api.later(() => {
+            if (token !== myToken || isCutting === false) return;
+            counterAttack();
+          }, STRAP_CUT_MS);
+        }, strapOrder.length * STRAP_SHOW_MS);
       }
 
       // Trop lent, ou mauvaise sangle : il se redresse et frappe un coup à parer,
-      // avant que les sangles ne brillent de nouveau.
+      // avant que les sangles ne brillent de nouveau, dans un autre ordre.
       function counterAttack() {
         token += 1;
+        isCutting = false;
+        svg.dataset.strapOrder = '';
         for (const strap of straps) strap.classList.remove('glint');
-        svg.dataset.strap = '';
-        strapIndex = -1;
         cliquetis.classList.remove('c6-panting');
         Game.emote(svg, 214, 120, '💢');
         const move = ['gauche', 'haut', 'droite'][Math.floor(api.random() * 3)];
@@ -2277,7 +2492,7 @@
             expectedMove: move,
             onSuccess() {
               cliquetis.classList.add('c6-panting');
-              api.later(nextStrap, 700);
+              api.later(showStrapOrder, 900);
             },
           });
         }, 500);
@@ -2285,26 +2500,24 @@
 
       straps.forEach((strap, index) => {
         tap(strap, () => {
-          if (phase !== 2 || strapIndex < 0 || strap.classList.contains('cut')) return;
-          if (index !== strapIndex) {
+          if (phase !== 2 || isCutting === false || strap.classList.contains('cut')) return;
+          if (index !== strapOrder[0]) {
             Game.wiggle(strap);
             counterAttack();
             return;
           }
-          token += 1;
-          strap.classList.remove('glint');
+          strapOrder.shift();
           strap.classList.add('cut');
-          svg.dataset.strap = '';
-          strapIndex = -1;
           Game.playTone(1200, 90);
           replayClass(cliquetis, 'c6-clang');
           progress += 1;
           renderStatus();
           if (progress >= DUEL_STRAPS.length) {
+            token += 1;
+            isCutting = false;
+            svg.dataset.strapOrder = '';
             finishPhase();
-            return;
           }
-          api.later(nextStrap, 800);
         });
       });
 
@@ -2340,7 +2553,7 @@
       return {
         showHint(level) {
           if (level !== 2) return;
-          if (phase === 2 && strapIndex >= 0) straps[strapIndex].classList.add('hinted');
+          if (phase === 2 && isCutting && strapOrder.length > 0) straps[strapOrder[0]].classList.add('hinted');
           else if (expected !== '') buttons[expected].classList.add('hinted');
         },
       };

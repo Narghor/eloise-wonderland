@@ -258,6 +258,7 @@
     current.hintLevel = 0;
     current.hintExtra = '';
     current.isSkipArmed = false;
+    current.startedAt = Date.now();
     current.bag = [];
     current.selectedItem = null;
 
@@ -293,6 +294,10 @@
       current.controller = {};
       showToast('Oups, cette salle a un souci.');
     }
+    // Le compte à rebours des indices avance chaque seconde, tant qu'on est dans la salle.
+    refreshHintWaits();
+    const hintTimer = setInterval(refreshHintWaits, 1000);
+    current.cleanups.push(() => clearInterval(hintTimer));
   }
 
   function createApi(svg, panel, room) {
@@ -510,6 +515,41 @@
 
   /* ---------- Indices ---------- */
 
+  // Les indices se méritent : le premier après une minute dans la salle, le second après trois,
+  // « Passer la salle » après cinq. Sortir de la salle remet le compte à zéro.
+  // En mode test (?dev), tout est disponible tout de suite.
+  const HINT_DELAYS_SECONDS = [60, 180];
+  const SKIP_DELAY_SECONDS = 300;
+
+  // Secondes à attendre encore avant qu'une étape (indice ou « Passer ») soit ouverte.
+  function secondsUntil(delaySeconds) {
+    if (isDevMode) return 0;
+    const secondsInRoom = (Date.now() - current.startedAt) / 1000;
+    return Math.max(0, Math.ceil(delaySeconds - secondsInRoom));
+  }
+
+  // Délai de l'indice numéro hintIndex (0 pour le premier) ; au-delà de la liste, le dernier délai.
+  function hintDelaySeconds(hintIndex) {
+    const lastIndex = HINT_DELAYS_SECONDS.length - 1;
+    return HINT_DELAYS_SECONDS[Math.min(hintIndex, lastIndex)];
+  }
+
+  // 83 secondes donnent « 1:23 ».
+  function formatWait(seconds) {
+    const minutes = Math.floor(seconds / 60);
+    const rest = seconds % 60;
+    return minutes + ':' + (rest < 10 ? '0' : '') + rest;
+  }
+
+  // Bouton « Indice » : un sablier et le temps restant tant que le premier indice n'est pas ouvert.
+  function refreshHintWaits() {
+    const button = byId('hint-button');
+    const wait = current.hintLevel === 0 ? secondsUntil(hintDelaySeconds(0)) : 0;
+    button.textContent = wait > 0 ? '⏳ ' + formatWait(wait) : 'Indice';
+    button.classList.toggle('waiting', wait > 0);
+    if (byId('hint-modal').classList.contains('visible')) renderHintModal();
+  }
+
   function revealHint(level) {
     current.hintLevel = level;
     clearHints();
@@ -525,17 +565,26 @@
     byId('hint-title').textContent = 'Indice ' + level + ' sur ' + hints.length;
     byId('hint-text').textContent = hints[level - 1] + (current.hintExtra ? ' ' + current.hintExtra : '');
     const nextButton = byId('hint-next');
+    let wait = 0;
     if (level < hints.length) {
-      nextButton.textContent = 'Indice suivant';
+      wait = secondsUntil(hintDelaySeconds(level));
+      nextButton.textContent = wait > 0 ? 'Indice suivant dans ' + formatWait(wait) : 'Indice suivant';
     } else if (current.isSkipArmed) {
       nextButton.textContent = 'Vraiment ? Touche encore';
     } else {
-      nextButton.textContent = 'Passer la salle';
+      wait = secondsUntil(SKIP_DELAY_SECONDS);
+      nextButton.textContent = wait > 0 ? 'Passer la salle dans ' + formatWait(wait) : 'Passer la salle';
     }
+    nextButton.disabled = wait > 0;
   }
 
   function openHints() {
     if (current.isSolved) return;
+    const isFirstHintWaiting = current.hintLevel === 0 && secondsUntil(hintDelaySeconds(0)) > 0;
+    if (isFirstHintWaiting) {
+      Game.wiggle(byId('hint-button'));
+      return;
+    }
     if (current.hintLevel === 0) revealHint(1);
     current.isSkipArmed = false;
     renderHintModal();
@@ -543,6 +592,7 @@
   }
 
   function onHintNext() {
+    if (byId('hint-next').disabled) return;
     if (current.hintLevel < current.room.hints.length) {
       revealHint(current.hintLevel + 1);
       renderHintModal();

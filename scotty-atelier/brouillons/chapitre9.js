@@ -335,10 +335,13 @@
      Salle 1 : les regards (astuce, facile)
      ------------------------------------------------------------------ */
 
-  // Les trois ancêtres laissent traîner leurs yeux partout, mais de temps en temps ils fixent tous le même
-  // panneau de la boiserie : la latte creuse. Une mauvaise latte sonne plein, et les ancêtres lèvent les yeux au ciel.
-  const GAZE_PANELS = 5;
-  const GAZE_SECRET = 3;
+  // Les trois ancêtres regardent chacun une latte au hasard, mais de temps en temps ils fixent tous la même :
+  // la latte creuse. Une mauvaise latte sonne plein, les ancêtres lèvent les yeux au ciel et tout se bloque deux secondes.
+  const GAZE_PANELS = 7;
+  const GAZE_SECRET = 4;
+  const GAZE_PANEL_WIDTH = 36;
+  const GAZE_PANEL_STEP = 41;
+  const GAZE_LOCK_MS = 2000;
   const GAZE_PORTRAITS = [
     { who: 'general', x: 14, canvas: 'green' },
     { who: 'duchesse', x: 108, canvas: 'red' },
@@ -347,12 +350,12 @@
 
   const gazeRoom = {
     id: 'c9-regards',
-    goal: 'Les ancêtres du Baron te suivent des yeux. Trouve la latte creuse de la boiserie.',
+    goal: 'Trouve la latte creuse parmi les sept de la boiserie. Touche une latte pour la sonder : une latte pleine bloque tout deux secondes.',
     type: 'astuce',
     difficulty: 1,
     hints: [
-      'Les portraits ne regardent pas n’importe où : observe-les un moment, ils finissent par fixer tous le même endroit.',
-      'Quand les trois regards se croisent, ils tombent sur un seul panneau de la boiserie. Touche celui-là.',
+      'Les portraits ne regardent pas n’importe où. Observe-les un moment : chacun fixe une latte, et de temps en temps les trois fixent la même.',
+      'Quand les trois regards tombent ensemble sur une seule latte, c’est elle. La latte qui brille est la bonne.',
     ],
     victory: 'Toc… creux ! La latte glisse et découvre un passage tout juste à la taille d’un chat. Les trois ancêtres font semblant de regarder ailleurs.',
     build(api) {
@@ -371,19 +374,20 @@
 
       // les panneaux de la boiserie, chacun touchable
       const panels = [];
+      const width = GAZE_PANEL_WIDTH;
       for (let index = 0; index < GAZE_PANELS; index += 1) {
-        const x = 10 + index * 57;
+        const x = 10 + index * GAZE_PANEL_STEP;
         const panel = svgGroup(
-          '<rect x="' + x + '" y="' + (floorY - 54) + '" width="52" height="45" rx="2" fill="#4a2a14" stroke="#24120a" stroke-width="2"/>' +
-          '<rect x="' + (x + 6) + '" y="' + (floorY - 48) + '" width="40" height="33" rx="2" fill="none" stroke="#8a5a30" stroke-width="1" opacity="0.7"/>' +
-          '<path d="M' + (x + 14) + ' ' + (floorY - 30) + ' h24" stroke="#2a160a" stroke-width="0.8" opacity="0.5"/>', svg, 'c9-panel');
-        panel.dataset.x = x + 26;
+          '<rect x="' + x + '" y="' + (floorY - 54) + '" width="' + width + '" height="45" rx="2" fill="#4a2a14" stroke="#24120a" stroke-width="2"/>' +
+          '<rect x="' + (x + 5) + '" y="' + (floorY - 48) + '" width="' + (width - 10) + '" height="33" rx="2" fill="none" stroke="#8a5a30" stroke-width="1" opacity="0.7"/>' +
+          '<path d="M' + (x + 10) + ' ' + (floorY - 30) + ' h' + (width - 20) + '" stroke="#2a160a" stroke-width="0.8" opacity="0.5"/>', svg, 'c9-panel');
+        panel.dataset.x = x + width / 2;
         panels.push(panel);
       }
       const secretPanel = panels[GAZE_SECRET];
       const target = { x: Number(secretPanel.dataset.x), y: floorY - 30 };
       // derrière la latte creuse : un passage sombre (caché tant que la latte n'a pas glissé)
-      const passage = svgGroup('<rect x="' + (target.x - 22) + '" y="' + (floorY - 50) + '" width="44" height="41" rx="3" fill="#07040a"/>' +
+      const passage = svgGroup('<rect x="' + (target.x - 16) + '" y="' + (floorY - 50) + '" width="32" height="41" rx="3" fill="#07040a"/>' +
         '<path d="M' + (target.x - 14) + ' ' + (floorY - 9) + ' Q' + target.x + ' ' + (floorY - 40) + ' ' + (target.x + 14) + ' ' + (floorY - 9) + '" fill="#120a10"/>', svg, 'c9-passage');
       passage.style.opacity = '0';
       svg.insertBefore(passage, secretPanel);
@@ -393,28 +397,35 @@
       let isLooking = false;
       let isRolling = false;
 
-      // Toutes les pupilles bougent ensemble, vers un point au hasard ou vers la latte.
+      // Un portrait regarde une latte : pupilles et tête tournées vers elle, pour que le regard se voie de loin.
+      function gazeAtPanel(portrait, panel) {
+        const point = { x: Number(panel.dataset.x), y: floorY - 30 };
+        lookAt(portrait, point, 2.4);
+        const headX = portrait.inner.x + 30 * portrait.scale;
+        const angle = clamp((point.x - headX) / 12, -10, 10);
+        portrait.group.querySelector('.c9-head').style.transform = 'rotate(' + angle.toFixed(1) + 'deg)';
+      }
+
+      // Chacun regarde une latte au hasard, jamais les trois la même (sinon le joueur serait trompé).
       function wander() {
-        for (const portrait of portraits) {
-          const point = { x: api.random() * 300, y: api.random() * 360 };
-          lookAt(portrait, point, 2.2);
-          portrait.group.querySelector('.c9-head').style.transform = '';
+        const picks = [];
+        for (let index = 0; index < portraits.length; index += 1) {
+          picks.push(Math.floor(api.random() * GAZE_PANELS));
         }
+        const isSameForAll = picks[0] === picks[1] && picks[1] === picks[2];
+        if (isSameForAll) picks[2] = (picks[2] + 1) % GAZE_PANELS;
+        portraits.forEach((portrait, index) => gazeAtPanel(portrait, panels[picks[index]]));
       }
 
       function stare() {
         isLooking = true;
         for (const portrait of portraits) {
-          lookAt(portrait, target, 2.4);
-          // la tête pivote un peu vers la latte, pour que le regard se voie de loin
-          const headX = portrait.inner.x + 30 * portrait.scale;
-          const angle = clamp((target.x - headX) / 12, -10, 10);
-          portrait.group.querySelector('.c9-head').style.transform = 'rotate(' + angle.toFixed(1) + 'deg)';
+          gazeAtPanel(portrait, secretPanel);
         }
         Game.playTone(196, 260);
       }
 
-      // Cycle : quatre coups d'œil au hasard, puis les trois regards fixent la latte une seconde et demie.
+      // Cycle : quatre coups d'œil au hasard, puis les trois regards fixent la latte un peu plus d'une seconde.
       let tick = 0;
       function nextGlance() {
         if (api.isSolved()) return;
@@ -428,11 +439,11 @@
           api.later(() => {
             isLooking = false;
             nextGlance();
-          }, 1600);
+          }, 1300);
           return;
         }
         wander();
-        api.later(nextGlance, 650);
+        api.later(nextGlance, 800);
       }
       api.later(nextGlance, 500);
 
@@ -451,7 +462,7 @@
             Game.emote(svg, 150, 130, '🙄');
             api.later(() => {
               isRolling = false;
-            }, 1500);
+            }, GAZE_LOCK_MS);
             return;
           }
           Game.playTone(330, 120);
@@ -485,17 +496,20 @@
      Salle 2 : les sept différences (mini-jeu, moyen)
      ------------------------------------------------------------------ */
 
-  // Le Baron en grand portrait, dans une toile de 60 × 76. `copy` à true : la copie du faussaire, avec ses sept erreurs.
+  // Le Baron en grand portrait, dans une toile de 60 × 76. `copy` à true : la copie du faussaire, avec ses neuf erreurs.
   function bigBaronMarkup(isCopy) {
     let markup =
-      // fond : rideau et colonne
+      // fond : rideau et colonne (l'original a une bague dorée en haut de la colonne)
       '<path d="M0 0 H22 Q14 30 20 76 H0 Z" fill="#4a1a2a" opacity="0.8"/>' +
-      '<rect x="48" y="20" width="8" height="56" fill="#3a3a2a" opacity="0.6"/><rect x="46" y="18" width="12" height="4" fill="#3a3a2a" opacity="0.6"/>' +
-      // habit, jabot, boutons
-      '<path d="M2 76 Q4 54 30 53 Q56 54 58 76 Z" fill="#5a2a5a"/>' +
+      '<rect x="48" y="20" width="8" height="56" fill="#3a3a2a" opacity="0.6"/><rect x="46" y="18" width="12" height="4" fill="#3a3a2a" opacity="0.6"/>';
+    if (!isCopy) {
+      markup += '<rect x="48" y="24" width="8" height="2.4" fill="#c8963a"/>';
+    }
+    // habit, jabot, boutons, épaulette (dorée sur l'original, argentée sur la copie)
+    markup += '<path d="M2 76 Q4 54 30 53 Q56 54 58 76 Z" fill="#5a2a5a"/>' +
       '<path d="M22 54 L30 70 L38 54 Z" fill="#f6f0e0"/><path d="M25 56 q5 3 10 0 M26 60 q4 3 8 0" stroke="#d8d0c0" stroke-width="0.8" fill="none"/>' +
       '<circle cx="30" cy="60" r="2.2" fill="' + (isCopy ? '#4fae5a' : '#d64541') + '" stroke="#a87a1a" stroke-width="0.6"/>' +
-      '<path d="M8 62 q6 -3 10 1" stroke="#e0b450" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
+      '<path d="M8 62 q6 -3 10 1" stroke="' + (isCopy ? '#c8ccd4' : '#e0b450') + '" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
     if (!isCopy) {
       markup += '<path d="M40 56 l-2 6 h4 Z" fill="#3a5aa8"/><circle cx="40" cy="64.5" r="3" fill="#e0b450" stroke="#8a6220" stroke-width="0.6"/>';
     }
@@ -524,7 +538,7 @@
     return markup;
   }
 
-  // Les sept différences, en unités de la toile (hit = rayon du toucher accepté).
+  // Les neuf différences, en unités de la toile (DIFFERENCE_HIT = rayon du toucher accepté).
   const DIFFERENCES = [
     { x: 14, y: 22, name: 'nœud' },
     { x: 35.5, y: 36, name: 'monocle' },
@@ -533,22 +547,24 @@
     { x: 40, y: 62, name: 'médaille' },
     { x: 30, y: 60, name: 'pierre du jabot' },
     { x: 52, y: 8, name: 'araignée' },
+    { x: 52, y: 25, name: 'bague de la colonne' },
+    { x: 12, y: 62, name: 'épaulette' },
   ];
   const DIFFERENCE_HIT = 7;
-  const CANDLE_SECONDS = 70;
-  const CANDLE_PENALTY = 9;
+  const CANDLE_SECONDS = 60;
+  const CANDLE_PENALTY = 10;
   const CANDLE_HEIGHT = 46;
 
   const differencesRoom = {
     id: 'c9-differences',
-    goal: 'Un faussaire a copié le portrait du Baron. Trouve les sept différences avant que la bougie ait fondu.',
+    goal: 'Trouve les neuf différences entre le vrai Baron et sa copie. Touche-les sur l’un ou l’autre tableau avant que la bougie ait fondu.',
     type: 'minijeu',
     difficulty: 2,
     hints: [
-      'Compare morceau par morceau : la perruque, les yeux, la moustache, les joues, l’habit, puis le fond du tableau. Chaque erreur fait couler la bougie.',
-      'Les différences se touchent sur l’un ou l’autre tableau. Il y en a une jusque dans un coin du fond.',
+      'Compare morceau par morceau : la perruque, les yeux, la moustache, les joues, l’habit, puis le fond du tableau, coins compris.',
+      'Deux différences se cachent dans le fond et sur les épaules : regarde la colonne et la couleur de l’épaulette. Un cercle blanc montre une différence manquante.',
     ],
-    victory: 'Sept sur sept ! Démasqué, le faux Baron pivote sur un gond : derrière, un couloir. Pépite souffle la bougie, très fière d’avoir trouvé l’araignée.',
+    victory: 'Neuf sur neuf ! Démasqué, le faux Baron pivote sur un gond : derrière, un couloir. Pépite souffle la bougie, très fière d’avoir trouvé l’araignée.',
     build(api) {
       const svg = api.scene;
       const floorY = 300;
@@ -576,7 +592,8 @@
       const friends = drawFriends(svg, 50, 350, 0.78);
 
       const status = Game.el('div', 'duel-status');
-      api.panel.append(status);
+      const note = Game.el('div', 'panel-note', 'Un toucher à côté fait couler la bougie. Bougie fondue : tout est à refaire.');
+      api.panel.append(status, note);
 
       let found = [];
       let life = CANDLE_SECONDS;
@@ -624,9 +641,15 @@
         const point = scenePoint(svg, event);
         const localX = (point.x - side.inner.x) / side.scale;
         const localY = (point.y - side.inner.y) / side.scale;
+        // la différence la plus proche du doigt, si elle est assez près
         let hitIndex = -1;
+        let bestDistance = DIFFERENCE_HIT;
         DIFFERENCES.forEach((difference, index) => {
-          if (Math.hypot(localX - difference.x, localY - difference.y) < DIFFERENCE_HIT) hitIndex = index;
+          const distance = Math.hypot(localX - difference.x, localY - difference.y);
+          if (distance < bestDistance) {
+            hitIndex = index;
+            bestDistance = distance;
+          }
         });
         if (hitIndex >= 0 && found.includes(hitIndex)) return;
         if (hitIndex < 0) {
@@ -685,7 +708,7 @@
      Salle 3 : le tableau en morceaux (logique, moyen)
      ------------------------------------------------------------------ */
 
-  // Le tableau « Le château sous la lune », 180 × 180, découpé en 4 × 4 morceaux de 45.
+  // Le tableau « Le château sous la lune », 180 × 180, découpé en 5 × 5 morceaux de 36.
   // Chaque morceau a un détail qui dit dans quel sens il va (étoiles, tours, chemin, mare…).
   const PUZZLE_PAINTING =
     '<defs><linearGradient id="c9-night-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#121a44"/><stop offset="1" stop-color="#4a4f8a"/></linearGradient></defs>' +
@@ -716,18 +739,18 @@
     '<g transform="translate(30 172) scale(0.4)">' + Game.CAT_MARKUP + '</g>' +
     '<path d="M8 150 q4 -6 8 0 M16 158 q4 -6 8 0" stroke="#3a6a3a" stroke-width="2" fill="none"/>';
 
-  const PUZZLE_SIZE = 4;
-  const PUZZLE_TILE = 45;
+  const PUZZLE_SIZE = 5;
+  const PUZZLE_TILE = 36;
   const PUZZLE_LEFT = 60;
   const PUZZLE_TOP = 64;
 
   const puzzleRoom = {
     id: 'c9-morceaux',
-    goal: 'Plume-Noire a découpé un tableau en morceaux et les a remis n’importe comment. Reconstitue-le.',
+    goal: 'Reconstitue le tableau en 25 morceaux. Touche un morceau pour le tourner, glisse-le sur un autre pour les échanger.',
     type: 'logique',
-    difficulty: 2,
+    difficulty: 3,
     hints: [
-      'Touche un morceau pour le tourner ; fais-le glisser sur un autre pour les échanger. Commence par les coins : le ciel en haut, l’herbe en bas.',
+      'Commence par les coins et les bords : le ciel étoilé en haut, l’herbe en bas. Un bout de dessin coupé doit continuer sur le morceau voisin.',
       'La lune est en haut à droite, la grande tour à gauche, et le chemin descend jusqu’en bas, un peu à droite du milieu.',
     ],
     victory: 'Le château sous la lune est entier. Dans le coin du tableau, un tout petit chat en cape… Scotty se reconnaît et rougit sous ses moustaches.',
@@ -865,8 +888,8 @@
             for (const tile of tiles) {
               if (tile.piece === cell) tile.element.classList.add('hinted');
             }
-            const names = ['en haut à gauche', 'en haut, deuxième case', 'en haut, troisième case', 'en haut à droite'];
-            return cell < 4 ? 'Le morceau qui brille va ' + names[cell] + '.' : 'Le morceau qui brille va dans la première case qui n’est pas encore juste (en lisant de gauche à droite, ligne par ligne).';
+            const names = ['en haut à gauche', 'en haut, deuxième case', 'en haut, troisième case', 'en haut, quatrième case', 'en haut à droite'];
+            return cell < PUZZLE_SIZE ? 'Le morceau qui brille va ' + names[cell] + '.' : 'Le morceau qui brille va dans la première case qui n’est pas encore juste (en lisant de gauche à droite, ligne par ligne).';
           }
           return '';
         },
@@ -879,11 +902,16 @@
      ------------------------------------------------------------------ */
 
   // Les pinceaux du peintre du Baron, entassés sur la clé. On ne peut retirer qu'un pinceau que rien ne recouvre ;
-  // toucher un pinceau coincé fait trembler le tas, et le dernier pinceau retiré y retombe.
-  const BRUSH_COUNT = 14;
+  // toucher un pinceau coincé fait trembler le tas, et les deux derniers pinceaux retirés y retombent.
+  // Les pinceaux sont gros (manche de 10) : la difficulté vient de l'ordre de retrait, pas de la précision du doigt.
+  const BRUSH_COUNT = 16;
   const BRUSH_COLORS = ['#c0392b', '#2e6da4', '#3e8e4e', '#d9a526', '#7d3c98', '#e67e22', '#1f7a7a'];
   const BRUSH_PAINTS = ['#e74c3c', '#5dade2', '#58d68d', '#f7dc6f', '#bb8fce', '#f5b041', '#48c9b0'];
-  const BRUSH_HIT = 11;
+  const BRUSH_WIDTH = 10;
+  // un doigt posé sur le dessin d'un pinceau le prend (le plus haut d'abord) ; sinon, le plus proche à moins de BRUSH_HIT
+  const BRUSH_ON_TOP_HIT = 6.5;
+  const BRUSH_HIT = 12;
+  const BRUSH_FALLBACK = 2;
 
   // Distance d'un point à un segment (pour savoir quel pinceau le doigt touche).
   function distanceToSegment(px, py, segment) {
@@ -904,6 +932,18 @@
     const d3 = side(b.x1, b.y1, b.x2, b.y2, a.x1, a.y1);
     const d4 = side(b.x1, b.y1, b.x2, b.y2, a.x2, a.y2);
     return d1 * d2 < 0 && d3 * d4 < 0;
+  }
+
+  // Deux pinceaux se touchent-ils ? Ils se croisent, ou un bout de l'un est posé sur l'autre (manches épais).
+  function brushesOverlap(a, b) {
+    if (segmentsCross(a, b)) return true;
+    const ends = [
+      distanceToSegment(a.x1, a.y1, b),
+      distanceToSegment(a.x2, a.y2, b),
+      distanceToSegment(b.x1, b.y1, a),
+      distanceToSegment(b.x2, b.y2, a),
+    ];
+    return Math.min(ends[0], ends[1], ends[2], ends[3]) < BRUSH_WIDTH;
   }
 
   // Le tas, toujours le même : des pinceaux tirés au hasard (graine fixe) jusqu'à ce que chacun en croise au moins deux.
@@ -928,7 +968,7 @@
       for (const brush of brushes) {
         let crossings = 0;
         for (const other of brushes) {
-          if (other !== brush && segmentsCross(brush, other)) crossings += 1;
+          if (other !== brush && brushesOverlap(brush, other)) crossings += 1;
         }
         if (crossings < 2) isTangled = false;
       }
@@ -948,20 +988,20 @@
     const tipX = brush.x2 - ux * 9;
     const tipY = brush.y2 - uy * 9;
     const angle = Math.atan2(dy, dx) * 180 / Math.PI;
-    return '<line x1="' + (brush.x1 + 2) + '" y1="' + (brush.y1 + 3) + '" x2="' + (brush.x2 + 2) + '" y2="' + (brush.y2 + 3) + '" stroke="#000" stroke-opacity="0.4" stroke-width="8" stroke-linecap="round"/>' +
-      '<line x1="' + brush.x1 + '" y1="' + brush.y1 + '" x2="' + ferruleX + '" y2="' + ferruleY + '" stroke="' + BRUSH_COLORS[brush.color] + '" stroke-width="6.6" stroke-linecap="round"/>' +
-      '<line x1="' + brush.x1 + '" y1="' + brush.y1 + '" x2="' + ferruleX + '" y2="' + ferruleY + '" stroke="#fff" stroke-opacity="0.25" stroke-width="1.4" stroke-linecap="round" transform="translate(0 -1.4)"/>' +
-      '<line x1="' + ferruleX + '" y1="' + ferruleY + '" x2="' + tipX + '" y2="' + tipY + '" stroke="#c8ccd4" stroke-width="7.4"/>' +
-      '<ellipse cx="' + (brush.x2 - ux * 4) + '" cy="' + (brush.y2 - uy * 4) + '" rx="7" ry="3.4" transform="rotate(' + angle.toFixed(1) + ' ' + (brush.x2 - ux * 4) + ' ' + (brush.y2 - uy * 4) + ')" fill="' + BRUSH_PAINTS[brush.color] + '" stroke="#3a2a1a" stroke-width="0.6"/>';
+    return '<line x1="' + (brush.x1 + 2) + '" y1="' + (brush.y1 + 3) + '" x2="' + (brush.x2 + 2) + '" y2="' + (brush.y2 + 3) + '" stroke="#000" stroke-opacity="0.4" stroke-width="' + (BRUSH_WIDTH + 1.5) + '" stroke-linecap="round"/>' +
+      '<line x1="' + brush.x1 + '" y1="' + brush.y1 + '" x2="' + ferruleX + '" y2="' + ferruleY + '" stroke="' + BRUSH_COLORS[brush.color] + '" stroke-width="' + BRUSH_WIDTH + '" stroke-linecap="round" stroke-opacity="0.96"/>' +
+      '<line x1="' + brush.x1 + '" y1="' + brush.y1 + '" x2="' + ferruleX + '" y2="' + ferruleY + '" stroke="#fff" stroke-opacity="0.25" stroke-width="2" stroke-linecap="round" transform="translate(0 -2.2)"/>' +
+      '<line x1="' + ferruleX + '" y1="' + ferruleY + '" x2="' + tipX + '" y2="' + tipY + '" stroke="#c8ccd4" stroke-width="' + (BRUSH_WIDTH + 1) + '"/>' +
+      '<ellipse cx="' + (brush.x2 - ux * 4) + '" cy="' + (brush.y2 - uy * 4) + '" rx="7" ry="5" transform="rotate(' + angle.toFixed(1) + ' ' + (brush.x2 - ux * 4) + ' ' + (brush.y2 - uy * 4) + ')" fill="' + BRUSH_PAINTS[brush.color] + '" stroke="#3a2a1a" stroke-width="0.6"/>';
   }
 
   const mikadoRoom = {
     id: 'c9-mikado',
-    goal: 'La clé est sous le tas de pinceaux du peintre. Retire-les un par un, sans jamais tirer un pinceau coincé sous un autre.',
+    goal: 'Retire les seize pinceaux du tas pour dégager la clé. Touche un pinceau que rien ne recouvre : un pinceau coincé en fait retomber deux.',
     type: 'minijeu',
     difficulty: 2,
     hints: [
-      'Regarde bien les croisements : le pinceau du dessus a son ombre posée sur celui du dessous. Seul un pinceau que rien ne recouvre peut partir.',
+      'Regarde chaque croisement : le pinceau du dessus a son ombre posée sur celui du dessous. Avant de toucher, suis le pinceau d’un bout à l’autre.',
       'Le pinceau qui brille n’a rien par-dessus lui.',
     ],
     victory: 'Le dernier pinceau rejoint le pot. Sur la toile cirée, la clé de la galerie brille au milieu des taches de peinture. Pépite en a plein les moustaches.',
@@ -998,24 +1038,30 @@
       }
       const removed = [];
       let isTrembling = false;
+      const note = Game.el('div', 'panel-note', 'Pinceaux encore sur le tas : ' + BRUSH_COUNT);
+      api.panel.append(note);
 
       function isFree(index) {
         for (let other = index + 1; other < brushes.length; other += 1) {
-          if (brushes[other].isOnPile && segmentsCross(brushes[index], brushes[other])) return false;
+          if (brushes[other].isOnPile && brushesOverlap(brushes[index], brushes[other])) return false;
         }
         return true;
       }
 
-      // Le pinceau visé : le plus proche du doigt ; à distance presque égale, celui du dessus.
+      // Le pinceau visé : celui qu'on voit sous le doigt (le plus haut du tas) ; à côté de tout pinceau, le plus proche.
       function brushAt(point) {
+        for (let index = brushes.length - 1; index >= 0; index -= 1) {
+          if (!brushes[index].isOnPile) continue;
+          if (distanceToSegment(point.x, point.y, brushes[index]) < BRUSH_ON_TOP_HIT) return index;
+        }
         let best = -1;
         let bestDistance = BRUSH_HIT;
         for (let index = 0; index < brushes.length; index += 1) {
           if (!brushes[index].isOnPile) continue;
           const distance = distanceToSegment(point.x, point.y, brushes[index]);
-          if (distance < bestDistance + 2.5) {
+          if (distance < bestDistance) {
             best = index;
-            bestDistance = Math.min(distance, bestDistance);
+            bestDistance = distance;
           }
         }
         return best;
@@ -1027,6 +1073,10 @@
           if (brush.isOnPile) count += 1;
         }
         return count;
+      }
+
+      function renderCount() {
+        note.textContent = 'Pinceaux encore sur le tas : ' + remaining();
       }
 
       // Remet un pinceau sur le tas, à sa place d'origine (donc par-dessus ceux qu'il recouvrait).
@@ -1048,6 +1098,7 @@
         brush.element.style.transition = 'transform 0.35s ease-in';
         brush.element.style.transform = '';
         if (brush.jarCopy) brush.jarCopy.remove();
+        renderCount();
       }
 
       function takeBrush(index) {
@@ -1064,6 +1115,7 @@
         const slot = removed.length;
         brush.jarCopy = svgGroup('<line x1="' + (246 + slot * 2) + '" y1="196" x2="' + (240 + slot * 3) + '" y2="' + (150 - (slot % 3) * 6) + '" stroke="' + BRUSH_COLORS[brush.color] + '" stroke-width="3.4" stroke-linecap="round"/>' +
           '<circle cx="' + (240 + slot * 3) + '" cy="' + (148 - (slot % 3) * 6) + '" r="2.6" fill="' + BRUSH_PAINTS[brush.color] + '"/>', jarBrushes);
+        renderCount();
         if (remaining() === 0) {
           Game.emote(svg, 150, 280, '✨');
           api.later(() => api.solve(), 800);
@@ -1079,17 +1131,19 @@
           takeBrush(index);
           return;
         }
-        // pinceau coincé : tout le tas tremble et le dernier pinceau retiré retombe dessus
+        // pinceau coincé : tout le tas tremble et les deux derniers pinceaux retirés retombent dessus
         isTrembling = true;
         Game.playSound('wrong');
         replayClass(pile, 'c9-tremble');
         Game.emote(svg, point.x, point.y - 8, '💥');
-        api.later(() => {
-          if (removed.length > 0) putBack(removed.pop());
-        }, 300);
+        for (let fall = 0; fall < BRUSH_FALLBACK; fall += 1) {
+          api.later(() => {
+            if (removed.length > 0) putBack(removed.pop());
+          }, 300 + fall * 220);
+        }
         api.later(() => {
           isTrembling = false;
-        }, 900);
+        }, 1100);
       });
 
       tap(friends.cat, () => {
@@ -1117,19 +1171,24 @@
      ------------------------------------------------------------------ */
 
   // Dame Moustache ne parle qu'aux portraits. Il faut donc en devenir un : l'escabeau sous le cadre vide,
-  // grimper dedans, puis la saluer comme le fait le Général (chapeau levé, puis révérence).
-  // Un mauvais salut la vexe : Scotty dégringole du cadre et l'escabeau se renverse.
+  // grimper dedans, puis la saluer exactement comme le fait le Général : salut de l'épée, chapeau levé, révérence.
+  // Quatre saluts sont proposés ; un mauvais salut la vexe : Scotty dégringole du cadre et l'escabeau se renverse.
   const LADDER_HOME_X = 252;
   const EMPTY_FRAME = { x: 16, y: 38, width: 68 };
+  const LADY_GREETING = ['epee', 'chapeau', 'reverence'];
+  // l'épée du Général, cachée tant qu'il ne salue pas (toile de 60 × 76)
+  const GENERAL_SWORD =
+    '<g class="c9-gen-sword"><path d="M46 74 L53 24" stroke="#dfe4ec" stroke-width="2.2" stroke-linecap="round"/>' +
+    '<path d="M41 66 l10 2" stroke="#e0b450" stroke-width="2.6" stroke-linecap="round"/></g>';
 
   const ladyRoom = {
     id: 'c9-moustache',
-    goal: 'Dame Moustache bavarde avec les autres portraits, mais fait comme si tu n’existais pas. Fais-toi présenter.',
+    goal: 'Fais-toi saluer par Dame Moustache : elle ne parle qu’aux portraits polis. Glisse l’escabeau, touche les cadres, puis choisis tes saluts.',
     type: 'astuce',
     difficulty: 2,
     hints: [
-      'Dame Moustache ne parle qu’aux gens de son monde : les portraits. Il y a justement un cadre vide sur ce mur.',
-      'Pose l’escabeau sous le cadre vide et grimpe dedans. Ensuite, salue-la exactement comme le Général : d’abord le chapeau, puis la révérence.',
+      'Pour être un portrait, il faut être dans un cadre : il y en a un vide sur ce mur. Ensuite, regarde comment le Général la salue.',
+      'Pose l’escabeau sous le cadre vide et grimpe dedans. Puis salue comme le Général, dans son ordre : l’épée, le chapeau, la révérence.',
     ],
     victory: '« Enchantée, chevalier ! » Dame Moustache fait bouffer sa robe. « Le corbeau ? Il se cache tout au bout, dans un tableau. Et la clé de cette porte est dans ma poche, tenez. » Une nouvelle alliée, et quelle allure !',
     build(api) {
@@ -1145,7 +1204,7 @@
       // Dame Moustache et le Général
       const ladyFramed = framedPortrait(112, 64, 76, DAME_MOUSTACHE, 'red');
       const lady = svgGroup(ladyFramed.markup + nameplateMarkup(150, 64 + ladyFramed.height + 3, 'Dame Moustache'), svg, 'c9-lady');
-      const generalFramed = framedPortrait(218, 40, 68, ANCESTORS.general, 'blue');
+      const generalFramed = framedPortrait(218, 40, 68, ANCESTORS.general + GENERAL_SWORD, 'blue');
       const general = svgGroup(generalFramed.markup + nameplateMarkup(252, 40 + generalFramed.height + 3, 'Général Ronchon'), svg, 'c9-portrait');
       const ladyPortrait = { group: lady, inner: ladyFramed.inner, scale: ladyFramed.scale };
       const generalPortrait = { group: general, inner: generalFramed.inner, scale: generalFramed.scale };
@@ -1165,17 +1224,18 @@
       const lumignon = drawLumignon(svg, 120, 300, 1);
       lumignon.classList.add('c9-idle');
 
-      // les trois saluts, sous le cadre vide (visibles seulement quand Scotty est dedans)
+      // les quatre saluts, sous le cadre vide (visibles seulement quand Scotty est dedans)
       const GESTURES = [
         { id: 'chapeau', symbol: '🎩' },
         { id: 'reverence', symbol: '🙇' },
         { id: 'epee', symbol: '⚔️' },
+        { id: 'patte', symbol: '🐾' },
       ];
       const gestureButtons = {};
       GESTURES.forEach((gesture, index) => {
-        const x = EMPTY_FRAME.x + 6 + index * 28;
-        const button = svgGroup('<circle cx="' + x + '" cy="152" r="13" fill="#262940" stroke="#f2c14e" stroke-width="1.5"/>' +
-          '<text x="' + x + '" y="157.5" text-anchor="middle" font-size="15">' + gesture.symbol + '</text>', svg, 'c9-gesture');
+        const x = 15 + index * 29;
+        const button = svgGroup('<circle cx="' + x + '" cy="153" r="14" fill="#262940" stroke="#f2c14e" stroke-width="1.5"/>' +
+          '<text x="' + x + '" y="158.5" text-anchor="middle" font-size="15">' + gesture.symbol + '</text>', svg, 'c9-gesture');
         button.style.display = 'none';
         gestureButtons[gesture.id] = button;
       });
@@ -1271,27 +1331,30 @@
         }, 3000);
       }
 
+      // Scotty fait le salut demandé (visuel seulement).
+      function showGesture(gestureId) {
+        if (gestureId === 'chapeau') catHat.classList.add('c9-hat-off');
+        if (gestureId === 'reverence') cat.classList.add('c9-bow');
+        if (gestureId === 'epee') Game.emote(svg, frameCenterX + 14, frameBottom - 40, '⚔️');
+      }
+
       function greet(gestureId) {
         if (state !== 'framed' || isBusy || api.isSolved()) return;
-        if (gestureId === 'chapeau' && greetingStep === 0) {
-          greetingStep = 1;
-          catHat.classList.add('c9-hat-off');
-          Game.playTone(523, 120);
+        if (gestureId !== LADY_GREETING[greetingStep]) {
+          fall(gestureId === 'epee' ? '😱' : '😤');
           return;
         }
-        if (gestureId === 'reverence' && greetingStep === 1) {
-          cat.classList.add('c9-bow');
-          showGestures(false);
-          Game.playTone(659, 160);
-          api.later(() => {
-            lady.classList.add('c9-flutter');
-            Game.emote(svg, 150, 70, '💕');
-            Game.playSound('pick');
-          }, 600);
-          api.later(() => api.solve(), 1500);
-          return;
-        }
-        fall(gestureId === 'epee' ? '😱' : '😤');
+        showGesture(gestureId);
+        greetingStep += 1;
+        Game.playTone(440 + greetingStep * 80, 120);
+        if (greetingStep < LADY_GREETING.length) return;
+        showGestures(false);
+        api.later(() => {
+          lady.classList.add('c9-flutter');
+          Game.emote(svg, 150, 70, '💕');
+          Game.playSound('pick');
+        }, 600);
+        api.later(() => api.solve(), 1500);
       }
 
       for (const gesture of GESTURES) {
@@ -1324,12 +1387,17 @@
         }, 2200);
       });
 
-      // Toutes les sept secondes, le Général salue Dame Moustache : chapeau levé, puis révérence. Elle minaude.
+      // Toutes les huit secondes, le Général salue Dame Moustache : épée levée, chapeau levé, puis révérence.
+      // Chaque geste reste seul un instant, pour qu'on voie bien l'ordre. Elle minaude.
       function generalGreets() {
         if (api.isSolved()) return;
         lookAt(generalPortrait, { x: 150, y: 110 }, 2.4);
-        general.classList.add('c9-greet-hat');
-        api.later(() => general.classList.add('c9-greet-bow'), 900);
+        general.classList.add('c9-greet-sword');
+        api.later(() => {
+          general.classList.remove('c9-greet-sword');
+          general.classList.add('c9-greet-hat');
+        }, 900);
+        api.later(() => general.classList.add('c9-greet-bow'), 1800);
         api.later(() => {
           general.classList.remove('c9-greet-hat');
           general.classList.remove('c9-greet-bow');
@@ -1337,9 +1405,9 @@
             replayClass(lady, 'c9-flutter');
             Game.emote(svg, 196, 76, '💕');
           }
-        }, 2100);
-        api.later(() => Game.emote(svg, 228, 36, '💬'), 4200);
-        api.later(generalGreets, 7000);
+        }, 3000);
+        api.later(() => Game.emote(svg, 228, 36, '💬'), 4800);
+        api.later(generalGreets, 8000);
       }
       api.later(generalGreets, 1200);
 
@@ -1347,7 +1415,7 @@
         showHint(level) {
           if (level !== 2) return '';
           if (state === 'framed') {
-            gestureButtons[greetingStep === 0 ? 'chapeau' : 'reverence'].classList.add('hinted');
+            gestureButtons[LADY_GREETING[greetingStep]].classList.add('hinted');
           } else if (ladderIsPlaced) {
             emptyFrame.classList.add('hinted');
           } else {
@@ -1364,30 +1432,36 @@
      ------------------------------------------------------------------ */
 
   // Le parquet de la galerie est piégé : Scotty traverse par les airs, de lustre en lustre.
-  // Les trois lustres se balancent chacun à son rythme ; on saute quand le suivant passe tout près.
+  // Les quatre lustres se balancent chacun à son rythme ; on saute quand le suivant passe tout près (il brille,
+  // un quart de seconde environ). Un lustre ne tient Scotty que SWING_HOLD_SECONDS : il craque, puis le lâche.
   // Un saut trop tôt ou trop tard : Scotty tombe sur le tapis et doit tout reprendre depuis la corniche.
+  // Périodes et phases choisies par un script : chaque saut a une fenêtre d'au moins 0,16 s qui revient
+  // en moins de 1,6 s, donc toujours avant que le lustre lâche.
   const SWING_TOP = 6;
   const SWING_LENGTH = 146;
   const SWING_LEDGE_Y = SWING_TOP + 142;
   const CHANDELIERS = [
-    { x: 90, amplitude: 0.3, period: 2.5, phase: 0 },
-    { x: 150, amplitude: 0.3, period: 3.1, phase: 2.2 },
-    { x: 210, amplitude: 0.3, period: 2.2, phase: 4.1 },
+    { x: 78, amplitude: 0.28, period: 1.2, phase: 1.18 },
+    { x: 126, amplitude: 0.26, period: 2.4, phase: 0.03 },
+    { x: 174, amplitude: 0.28, period: 2.4, phase: 3.52 },
+    { x: 222, amplitude: 0.29, period: 1.2, phase: 5.81 },
   ];
   const SWING_START = { x: 30, y: SWING_LEDGE_Y };
   const SWING_END = { x: 272, y: SWING_LEDGE_Y };
-  const SWING_REACH = 24;
+  const SWING_REACH = 16;
+  const SWING_HOLD_SECONDS = 2.8;
+  const SWING_CREAK_SECONDS = 1.6;
 
   const swingRoom = {
     id: 'c9-lustres',
-    goal: 'Le parquet de la galerie grince à réveiller tout le château. Passe par les lustres jusqu’à la porte, en sautant de l’un à l’autre.',
+    goal: 'Saute de lustre en lustre jusqu’à la porte. Touche l’écran quand le lustre suivant brille ; un lustre lâche au bout de trois secondes.',
     type: 'minijeu',
-    difficulty: 2,
+    difficulty: 3,
     hints: [
-      'Touche l’écran (ou le bouton) pour sauter vers le lustre suivant. Attends qu’il arrive tout près de toi : chacun a son rythme.',
-      'Le meilleur moment : quand ton lustre et le suivant se balancent l’un vers l’autre. Le lustre visé (ou la porte, à la fin) brille quand il est assez près.',
+      'Ne regarde pas Scotty : regarde le lustre suivant. Quand ton lustre et lui se balancent l’un vers l’autre, prépare ton doigt.',
+      'Le lustre visé (ou la porte, à la fin) brille quand il est assez près : touche à cet instant. S’il craque, saute à la prochaine occasion sans attendre.',
     ],
-    victory: 'Hop, hop, hop… et hop ! Scotty atterrit sur la corniche de la porte sans avoir touché une latte. Un lustre tinte encore derrière lui.',
+    victory: 'Hop, hop, hop, hop… et hop ! Scotty atterrit sur la corniche de la porte sans avoir touché une latte. Un lustre tinte encore derrière lui.',
     build(api) {
       const svg = api.scene;
       const floorY = 300;
@@ -1429,10 +1503,11 @@
       const jumpButton = Game.el('button', 'hold-button', 'Sauter !');
       api.panel.append(jumpButton);
 
-      // where : -1 = corniche de départ, 0 à 2 = lustre, 3 = arrivée
+      // where : -1 = corniche de départ, 0 à 3 = lustre, 4 = arrivée
       let where = -1;
       let isFlying = false;
       let time = 0;
+      let hangSeconds = 0;
       let catPoint = { x: SWING_START.x, y: SWING_START.y };
 
       function pointOf(index) {
@@ -1459,6 +1534,17 @@
         if (where >= 0 && where < chandeliers.length) {
           catPoint = pointOf(where);
           setCat(catPoint);
+          // le lustre ne tient pas longtemps : il craque, puis lâche Scotty
+          const wasCreaking = hangSeconds > SWING_CREAK_SECONDS;
+          hangSeconds += elapsed;
+          const isCreaking = hangSeconds > SWING_CREAK_SECONDS;
+          if (isCreaking && !wasCreaking) Game.playTone(130, 160);
+          chandeliers[where].group.classList.toggle('c9-creaking', isCreaking);
+          if (hangSeconds > SWING_HOLD_SECONDS) {
+            chandeliers[where].group.classList.remove('c9-creaking');
+            fall();
+            return;
+          }
         }
         // le lustre visé brille quand il est à portée
         const next = where + 1;
@@ -1498,8 +1584,10 @@
         const target = pointOf(next);
         if (Math.abs(target.x - catPoint.x) < SWING_REACH) {
           Game.playTone(520 + next * 80, 90);
+          if (where >= 0) chandeliers[where].group.classList.remove('c9-creaking');
           flyTo(() => pointOf(next), 260, () => {
             where = next;
+            hangSeconds = 0;
             if (where >= chandeliers.length) {
               Game.emote(svg, SWING_END.x, SWING_END.y - 40, '✨');
               api.later(() => api.solve(), 500);
@@ -1507,7 +1595,12 @@
           });
           return;
         }
-        // raté : Scotty tombe sur le tapis, la latte grince, retour à l'armoire
+        fall();
+      }
+
+      // Raté (ou lustre lâché) : Scotty tombe sur le tapis, la latte grince, retour à l'armoire.
+      function fall() {
+        if (where >= 0 && where < chandeliers.length) chandeliers[where].group.classList.remove('c9-creaking');
         Game.playSound('wrong');
         const landing = { x: clamp(catPoint.x + 20, 40, 260), y: 340 };
         flyTo(() => landing, 520, () => {
@@ -1516,6 +1609,7 @@
           api.shakeScene();
           api.later(() => {
             where = -1;
+            hangSeconds = 0;
             catPoint = { x: SWING_START.x, y: SWING_START.y };
             setCat(catPoint);
             isFlying = false;
@@ -1543,10 +1637,11 @@
      ------------------------------------------------------------------ */
 
   // Le blason des Ronchon est peint sur un médaillon fait d'un disque et de trois anneaux qui tournent.
-  // Toucher une pièce la fait tourner d'un huitième de tour… et en entraîne parfois une autre :
-  // le disque entraîne l'anneau du milieu, celui du milieu fait reculer l'anneau extérieur,
-  // l'anneau extérieur entraîne le petit anneau. Seul le petit anneau tourne tout seul.
-  // Il faut donc deviner dans quel ordre tout remettre droit (disque, milieu, extérieur, petit anneau).
+  // Toucher une pièce la fait tourner d'un huitième de tour… et en entraîne d'autres :
+  // le petit anneau entraîne le disque et fait reculer l'anneau extérieur ; l'extérieur entraîne le disque
+  // et l'anneau du milieu ; le disque fait reculer l'anneau du milieu ; seul l'anneau du milieu tourne tout seul.
+  // Il faut donc trouver dans quel ordre tout remettre droit (petit anneau, extérieur, disque, milieu) :
+  // l'ordre ne suit pas les rayons, et chaque pièce réglée trop tôt est redérangée.
   const MEDAL = { x: 150, y: 166 };
   const RING_STEPS = 8;
   // de l'extérieur vers le centre : rayons extérieur et intérieur de chaque pièce
@@ -1558,14 +1653,15 @@
   ];
   // RING_PULLS[i] : les pièces que fait tourner un toucher sur la pièce i, et de combien de crans
   const RING_PULLS = [
-    [{ ring: 0, step: 1 }, { ring: 2, step: 1 }],
-    [{ ring: 1, step: 1 }, { ring: 0, step: -1 }],
-    [{ ring: 2, step: 1 }],
-    [{ ring: 3, step: 1 }, { ring: 1, step: 1 }],
+    [{ ring: 0, step: 1 }, { ring: 3, step: 1 }, { ring: 1, step: 1 }],
+    [{ ring: 1, step: 1 }],
+    [{ ring: 2, step: 1 }, { ring: 0, step: -1 }, { ring: 3, step: 1 }],
+    [{ ring: 3, step: 1 }, { ring: 1, step: -1 }],
   ];
-  // Position de départ (en crans) : solution vérifiée en 15 touchers (disque 3, milieu 5, extérieur 2, petit anneau 5).
-  const RING_START = [3, 0, 1, 5];
-  const RING_SOLVE_ORDER = [3, 1, 0, 2];
+  // Position de départ (en crans) : solution unique en 21 touchers, vérifiée par un script
+  // (petit anneau 5, extérieur 6, disque 3, milieu 7 ; l'ordre des touchers ne change rien au compte).
+  const RING_START = [7, 6, 3, 2];
+  const RING_SOLVE_ORDER = [2, 0, 3, 1];
 
   function annulusPath(cx, cy, outer, inner) {
     let path = 'M' + (cx - outer) + ' ' + cy + ' a' + outer + ' ' + outer + ' 0 1 0 ' + (2 * outer) + ' 0 a' + outer + ' ' + outer + ' 0 1 0 ' + (-2 * outer) + ' 0 Z';
@@ -1614,11 +1710,11 @@
 
   const ringsRoom = {
     id: 'c9-anneaux',
-    goal: 'Le médaillon des Ronchon garde la porte. Remets le blason droit : chaque pièce tourne quand on la touche… et en entraîne parfois une autre.',
+    goal: 'Remets droites les quatre pièces du médaillon. Toucher une pièce la tourne d’un cran, et en fait tourner d’autres.',
     type: 'logique',
     difficulty: 3,
     hints: [
-      'Touche chaque pièce une fois et regarde ce qui tourne avec elle. Une seule pièce tourne toute seule : c’est elle qu’on règle en dernier.',
+      'Touche chaque pièce une fois (puis Annuler) et regarde ce qui bouge avec elle. Une pièce qui ne dérange personne se règle en dernier.',
       'Il y a un ordre où chaque pièce remise droite ne bouge plus jamais. La pièce qui brille est la prochaine à régler, jusqu’à ce qu’elle soit juste.',
     ],
     victory: 'Clic, clic, clac : la lune des Ronchon sourit de nouveau dans son bonnet. Le médaillon pivote comme une porte et laisse passer Scotty, Pépite et Lumignon.',
@@ -1734,18 +1830,27 @@
      Salle 8 : les chapeaux des ancêtres (logique, difficile)
      ------------------------------------------------------------------ */
 
-  // Seize petits portraits en carré. Chaque ancêtre veut un chapeau, et aucun ne supporte un cousin
-  // coiffé du même chapeau sur sa ligne ou sa colonne (carré latin 4 × 4). Cinq chapeaux sont déjà peints.
-  // Unicité vérifiée par ordinateur sur les 576 carrés possibles : une seule solution, et elle se trouve
-  // sans jamais deviner (à chaque étape, une case n'a qu'un chapeau possible, ou un chapeau n'a qu'une place).
+  // Vingt-cinq petits portraits en carré. Chaque ancêtre veut un chapeau, et aucun ne supporte un cousin
+  // coiffé du même chapeau sur sa ligne ou sa colonne (carré latin 5 × 5). Sept chapeaux sont déjà peints.
+  // Vérifié par un script : une seule solution, et elle se trouve sans jamais deviner (à chaque étape,
+  // une case n'a qu'un chapeau possible, ou un chapeau n'a qu'une place sur une ligne ou une colonne ;
+  // au départ, six cases se déduisent déjà).
   const HATS = [
     { name: 'couronne', markup: '<path d="M17 31 L17 17 L23.5 24 L30 12 L36.5 24 L43 17 L43 31 Z" fill="#f2c14e" stroke="#8a6220" stroke-width="1"/><circle cx="30" cy="27" r="2.2" fill="#d64541"/><circle cx="22" cy="28" r="1.4" fill="#3a7fd0"/><circle cx="38" cy="28" r="1.4" fill="#3a7fd0"/>' },
     { name: 'bicorne', markup: '<path d="M7 32 Q30 2 53 32 Q30 23 7 32 Z" fill="#1a1a22" stroke="#000" stroke-width="0.6"/><circle cx="30" cy="20" r="3.6" fill="#d64541"/><circle cx="30" cy="20" r="1.4" fill="#fff"/>' },
     { name: 'haut-de-forme', markup: '<rect x="20" y="5" width="20" height="25" rx="1" fill="#5a3a7a"/><rect x="20" y="22" width="20" height="4" fill="#e0b450"/><rect x="13" y="28" width="34" height="5" rx="2.5" fill="#4a2e66"/>' },
     { name: 'bonnet de nuit', markup: '<path d="M15 32 Q16 8 38 9 Q52 11 52 26 Q44 15 36 17 Q44 25 45 32 Z" fill="#3a7fd0"/><path d="M20 20 Q30 12 40 14 M17 27 Q28 20 42 23" stroke="#fff" stroke-width="2" fill="none" opacity="0.8"/><circle cx="52" cy="27" r="4" fill="#fff"/>' },
+    { name: 'chapeau à plume', markup: '<path d="M38 26 Q50 12 57 1 Q53 15 42 28 Z" fill="#f6f0e0" stroke="#b8b0a0" stroke-width="0.6"/><path d="M18 30 Q18 13 30 13 Q42 13 42 30 Z" fill="#3a8a4a"/><rect x="18" y="25" width="24" height="3.4" fill="#f2c14e"/><path d="M5 31 Q30 23 55 31 Q30 37 5 31 Z" fill="#2a6a36" stroke="#173e1f" stroke-width="0.6"/>' },
   ];
-  const HAT_SOLUTION = [1, 3, 0, 2, 2, 0, 3, 1, 3, 1, 2, 0, 0, 2, 1, 3];
-  const HAT_GIVEN_CELLS = [0, 2, 7, 8, 13];
+  const HAT_SIZE = 5;
+  const HAT_SOLUTION = [
+    3, 4, 1, 0, 2,
+    1, 3, 0, 2, 4,
+    0, 1, 2, 4, 3,
+    4, 2, 3, 1, 0,
+    2, 0, 4, 3, 1,
+  ];
+  const HAT_GIVEN_CELLS = [0, 2, 4, 5, 13, 20, 24];
   const SKINS = ['#f0c8a8', '#e8b48e', '#f6dcc8', '#d8a07a'];
   const COATS = ['#2a3a6a', '#8a3a6a', '#3a5a3a', '#5a2a2a', '#6a5a2a', '#2a5a6a'];
   const HAIRS = ['#7a5a3a', '#e8e4ec', '#3a2a1a', '#b0562a', '#9a9a9a'];
@@ -1779,38 +1884,39 @@
     return markup;
   }
 
-  const HAT_COLUMNS = 4;
-  const HAT_LEFT = 28;
-  const HAT_TOP = 22;
-  const HAT_STEP_X = 62;
-  const HAT_STEP_Y = 70;
+  const HAT_COLUMNS = HAT_SIZE;
+  const HAT_LEFT = 20;
+  const HAT_TOP = 6;
+  const HAT_STEP_X = 53;
+  const HAT_STEP_Y = 61;
+  const HAT_FRAME_WIDTH = 48;
 
   const hatsRoom = {
     id: 'c9-chapeaux',
-    goal: 'Coiffe chaque ancêtre : jamais deux fois le même chapeau sur une ligne ou une colonne. Cinq chapeaux sont déjà peints.',
+    goal: 'Donne un chapeau à chacun des 25 ancêtres. Touche un portrait pour changer son chapeau : jamais deux pareils sur une ligne ou une colonne.',
     type: 'logique',
     difficulty: 3,
     hints: [
-      'Touche un portrait pour changer son chapeau. Cherche une case où trois chapeaux sont déjà pris par sa ligne et sa colonne : il ne reste qu’un choix.',
-      'Ou bien prends un chapeau et une ligne : souvent, il n’y a plus qu’une case où il peut aller. Le portrait qui brille n’a pas encore le bon chapeau.',
+      'Cherche une case dont la ligne et la colonne portent déjà quatre chapeaux différents : il ne reste qu’un choix. Regarde la ligne du haut.',
+      'Ou bien prends un chapeau et une ligne (ou une colonne) : souvent, il n’a plus qu’une case possible. Le portrait qui brille n’a pas encore le bon chapeau.',
     ],
-    victory: 'Seize ancêtres coiffés, et pas une dispute. Satisfaits, ils ôtent tous leur chapeau en même temps : derrière le grand cadre du milieu, un loquet fait clic.',
+    victory: 'Vingt-cinq ancêtres coiffés, et pas une dispute. Satisfaits, ils ôtent tous leur chapeau en même temps : derrière le grand cadre du milieu, un loquet fait clic.',
     build(api) {
       const svg = api.scene;
       const floorY = 312;
       drawGallery(svg, { floorY: floorY, sconces: [] });
 
       const cells = [];
-      for (let index = 0; index < 16; index += 1) {
+      for (let index = 0; index < HAT_SIZE * HAT_SIZE; index += 1) {
         const x = HAT_LEFT + (index % HAT_COLUMNS) * HAT_STEP_X;
         const y = HAT_TOP + Math.floor(index / HAT_COLUMNS) * HAT_STEP_Y;
         const canvas = ['green', 'red', 'blue'][index % 3];
-        const framed = framedPortrait(x, y, 56, cousinMarkup(index), canvas);
+        const framed = framedPortrait(x, y, HAT_FRAME_WIDTH, cousinMarkup(index), canvas);
         const isGiven = HAT_GIVEN_CELLS.includes(index);
         const group = svgGroup(framed.markup, svg, 'c9-cousin');
         if (isGiven) {
           // chapeau peint : petit clou doré dans le coin du cadre
-          svgGroup('<circle cx="' + (x + 50) + '" cy="' + (y + 6) + '" r="3.2" fill="#fff3c0" stroke="#8a6220"/>', group);
+          svgGroup('<circle cx="' + (x + HAT_FRAME_WIDTH - 5) + '" cy="' + (y + 5) + '" r="3.2" fill="#fff3c0" stroke="#8a6220"/>', group);
         }
         cells.push({
           group: group,
@@ -1825,8 +1931,9 @@
       Game.moveCat(friends.mouse, 268, 352, 0);
       Game.moveCat(friends.lumignon, 248, 336, 0);
 
+      const note = Game.el('div', 'panel-note', 'Les chapeaux marqués d’un clou doré sont peints : ils ne changent pas.');
       const resetButton = Game.el('button', 'button secondary small', 'Tout décoiffer');
-      api.panel.append(resetButton);
+      api.panel.append(note, resetButton);
 
       // Deux cases se disputent si elles ont le même chapeau sur la même ligne ou la même colonne.
       function isClashing(index) {
@@ -1834,7 +1941,7 @@
         if (hat < 0) return false;
         const row = Math.floor(index / HAT_COLUMNS);
         const column = index % HAT_COLUMNS;
-        for (let other = 0; other < 16; other += 1) {
+        for (let other = 0; other < cells.length; other += 1) {
           if (other === index || cells[other].hat !== hat) continue;
           const isSameRow = Math.floor(other / HAT_COLUMNS) === row;
           const isSameColumn = other % HAT_COLUMNS === column;
@@ -1896,7 +2003,7 @@
       return {
         showHint(level) {
           if (level !== 2) return '';
-          for (let index = 0; index < 16; index += 1) {
+          for (let index = 0; index < cells.length; index += 1) {
             if (cells[index].hat !== HAT_SOLUTION[index]) {
               cells[index].group.classList.add('hinted');
               return '';
@@ -1915,13 +2022,24 @@
   // Sur le mur, une serrure peinte attend une clé… d'ombre. Trois objets du cabinet de curiosités, posés à
   // des distances différentes du mur, projettent chacun un morceau de clé (l'anneau, la tige, le panneton).
   // Plus un objet est près de la bougie, plus son ombre court vite : les trois morceaux ne s'assemblent
-  // que pour une seule position de la bougie. Il faut l'y tenir un instant.
+  // que pour une seule position de la bougie. Il faut l'y tenir deux secondes, pendant qu'un courant d'air
+  // pousse sans cesse la flamme : il faut corriger du doigt (ou en penchant). Hors de la bonne place,
+  // la jauge redescend (sans retomber d'un coup à zéro).
   // Solution tactile : tenir la bougie au doigt (lâchée, elle retourne sur son bougeoir).
   const SHADOW_GOAL = { x: 150, y: 318 };
   const SHADOW_HOME = { x: 56, y: 334 };
   const SHADOW_ZONE = { left: 26, right: 274, top: 252, bottom: 346 };
-  const SHADOW_TOLERANCE = 6;
-  const SHADOW_HOLD_SECONDS = 1.2;
+  const SHADOW_TOLERANCE = 5;
+  const SHADOW_HOLD_SECONDS = 2;
+  const SHADOW_DRAIN_SPEED = 1.5;
+
+  // Le courant d'air : décalage de la bougie tenue, qui change doucement (de l'ordre de 10 unités).
+  function draftOffset(seconds) {
+    return {
+      x: 7 * Math.sin(seconds * 1.3) + 4 * Math.sin(seconds * 2.9 + 1),
+      y: 4 * Math.sin(seconds * 1.7 + 2),
+    };
+  }
   // chaque morceau : son dessin à la bonne place sur le mur, et la vitesse de son ombre quand la bougie bouge
   const SHADOW_PIECES = [
     { markup: '<circle cx="104" cy="118" r="17" fill="none" stroke-width="8"/>', speed: -0.35 },
@@ -1931,12 +2049,12 @@
 
   const shadowRoom = {
     id: 'c9-ombres',
-    goal: 'La serrure peinte sur le mur n’ouvre qu’avec une clé d’ombre. Promène la bougie pour assembler l’ombre de la clé, et tiens-la juste.',
+    goal: 'Assemble l’ombre de la clé dans le contour pointillé. Promène la bougie au doigt (ou en penchant), puis tiens-la là deux secondes.',
     type: 'capteur',
     difficulty: 2,
     hints: [
-      'Penche le téléphone, ou garde le doigt sur la bougie pour la promener. Regarde comment chaque ombre bouge : la plus rapide est celle de l’objet le plus proche.',
-      'Les trois morceaux se rejoignent quand la bougie est à peu près au milieu, juste devant le tapis. Une fois la clé entière, ne bouge plus.',
+      'Regarde comment chaque ombre bouge : la plus rapide est celle de l’objet le plus proche. Le courant d’air pousse la flamme, suis-le en sens inverse.',
+      'Les trois morceaux se rejoignent quand la bougie est à peu près au milieu, juste devant le tapis. Garde le doigt dessus et corrige par petits gestes.',
     ],
     victory: 'L’ombre de la clé se pose dans la serrure peinte… et tourne toute seule. Le mur s’entrouvre sans un bruit. Pépite applaudit, Lumignon fait une révérence.',
     build(api) {
@@ -1973,19 +2091,29 @@
       const progress = Game.el('div', 'progress');
       const progressFill = Game.el('div', 'progress-fill');
       progress.appendChild(progressFill);
-      api.panel.append(progress);
+      const note = Game.el('div', 'panel-note', 'Un courant d’air pousse la bougie : corrige sans cesse. La jauge se remplit quand la clé est entière.');
+      api.panel.append(progress, note);
 
+      // position : là où le doigt (ou l'inclinaison) met la bougie ; flame : là où elle est vraiment, courant d'air compris
       let position = { x: SHADOW_HOME.x, y: SHADOW_HOME.y };
+      let flame = { x: SHADOW_HOME.x, y: SHADOW_HOME.y };
       let isHeld = false;
       let tiltTarget = null;
       let heldSeconds = 0;
       let isOpening = false;
+      let draftSeconds = 0;
 
       function placeCandle() {
-        candle.style.transform = 'translate(' + position.x.toFixed(1) + 'px, ' + position.y.toFixed(1) + 'px)';
+        const isMoved = isHeld || tiltTarget !== null;
+        const draft = isMoved ? draftOffset(draftSeconds) : { x: 0, y: 0 };
+        flame = {
+          x: clamp(position.x + draft.x, SHADOW_ZONE.left, SHADOW_ZONE.right),
+          y: clamp(position.y + draft.y, SHADOW_ZONE.top, SHADOW_ZONE.bottom),
+        };
+        candle.style.transform = 'translate(' + flame.x.toFixed(1) + 'px, ' + flame.y.toFixed(1) + 'px)';
         SHADOW_PIECES.forEach((piece, index) => {
-          const dx = (position.x - SHADOW_GOAL.x) * piece.speed;
-          const dy = (position.y - SHADOW_GOAL.y) * piece.speed;
+          const dx = (flame.x - SHADOW_GOAL.x) * piece.speed;
+          const dy = (flame.y - SHADOW_GOAL.y) * piece.speed;
           shadows[index].setAttribute('transform', 'translate(' + dx.toFixed(1) + ' ' + dy.toFixed(1) + ')');
         });
       }
@@ -2032,10 +2160,15 @@
           const follow = Math.min(1, elapsed * (tiltTarget ? 4 : 9));
           moveTo({ x: position.x + (target.x - position.x) * follow, y: position.y + (target.y - position.y) * follow });
         }
+        draftSeconds += elapsed;
         placeCandle();
-        const distance = Math.hypot(position.x - SHADOW_GOAL.x, position.y - SHADOW_GOAL.y);
+        const distance = Math.hypot(flame.x - SHADOW_GOAL.x, flame.y - SHADOW_GOAL.y);
         const isAligned = distance < SHADOW_TOLERANCE && (isHeld || tiltTarget !== null);
-        heldSeconds = isAligned ? heldSeconds + elapsed : 0;
+        if (isAligned) {
+          heldSeconds += elapsed;
+        } else {
+          heldSeconds = Math.max(0, heldSeconds - elapsed * SHADOW_DRAIN_SPEED);
+        }
         for (const shadow of shadows) {
           shadow.classList.toggle('c9-aligned', isAligned);
         }
@@ -2072,7 +2205,8 @@
 
   // Plume-Noire s'est glissé dans un des neuf tableaux et s'amuse à les retoucher. À chaque éclair, la galerie
   // plonge dans le noir et un détail change dans un tableau : il faut toucher ce tableau-là.
-  // Trois manches de trois retouches, de plus en plus fines ; à la fin, une plume noire dépasse d'un cadre.
+  // Quatre manches de trois éclairs, de plus en plus fines ; à la quatrième, chaque éclair retouche DEUX tableaux,
+  // à toucher tous les deux. À la fin, une plume noire dépasse d'un cadre.
   // Un mauvais tableau : la galerie se rallume, les retouches de la manche s'effacent et la manche recommence.
   const BOSS_LEFT = 22;
   const BOSS_TOP = 14;
@@ -2080,13 +2214,19 @@
   const BOSS_STEP_Y = 92;
   const BOSS_WIDTH = 70;
   const BOSS_FINDS = 3;
-  // les retouches possibles, de la plus voyante (manche 1) à la plus fine (manche 3)
+  // les retouches possibles, de la plus voyante à la plus fine
   const BOSS_DETAILS = [
     ['hat', 'glasses', 'beard', 'canvas'],
     ['eyes', 'mouth', 'bow', 'earring'],
     ['button', 'mole', 'brooch', 'flower'],
   ];
-  const BOSS_DARK_MS = [600, 650, 750];
+  // les manches : retouches possibles, tableaux retouchés à chaque éclair, durée du noir
+  const BOSS_ROUNDS = [
+    { details: BOSS_DETAILS[0], changes: 1, darkMs: 600 },
+    { details: BOSS_DETAILS[1], changes: 1, darkMs: 650 },
+    { details: BOSS_DETAILS[2], changes: 1, darkMs: 750 },
+    { details: ['eyes', 'mouth', 'bow', 'earring', 'button', 'mole', 'brooch', 'flower'], changes: 2, darkMs: 800 },
+  ];
 
   // Les retouches d'un tableau, toutes dessinées d'avance : chacune s'affiche ou se cache (classe c9-d-…).
   function retouchesMarkup(index) {
@@ -2105,14 +2245,14 @@
 
   const bossRoom = {
     id: 'c9-portrait-vivant',
-    goal: 'Plume-Noire se cache dans un tableau et le retouche à chaque éclair. Touche le tableau qui vient de changer.',
+    goal: 'À chaque éclair, Plume-Noire retouche un tableau : touche celui qui a changé. Quatre manches ; une erreur fait recommencer la manche.',
     type: 'boss',
     difficulty: 3,
     hints: [
-      'Avant l’éclair, ne fixe pas un seul tableau : regarde toute la galerie d’un coup, comme une seule image. Au retour de la lumière, ce qui « clignote » dans ta tête, c’est la retouche.',
+      'Avant l’éclair, ne fixe pas un seul tableau : regarde toute la galerie d’un coup, comme une seule image. À la quatrième manche, deux tableaux changent à chaque éclair.',
       'Manche 1 : un chapeau, des lunettes, une barbe ou le fond du tableau. Manche 2 : les yeux, la bouche, un nœud, une boucle d’oreille. Manche 3 : un bouton, un grain de beauté, la broche, une petite fleur. Le tableau qui brille est le bon.',
     ],
-    victory: 'Neuf retouches et une plume : pas de doute, c’est ce tableau-là. Scotty pointe son épée vers le cadre : « Je te vois, Plume-Noire ! » Toute la toile se met à trembler…',
+    victory: 'Douze éclairs, quinze retouches et une plume : pas de doute, c’est ce tableau-là. Scotty pointe son épée vers le cadre : « Je te vois, Plume-Noire ! » Toute la toile se met à trembler…',
     build(api) {
       const svg = api.scene;
       const floorY = 302;
@@ -2145,8 +2285,10 @@
 
       let round = 0;
       let found = 0;
-      let changedIndex = -1;
-      let lastIndex = -1;
+      // les tableaux retouchés au dernier éclair, et ceux déjà touchés parmi eux
+      let changedIndexes = [];
+      let caughtIndexes = [];
+      let lastIndexes = [];
       let roundChanges = [];
       let isWaiting = false;
       let isFinal = false;
@@ -2177,7 +2319,8 @@
         for (let index = 0; index < BOSS_FINDS; index += 1) {
           stars += index < found ? '★' : '☆';
         }
-        status.textContent = isFinal ? 'Où est Plume-Noire ?' : 'Manche ' + (round + 1) + ' / 3   ' + stars;
+        const doubleText = BOSS_ROUNDS[round].changes > 1 ? '  (deux tableaux)' : '';
+        status.textContent = isFinal ? 'Où est Plume-Noire ?' : 'Manche ' + (round + 1) + ' / ' + BOSS_ROUNDS.length + '   ' + stars + doubleText;
       }
 
       // L'éclair : un flash, le noir, et pendant le noir Plume-Noire retouche un tableau.
@@ -2194,18 +2337,27 @@
         api.later(() => {
           night.classList.remove('c9-on');
           isWaiting = true;
-        }, 110 + BOSS_DARK_MS[round]);
+        }, 110 + BOSS_ROUNDS[round].darkMs);
+      }
+
+      // Tire `count` tableaux différents, jamais ceux du dernier éclair.
+      function pickPortraits(count) {
+        const picks = [];
+        while (picks.length < count) {
+          const index = Math.floor(Math.random() * 9);
+          const isTaken = picks.includes(index) || lastIndexes.includes(index);
+          if (!isTaken) picks.push(index);
+        }
+        return picks;
       }
 
       function retouch() {
-        let index = Math.floor(Math.random() * 9);
-        while (index === lastIndex) {
-          index = Math.floor(Math.random() * 9);
-        }
-        lastIndex = index;
-        changedIndex = index;
-        const portrait = portraits[index];
+        const count = isFinal ? 1 : BOSS_ROUNDS[round].changes;
+        changedIndexes = pickPortraits(count);
+        caughtIndexes = [];
+        lastIndexes = changedIndexes;
         if (isFinal) {
+          const portrait = portraits[changedIndexes[0]];
           // la plume noire dépasse du coin du cadre
           const x = portrait.x + BOSS_WIDTH - 6;
           const y = portrait.y + 8;
@@ -2213,11 +2365,14 @@
             '<path d="M' + x + ' ' + y + ' q11 -8 21 -9" stroke="#5a5a68" stroke-width="0.6" fill="none"/>';
           return;
         }
-        const details = BOSS_DETAILS[round];
-        const detail = details[Math.floor(Math.random() * details.length)];
-        portrait.shown[detail] = !portrait.shown[detail];
-        paintDetail(portrait, detail);
-        roundChanges.push({ index: index, detail: detail });
+        const details = BOSS_ROUNDS[round].details;
+        for (const index of changedIndexes) {
+          const portrait = portraits[index];
+          const detail = details[Math.floor(Math.random() * details.length)];
+          portrait.shown[detail] = !portrait.shown[detail];
+          paintDetail(portrait, detail);
+          roundChanges.push({ index: index, detail: detail });
+        }
       }
 
       // Mauvais tableau : la galerie se rallume, la manche s'efface et recommence.
@@ -2233,6 +2388,7 @@
           paintDetail(portrait, change.detail);
         }
         roundChanges = [];
+        caughtIndexes = [];
         feather.innerHTML = '';
         isFinal = false;
         found = 0;
@@ -2245,24 +2401,32 @@
       function onPortraitTouched(index) {
         if (!isWaiting || api.isSolved()) return;
         const portrait = portraits[index];
-        if (index !== changedIndex) {
+        if (caughtIndexes.includes(index)) return;
+        if (!changedIndexes.includes(index)) {
           Game.wiggle(portrait.group, true);
           relight();
           return;
         }
-        isWaiting = false;
         if (isFinal) {
+          isWaiting = false;
           unmask(portrait);
           return;
         }
-        found += 1;
+        caughtIndexes.push(index);
         replayClass(portrait.group, 'c9-caught');
         Game.emote(svg, portrait.x + BOSS_WIDTH / 2, portrait.y + 20, '✨');
+        // à la quatrième manche, il reste peut-être l'autre tableau retouché à trouver
+        if (caughtIndexes.length < changedIndexes.length) {
+          Game.playTone(560, 90);
+          return;
+        }
+        isWaiting = false;
+        found += 1;
         Game.playTone(600 + found * 80, 120);
         if (found === BOSS_FINDS) {
           found = 0;
           roundChanges = [];
-          if (round === 2) {
+          if (round === BOSS_ROUNDS.length - 1) {
             isFinal = true;
           } else {
             round += 1;
@@ -2293,7 +2457,9 @@
       return {
         showHint(level) {
           if (level !== 2 || !isWaiting) return '';
-          portraits[changedIndex].group.classList.add('hinted');
+          for (const index of changedIndexes) {
+            if (!caughtIndexes.includes(index)) portraits[index].group.classList.add('hinted');
+          }
           return '';
         },
       };

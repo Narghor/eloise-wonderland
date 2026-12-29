@@ -218,7 +218,7 @@
 
   const webRoom = {
     id: 'c4-toile',
-    goal: 'Délivre la luciole prisonnière de la toile.',
+    goal: 'Délivre la luciole en touchant la toile. Chasse d’abord l’araignée : fouille la serre, certaines choses se font glisser.',
     type: 'astuce',
     difficulty: 1,
     hints: [
@@ -429,7 +429,7 @@
 
   const pipeRoom = {
     id: 'c4-tuyaux',
-    goal: 'Fais arriver l’eau jusqu’à la fontaine.',
+    goal: 'Amène l’eau de la tête de lion à la fontaine. Touche un tuyau pour le tourner : l’eau bleue montre jusqu’où elle arrive.',
     type: 'logique',
     difficulty: 2,
     hints: [
@@ -577,7 +577,7 @@
 
   const dropsRoom = {
     id: 'c4-gouttes',
-    goal: 'Scotty a soif : attrape 20 gouttes d’eau, mais pas les gouttes d’engrais vertes.',
+    goal: 'Attrape 20 gouttes bleues avant d’en rater 6. Glisse le doigt pour déplacer Scotty ; les vertes t’en retirent 3.',
     type: 'minijeu',
     difficulty: 2,
     hints: [
@@ -759,7 +759,7 @@
 
   const lilyRoom = {
     id: 'c4-nenuphars',
-    goal: 'Traverse la mare en faisant couler tous les nénuphars.',
+    goal: 'Fais couler tous les nénuphars. Saute sur le plus proche en haut, en bas, à gauche ou à droite : celui que tu quittes coule.',
     type: 'logique',
     difficulty: 3,
     viewBox: '0 0 300 330',
@@ -923,7 +923,7 @@
 
   const butterflyRoom = {
     id: 'c4-papillon',
-    goal: 'Fais venir le papillon sur le nez de Scotty.',
+    goal: 'Fais poser le papillon sur le nez de Scotty. Il est très timide : à toi de trouver comment l’apprivoiser.',
     type: 'astuce',
     difficulty: 2,
     hints: [
@@ -1024,7 +1024,7 @@
 
   const boatRoom = {
     id: 'c4-barque',
-    goal: 'Mène la barque jusqu’au bout du canal sans heurter les obstacles.',
+    goal: 'Mène la barque au bout du canal, avec moins de 3 chocs. Penche le téléphone, ou garde le doigt là où elle doit aller.',
     type: 'capteur',
     difficulty: 2,
     hints: [
@@ -1277,7 +1277,7 @@
 
   const potRoom = {
     id: 'c4-pots',
-    goal: 'Pousse les trois pots de belles-de-nuit sous les rayons de lune.',
+    goal: 'Mets les trois pots sur les rayons de lune. Avec les flèches ou en glissant, Scotty peut pousser un pot, jamais le tirer.',
     type: 'logique',
     difficulty: 3,
     viewBox: '0 0 300 310',
@@ -1406,7 +1406,7 @@
 
   const seedRoom = {
     id: 'c4-graines',
-    goal: 'Trie les graines : tournesol à gauche, haricot à droite. Les glands, laisse-les tomber.',
+    goal: 'Trie 20 graines : tournesol noir à gauche, haricot rouge à droite. Glisse ou touche le bon côté ; un gland, laisse-le tomber.',
     type: 'minijeu',
     difficulty: 2,
     hints: [
@@ -1570,7 +1570,7 @@
 
   const reflectionRoom = {
     id: 'c4-reflet',
-    goal: 'Trouve le code du cadenas de la grille.',
+    goal: 'Trouve le code à 4 chiffres et entre-le sur le cadenas, puis touche « Ouvrir ». Il est gravé quelque part dans la serre.',
     type: 'astuce',
     difficulty: 3,
     hints: [
@@ -1694,7 +1694,7 @@
 
   const gourmandeRoom = {
     id: 'c4-gourmande',
-    goal: 'Endors Gourmande, la plante carnivore qui garde l’escalier.',
+    goal: 'Endors Gourmande en trois étapes : calme-la, nourris ses têtes, laisse-la dormir. La note sous la scène dit quoi faire.',
     type: 'boss',
     difficulty: 3,
     hints: [
@@ -1799,15 +1799,15 @@
       function setPhase(name) {
         phase = name;
         svg.dataset.phase = name;
-        if (name === 'eau') phaseNote.textContent = 'Gourmande claque des mâchoires dans tous les sens. Il faudrait la calmer…';
+        if (name === 'eau') phaseNote.textContent = 'Étape 1 sur 3 : calme Gourmande. Tourne les trois tuyaux du haut pour que l’eau arrive jusqu’à l’arroseur.';
         if (name === 'repas') {
-          phaseNote.textContent = 'Gourmande se calme et ouvre des gueules affamées. Nourris chaque tête quand elle s’ouvre.';
+          phaseNote.textContent = 'Étape 2 sur 3 : quand une tête ouvre la gueule, touche son plat préféré. Chaque tête mange 2 fois ; un mauvais plat lui retire un repas.';
           menu.style.display = '';
           foodRow.style.display = '';
           renderDots();
         }
         if (name === 'berceuse') {
-          phaseNote.textContent = 'Gourmande bâille à s’en décrocher les mâchoires… Chut ! Ne touche plus à rien.';
+          phaseNote.textContent = 'Étape 3 sur 3 : Gourmande bâille. Ne touche plus à rien jusqu’à ce qu’elle s’endorme.';
           menu.style.display = 'none';
           foodRow.style.display = 'none';
           calmTime = 0;

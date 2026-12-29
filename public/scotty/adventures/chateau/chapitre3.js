@@ -220,7 +220,7 @@
 
   const darkRoom = {
     id: 'c3-noir',
-    goal: 'Trouve de quoi éclairer la bibliothèque.',
+    goal: 'Allume une bougie dans la bibliothèque. Promène ton doigt pour éclairer le noir, et touche un objet pour le prendre.',
     type: 'astuce',
     difficulty: 1,
     hints: [
@@ -343,7 +343,7 @@
 
   const sortRoom = {
     id: 'c3-rangement',
-    goal: 'Range les livres : une seule couleur par étagère.',
+    goal: 'Range une couleur par étagère. Touche une étagère puis une autre : son livre de droite va sur sa couleur ou une étagère vide.',
     type: 'logique',
     difficulty: 2,
     hints: [
@@ -487,7 +487,7 @@
 
   const wormRoom = {
     id: 'c3-vers',
-    goal: 'Des vers rongent les livres ! Touche-les quand ils sortent des trous, mais pas Pépite.',
+    goal: 'Attrape 15 vers avant que 5 ne s’échappent. Touche chaque ver qui sort d’un trou, jamais Pépite : elle t’en retire 3.',
     type: 'minijeu',
     difficulty: 2,
     hints: [
@@ -637,7 +637,7 @@
 
   const knightRoom = {
     id: 'c3-cavaliers',
-    goal: 'Échange les cavaliers blancs et les cavaliers noirs.',
+    goal: 'Amène les cavaliers blancs en bas et les noirs en haut. Touche un cavalier, puis une case où il peut sauter en L.',
     type: 'logique',
     difficulty: 3,
     hints: [
@@ -756,7 +756,7 @@
 
   const featherRoom = {
     id: 'c3-plume',
-    goal: 'Ouvre le grimoire qui refuse de s’ouvrir.',
+    goal: 'Ouvre le grimoire qui refuse de s’ouvrir. Touche-le pour l’examiner, et fouille la pièce : des objets se font glisser.',
     type: 'astuce',
     difficulty: 2,
     hints: [
@@ -1009,7 +1009,7 @@
 
   const bustRoom = {
     id: 'c3-bustes',
-    goal: 'Trouve dans quel livre est cachée la clé.',
+    goal: 'Touche le livre qui cache la clé. Sur les 4 bustes, un seul ment : trouve lequel, et crois les trois autres.',
     type: 'logique',
     difficulty: 2,
     hints: [
@@ -1069,7 +1069,7 @@
       Game.drawCat(svg, 150, 352, 0.7);
 
       // Règle du mécanisme, gardée en texte : sans elle, l'énigme n'a pas de solution.
-      const note = Game.el('div', 'panel-note', 'Un seul buste ment. Les trois autres disent la vérité.');
+      const note = Game.el('div', 'panel-note', 'Un seul buste ment, les trois autres disent la vérité. Un mauvais livre bloque tout quelques secondes, et les phrases changent.');
       const list = Game.el('div', 'clues');
       api.panel.append(note, list);
 
@@ -1158,7 +1158,7 @@
 
   const stackRoom = {
     id: 'c3-pile',
-    goal: 'Tiens en équilibre sur la pile de livres, le temps que Pépite attrape la clé.',
+    goal: 'Garde la pile debout jusqu’à remplir la jauge. Quand elle penche, ramène-la : penche le téléphone ou maintiens ◀ ou ▶.',
     type: 'capteur',
     difficulty: 2,
     hints: [
@@ -1335,7 +1335,7 @@
 
   const taquinRoom = {
     id: 'c3-taquin',
-    goal: 'Reconstitue le plan de la tour.',
+    goal: 'Remets les pièces de 1 à 8 dans l’ordre, case vide en bas à droite. Touche une pièce voisine du trou pour l’y glisser.',
     type: 'logique',
     difficulty: 2,
     viewBox: '0 0 300 290',
@@ -1447,7 +1447,7 @@
 
   const memoryRoom = {
     id: 'c3-memoire',
-    goal: 'Retrouve les 10 paires de fiches avant que le corbeau ne s’impatiente.',
+    goal: 'Retrouve les 10 paires de fiches. Touche deux fiches pour les retourner : à 14 erreurs, le corbeau mélange tout.',
     type: 'minijeu',
     difficulty: 3,
     viewBox: '0 0 300 150',
@@ -1627,7 +1627,7 @@
 
   const crowBossRoom = {
     id: 'c3-corbeau',
-    goal: 'Réponds aux trois énigmes de Plume-Noire avant que la lanterne ne s’éteigne.',
+    goal: 'Résous les 3 énigmes avant que la lanterne s’éteigne. Touche l’objet qui répond : à la 2e erreur, tout recommence.',
     type: 'boss',
     difficulty: 3,
     hints: [

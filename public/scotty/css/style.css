@@ -59,6 +59,9 @@ button { font: inherit; color: inherit; }
 .button.small { padding: 9px 16px; font-size: 14px; }
 .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 
+#hint-button.waiting { color: var(--muted); font-variant-numeric: tabular-nums; }
+.button:disabled { opacity: 0.55; cursor: default; }
+
 .icon-button {
   height: 40px;
   padding: 0 12px;

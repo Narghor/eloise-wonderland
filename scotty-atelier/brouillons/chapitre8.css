@@ -138,3 +138,6 @@
 /* ---------- Salle 10 : Plume-Noire ---------- */
 
 #scene .c8-crow { pointer-events: auto; }
+
+/* Salle 1 : la plume ; salle 6 : le boulet du ramoneur. */
+.c8-feather, .c8-ball { touch-action: none; }

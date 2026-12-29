@@ -31,22 +31,40 @@ const helpersC7 = `
 
 const tests = {
   'c7-retrecir': `(async () => {
-    __click(__tapIn('r="14" fill="#3a7fd0"')); await __wait(300);
-    __click(document.querySelector('#bag .slot')); await __wait(200);
+    const slotWith = color => [...document.querySelectorAll('#bag .slot')].find(s => s.innerHTML.includes(color));
+    const crate = document.querySelector('.c7-crate');
+    // Taille normale : la caisse ne bouge pas.
+    __click(crate); await __wait(300);
+    const stillThere = !crate.classList.contains('pushed');
+    __click(__tapIn('fill="#4fae5a" stroke="#cfe6ee"')); await __wait(200);
+    __click(__tapIn('r="14" fill="#3a7fd0"')); await __wait(200);
+    // Fiole verte : Scotty géant pousse la caisse.
+    __click(slotWith('#4fae5a')); await __wait(200);
+    __click(document.querySelector('#scene .cat')); await __wait(900);
+    __click(crate); await __wait(5200);
+    const pushed = crate.classList.contains('pushed');
+    // Fiole bleue : Scotty tout petit passe par le trou.
+    __click(slotWith('#3a7fd0')); await __wait(200);
     __click(document.querySelector('#scene .cat')); await __wait(900);
     __click(__tapIn('Q34 276')); await __wait(3200);
-    return __won(); })()`,
+    return 'caisse immobile: ' + stillThere + ' / poussée: ' + pushed + ' / ' + __won(); })()`,
   'c7-melange': `(async () => {
     // Rangées puis colonnes, comme RACKS dans chapitre7.js.
-    const racks = [{ rows: [2, 6, 5], cols: [4, 2, 1] }, { rows: [5, 1, 4, 2], cols: [3, 4, 2, 1] }];
+    const racks = [{ rows: [5, 4, 1, 2], cols: [2, 1, 4, 3] }, { rows: [4, 5, 3, 1, 2], cols: [3, 2, 5, 1, 4] }];
     const colorButtons = [...document.querySelectorAll('.c7-color-button')];
+    // D'abord une erreur : du jaune dans la première rangée gâche une fiole, le présentoir se vide.
+    __click(colorButtons[0]); __click(document.querySelectorAll('.c7-funnel')[0]); await __wait(150);
+    __click(colorButtons[1]); __click(document.querySelectorAll('.c7-funnel')[0]); await __wait(300);
+    const spoiled = document.querySelectorAll('.c7-spoiled').length;
+    await __wait(1800);
+    const emptied = document.querySelector('.stats').textContent;
     for (const rack of racks) {
       const funnels = [...document.querySelectorAll('.c7-funnel')];
       const masks = rack.rows.concat(rack.cols);
       for (let i = 0; i < masks.length; i++) for (let b = 0; b < 3; b++) if (masks[i] & (1 << b)) { __click(colorButtons[b]); __click(funnels[i]); await __wait(120); }
       await __wait(2200);
     }
-    return __won(); })()`,
+    return 'gâchées: ' + spoiled + ' / ' + emptied + ' / ' + __won(); })()`,
   'c7-bulles': `(async () => {
     await __wait(2800);
     const status = document.querySelector('.duel-status');
@@ -63,28 +81,46 @@ const tests = {
     await __wait(1200); return status.textContent + ' / ' + __won(); })()`,
   'c7-symboles': `(async () => {
     const letters = [...document.querySelectorAll('.c7-letter')];
-    for (const ch of 'TILLEUL') { __click(letters.find(b => b.textContent === ch)); await __wait(100); }
-    await __wait(2400); return __won(); })()`,
+    // Un mauvais mot bloque le clavier un moment.
+    for (const ch of 'MORARIN') { __click(letters.find(b => b.textContent === ch)); await __wait(80); }
+    await __wait(300);
+    __click(letters[0]);
+    const locked = document.querySelector('.c7-keyboard').classList.contains('locked') && document.querySelectorAll('.c7-slot.filled').length === 7;
+    await __wait(2600);
+    for (const ch of 'ROMARIN') { __click(letters.find(b => b.textContent === ch)); await __wait(100); }
+    await __wait(2400); return 'bloqué: ' + locked + ' / ' + __won(); })()`,
   'c7-marmite': `(async () => {
-    window.dispatchEvent(new Event('blur')); await __wait(400); window.dispatchEvent(new Event('focus')); await __wait(500);
+    // Sans feu, partir ne sert à rien.
+    window.dispatchEvent(new Event('blur')); await __wait(3300); window.dispatchEvent(new Event('focus')); await __wait(500);
+    const cold = __won();
+    __click(__tapIn('c7-candle-glow')); await __wait(200);
+    __click(document.querySelector('#bag .slot')); await __wait(200);
+    __click(__tapIn('rx="30" ry="5"')); await __wait(900);
+    const lit = !document.querySelector('.c7-fire').classList.contains('out');
+    window.dispatchEvent(new Event('blur')); await __wait(1200); window.dispatchEvent(new Event('focus')); await __wait(500);
     const early = __won();
-    window.dispatchEvent(new Event('blur')); await __wait(1800); window.dispatchEvent(new Event('focus'));
-    await __wait(3400); return 'trop tôt: ' + early + ' / ' + __won(); })()`,
+    window.dispatchEvent(new Event('blur')); await __wait(3300); window.dispatchEvent(new Event('focus'));
+    await __wait(3400); return 'sans feu: ' + cold + ' / feu: ' + lit + ' / trop tôt: ' + early + ' / ' + __won(); })()`,
   'c7-secoue': `(async () => {
     const flask = document.querySelector('.c7-flask');
     const start = __svgClient(160, 200);
+    // Quelques petits gestes d'abord : ils ne comptent pas.
     __pointer(flask, 'pointerdown', start);
-    for (let swing = 0; swing < 30 && !__won(); swing++) {
-      const target = __svgClient(swing % 2 === 0 ? 210 : 110, 200);
+    for (let k = 0; k < 12; k++) { __pointer(flask, 'pointermove', { x: start.x + (k % 2 === 0 ? 8 : -8), y: start.y }); await __wait(30); }
+    const small = document.querySelector('.c7-fizz-bar .progress-fill').style.width;
+    let swings = 0;
+    for (; swings < 45 && !document.querySelector('.c7-cork').classList.contains('popped'); swings++) {
+      const target = __svgClient(swings % 2 === 0 ? 210 : 110, 200);
       for (let k = 1; k <= 4; k++) { __pointer(flask, 'pointermove', { x: start.x + (target.x - start.x) * k / 4, y: start.y }); await __wait(16); }
     }
     __pointer(flask, 'pointerup', start);
-    await __wait(2500); return __won(); })()`,
+    await __wait(4500); return 'petits gestes: ' + small + ' / ' + swings + ' grands gestes / ' + __won(); })()`,
   'c7-etoiles': `(async () => {
     // Les constellations de chapitre7.js : on cherche un tracé d'un seul trait, puis on touche les étoiles une à une.
     const charts = [
-      [[0, 1], [0, 2], [1, 2], [1, 3], [2, 4], [3, 4], [1, 4], [2, 3]],
       [[4, 8], [5, 9], [7, 8], [7, 10], [2, 6], [3, 4], [4, 7], [0, 4], [0, 3], [5, 8], [5, 6], [1, 2], [8, 9], [1, 5]],
+      [[11, 12], [9, 12], [8, 9], [6, 8], [3, 6], [3, 4], [1, 4], [1, 5], [2, 5], [1, 2], [0, 1], [0, 4], [4, 6], [6, 9], [7, 9], [7, 10], [10, 12], [12, 13]],
+      [[0, 3], [2, 3], [2, 7], [6, 7], [6, 10], [10, 14], [11, 14], [11, 15], [15, 16], [12, 16], [8, 12], [4, 8], [4, 5], [5, 9], [8, 9], [8, 13], [12, 13], [11, 12], [10, 11], [7, 10], [3, 7], [1, 3]],
     ];
     function trail(lines, used, at, path) {
       if (path.length === lines.length + 1) return path;
@@ -97,7 +133,7 @@ const tests = {
     __click([...document.querySelectorAll('#panel button')].find(b => b.textContent === 'Recommencer')); await __wait(200);
     for (const lines of charts) {
       let path = null;
-      for (let s = 0; s < 12 && !path; s++) path = trail(lines, lines.map(() => false), s, [s]);
+      for (let s = 0; s < 20 && !path; s++) path = trail(lines, lines.map(() => false), s, [s]);
       const stars = [...document.querySelectorAll('.c7-star')];
       for (const star of path) { __pointer(stars[star], 'pointerdown', __center(stars[star])); await __wait(150); }
       await __wait(2400);
@@ -123,9 +159,9 @@ const tests = {
     await __wait(1500); return document.querySelector('.progress-fill').style.width + ' / ' + __won(); })()`,
   'c7-recette': `(async () => {
     const hint = await __hint2();
-    // Toutes les recettes de 4 ingrédients différents parmi 7, gardées tant qu'elles collent avec les bulles vues.
+    // Toutes les recettes de 4 ingrédients différents parmi 8, gardées tant qu'elles collent avec les bulles vues.
     let candidates = [];
-    for (let a = 0; a < 7; a++) for (let b = 0; b < 7; b++) for (let c = 0; c < 7; c++) for (let d = 0; d < 7; d++) { const r = [a, b, c, d]; if (new Set(r).size === 4) candidates.push(r); }
+    for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) for (let c = 0; c < 8; c++) for (let d = 0; d < 8; d++) { const r = [a, b, c, d]; if (new Set(r).size === 4) candidates.push(r); }
     const marks = (guess, secret) => guess.map((g, i) => g === secret[i] ? 'gold' : secret.includes(g) ? 'silver' : 'none').join(',');
     const ingredients = [...document.querySelectorAll('.c7-ingredient')];
     const taste = [...document.querySelectorAll('#panel button')].find(b => b.textContent === 'Goûter');
@@ -146,14 +182,18 @@ const tests = {
     const status = document.querySelector('.duel-status');
     const colorButtons = [...document.querySelectorAll('.c7-color-button')];
     const throwButton = [...document.querySelectorAll('#panel button')].find(b => b.textContent === 'Lancer !');
-    const enemy = document.querySelector('.c7-enemy-flask').parentNode;
-    let done = ''; let cupRounds = 0;
-    const end = Date.now() + 120000;
+    const flasks = [...document.querySelectorAll('.c7-enemy-flask')].map(f => f.parentNode);
+    let done = ''; let cupRounds = 0; let doubles = 0;
+    const end = Date.now() + 150000;
     while (!__won() && Date.now() < end) {
       await __wait(150);
-      if (enemy.style.opacity === '1' && status.textContent !== done && /Potions/.test(status.textContent)) {
+      const shown = flasks.filter(f => f.style.opacity === '1');
+      if (shown.length > 0 && status.textContent !== done && /Manche [12]/.test(status.textContent)) {
         done = status.textContent;
-        const mask = __maskOfFill[document.querySelector('.c7-enemy-liquid').getAttribute('fill')];
+        // La couleur à renvoyer : le mélange des potions que tient Grimoald.
+        let mask = 0;
+        for (const flask of shown) mask |= __maskOfFill[flask.querySelector('.c7-enemy-liquid').getAttribute('fill')];
+        if (shown.length === 2) doubles++;
         await __wait(400);
         for (let b = 0; b < 3; b++) if (mask & (1 << b)) { __click(colorButtons[b]); await __wait(120); }
         __click(throwButton);
@@ -162,7 +202,7 @@ const tests = {
       const cups = [...document.querySelectorAll('.c7-cup.tap')];
       if (cups.length === 3) { __click(cups.find(c => c.dataset.potion === 'yes')); cupRounds++; await __wait(1500); }
     }
-    await __wait(1500); return cupRounds + ' bonneteaux / ' + __won(); })()`,
+    await __wait(1500); return doubles + ' doubles / ' + cupRounds + ' bonneteaux / ' + __won(); })()`,
 };
 
 // Port de Edge : EDGE_PORT pour lancer deux tests en même temps.

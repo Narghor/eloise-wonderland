@@ -18,6 +18,14 @@ interface Update {
 
 const UPDATES: Update[] = [
   {
+    id: '2026-12-29-scotty-chapitre-6',
+    date: '29 décembre',
+    news: [
+      '🐱 Scotty : le chapitre 6 est ouvert ! Dans la salle d’armes, Boulon la petite armure t’attend… et Sire Cliquetis aussi. Ça se corse !',
+      '💡 Scotty : les consignes de toutes les salles ont été réécrites pour être claires du premier coup. Et les indices se méritent maintenant : le premier arrive après une minute de recherche.',
+    ],
+  },
+  {
     id: '2026-12-27-scotty-chapitres-3-5',
     date: '27 décembre (le soir)',
     news: ['🐱 Scotty : trois nouveaux chapitres ! La bibliothèque de Plume-Noire, la serre de Gourmande et les cachots du Sergent Croûton t’attendent, avec des énigmes plus corsées. Et partout, le jeu réagit maintenant quand tu touches quelque chose (et ton téléphone vibre, sur Android).'],

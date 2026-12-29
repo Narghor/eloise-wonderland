@@ -40,19 +40,26 @@ const tests = {
   'c8-lucarne': `(async () => {
     const tile = document.querySelector('.c8-loose'); const sash = document.querySelector('.c8-sash');
     const scaleOf = () => Number((/scaleY\\(([\\d.]+)\\)/.exec(sash.style.transform) || [0, 1])[1]);
+    const feather = document.querySelector('.c8-feather');
     // D'abord contre la vitre fermée : la tuile doit revenir.
     let end = Date.now() + 5000; while (scaleOf() < 0.99 && Date.now() < end) await __wait(30);
     await __drag(tile, __svgClient(200, 240)); await __wait(400);
     const early = __won();
+    // La plume sous le battant ouvert : le vent l'emporte, rien ne se passe.
     end = Date.now() + 6000; while (scaleOf() > 0.5 && Date.now() < end) await __wait(30);
-    await __wait(150);
+    await __wait(100);
+    await __drag(feather, __svgClient(200, 240)); await __wait(600);
+    const withFeather = __won();
+    await __wait(2600);
+    end = Date.now() + 6000; while (scaleOf() < 0.99 && Date.now() < end) await __wait(30);
+    end = Date.now() + 6000; while (scaleOf() > 0.5 && Date.now() < end) await __wait(30);
+    await __wait(100);
     await __drag(tile, __svgClient(200, 240));
-    await __wait(3600); return 'fermée: ' + early + ' / ' + __won(); })()`,
+    await __wait(3600); return 'fermée: ' + early + ' / plume: ' + withFeather + ' / ' + __won(); })()`,
   'c8-cheminees': `(async () => {
     const hint = await __hint2();
-    const P = [[1,2,1,2],[0,1,5,2],[0,0,3,2],[0,1,4,3],[0,3,0,2],[1,1,0,3],[0,3,2,2],[1,0,4,2],[0,3,3,2],[1,5,4,2],[1,4,4,2]];
-    const start = P.map(p => p[0] ? p[3 - 1 + 0] : 0);
     // [horizontal, row, col, length] ; position le long de l'axe
+    const P = [[1,2,3,2],[0,3,2,2],[0,0,5,3],[0,0,3,2],[0,1,2,2],[0,3,3,2],[1,0,1,2],[1,4,4,2],[1,3,4,2],[0,1,1,2],[0,0,0,2],[0,0,4,2],[1,5,3,2],[1,5,1,2]];
     const pos0 = P.map(p => p[0] ? p[2] : p[1]);
     const grid = pos => { const g = new Array(36).fill(-1); P.forEach((p, i) => { for (let k = 0; k < p[3]; k++) { const r = p[0] ? p[1] : pos[i] + k, c = p[0] ? pos[i] + k : p[2]; g[r * 6 + c] = i; } }); return g; };
     const free = (g, p, a) => g[(p[0] ? p[1] : a) * 6 + (p[0] ? a : p[2])] === -1;
@@ -69,7 +76,9 @@ const tests = {
     }
     await __wait(2500); return 'indice: ' + hint.lit.slice(0, 40) + ' / ' + moves.length + ' coups / ' + __won(); })()`,
   'c8-course': `(async () => {
-    const course = [['chimney',300],['gap',460],['chimney',620],['sheet',760],['gap',900],['chimney',1110],['chimney',1200],['gap',1340],['sheet',1480],['gap',1600],['chimney',1720],['sheet',1930],['chimney',2010],['gap',2130],['gap',2260],['sheet',2390],['chimney',2470]];
+    const course = [['chimney',280],['gap',400],['chimney',520],['sheet',640],['chimney',720],['gap',820],
+      ['chimney',1040],['chimney',1120],['gap',1220],['sheet',1350],['gap',1450],['chimney',1560],['chimney',1640],['sheet',1760],['gap',1860],['gap',1970],['chimney',2080],['sheet',2170],['chimney',2250],['gap',2340],
+      ['gap',2560],['chimney',2670],['chimney',2750],['sheet',2850],['gap',2950],['chimney',3060],['gap',3150],['sheet',3270],['chimney',3350],['gap',3440]];
     const world = document.querySelector('.c8-run-world');
     const small = __button('Petit saut'); const big = __button('Grand saut');
     const dist = () => { const m = /translate\\(([-\\d.]+)/.exec(world.getAttribute('transform') || ''); return m ? 74 - Number(m[1]) : 0; };
@@ -80,7 +89,7 @@ const tests = {
       const d = dist(); if (d < last - 5) { crashes++; done = new Set([...done].filter(i => course[i][1] < d)); } last = d;
       course.forEach(([kind, at], i) => {
         if (done.has(i)) return;
-        const trigger = kind === 'gap' ? at - 8 : at - 26;
+        const trigger = kind === 'gap' ? at - 8 : at - 30;
         if (d >= trigger && d < trigger + 10) { done.add(i); const b = kind === 'gap' ? big : small; __pointer(b, 'pointerdown', __center(b)); }
       });
     }
@@ -102,13 +111,25 @@ const tests = {
   'c8-linge': `(async () => {
     const hint = await __hint2();
     const hooks = [...document.querySelectorAll('.c8-hook')];
-    for (let i = 0; i < 9; i++) { await __drag(hooks[i], __svgClient(60 + (i % 3) * 90, 130 + Math.floor(i / 3) * 90)); await __wait(120); }
-    await __wait(3000); return 'indice: ' + hint.lit.slice(0, 30) + ' / ' + document.querySelector('.duel-status').textContent + ' / ' + __won(); })()`,
+    // D'abord un crochet lâché sur un autre : il doit revenir d'où il vient.
+    const before = hooks[0].getAttribute('transform');
+    await __drag(hooks[0], __center(hooks[1])); await __wait(150);
+    const bounced = hooks[0].getAttribute('transform') === before;
+    // Deux passes : un crochet lâché sur un crochet pas encore rangé revient, la seconde passe le range.
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < 12; i++) { await __drag(hooks[i], __svgClient(60 + (i % 3) * 90, 100 + Math.floor(i / 3) * 75)); await __wait(100); if (__won()) break; }
+    }
+    await __wait(3000); hint.lit = 'revient: ' + bounced + ' ' + hint.lit; return 'indice: ' + hint.lit.slice(0, 30) + ' / ' + document.querySelector('.duel-status').textContent + ' / ' + __won(); })()`,
   'c8-suie': `(async () => {
-    const rope = document.querySelector('.c8-rope-end');
+    const rope = document.querySelector('.c8-rope-end'); const ball = document.querySelector('.c8-ball');
     const against = () => { const s = document.querySelector('.c8-smoke.against'); const m = /translate\\(([-\\d.]+) ([-\\d.]+)\\)/.exec(s.getAttribute('transform')); return { x: Number(m[1]), y: Number(m[2]) }; };
-    // D'abord une mauvaise cheminée : chaussette, attente, et Suie change de cheminée.
+    // Sans le boulet, la corde ressort toute seule, même dans la bonne cheminée.
     const first = against();
+    await __drag(rope, __svgClient(first.x, first.y)); await __wait(3000);
+    const blownOut = !rope.classList.contains('c8-tug') && !__won();
+    await __drag(ball, __svgClient(40, 312)); await __wait(300);
+    const tied = ball.style.display === 'none';
+    // Puis une mauvaise cheminée : chaussette, attente, et Suie change de cheminée.
     const wrongX = first.x === 30 ? 80 : 30; const wrongY = wrongX === 30 ? 278 - 52 - 14 : 278 - 74 - 14;
     await __drag(rope, __svgClient(wrongX, wrongY)); await __wait(1600);
     const moved = against().x !== first.x;
@@ -117,7 +138,7 @@ const tests = {
     await __drag(rope, __svgClient(spot.x, spot.y));
     const end = Date.now() + 5000; while (!rope.classList.contains('c8-tug') && Date.now() < end) await __wait(50);
     __pointer(rope, 'pointerdown', __center(rope));
-    await __wait(3200); return 'Suie a changé: ' + moved + ' / ' + __won(); })()`,
+    await __wait(3200); return 'ressort: ' + blownOut + ' / boulet: ' + tied + ' / Suie a changé: ' + moved + ' / ' + __won(); })()`,
   'c8-tuiles': `(async () => {
     const svg = document.getElementById('scene'); const bat = document.querySelector('.c8-bat');
     const batPos = () => { const m = /translate\\(([-\\d.]+)px, ([-\\d.]+)px/.exec(bat.style.transform); return { x: Number(m[1]), y: Number(m[2]) }; };
@@ -136,12 +157,12 @@ const tests = {
     await __wait(500); return document.querySelector('.duel-status').textContent + ' / ' + __won(); })()`,
   'c8-lanternes': `(async () => {
     const svg = document.getElementById('scene');
-    const sol = [[4,5,6,13,20,27,34],[41,48,47],[40,33,26,19],[12,11,18,25,32,39,46,45],[38,31,24,17,10,3,2,9],[16,23,30,37,44,43,42,35],[36,29,28,21,22,15],[14,7,0,1,8]];
-    const at = c => __svgClient(24 + (c % 7) * 36 + 18, 96 + Math.floor(c / 7) * 36 + 18);
+    const sol = [[49,57,56,48,40,32,24,16,17,9,8,0,1,2,10],[11,3,4,5,6,7,15,23,31,30,38,39,47,46,54],[55,63,62,61],[60,52,53,45],[37,36,44,43,51,59,58],[50,42,41,33],[34,35,27,28,29,21,22,14],[13,12,20,19,18,26,25]];
+    const at = c => __svgClient(14 + (c % 8) * 34 + 17, 82 + Math.floor(c / 8) * 34 + 17);
     const trace = async path => { __pointer(svg, 'pointerdown', at(path[0])); for (const c of path.slice(1)) { __pointer(svg, 'pointermove', at(c)); await __wait(15); } __pointer(svg, 'pointerup', at(path[path.length - 1])); await __wait(80); };
     const hint = await __hint2();
     // Un mauvais tracé, puis Annuler.
-    await trace([14, 21]); __click(__button('Annuler')); await __wait(100);
+    await trace([49, 41]); __click(__button('Annuler')); await __wait(100);
     for (const path of sol) await trace(path);
     await __wait(3000); return 'indice: ' + hint.lit.slice(0, 20) + ' / ' + __won(); })()`,
   'c8-pigeons': `(async () => {

@@ -7,7 +7,9 @@
    Nouveautés : le rayon de lune, les ronflements qui couvrent les pas, le parquet qui grince (lattes à deviner
    d'après leurs voisines), le solitaire des boutons, la berceuse à jouer en rythme, l'échelle de corde à tirer
    tout doucement, le nid de Plume-Noire, la montre lue dans un miroir, le ressort en spirale à suivre au doigt,
-   et le boss : le Baron somnambule, en trois manches. */
+   et le boss : le Baron somnambule, en quatre manches.
+   Dernier chapitre, le plus dur du jeu (retour des testeurs du 2026-12-29) : énigmes plus grandes, mini-jeux plus
+   rapides avec moins de marge, devinettes avec une trace de plus, boss avec une manche de plus. */
 
 (function () {
   const svgGroup = Game.svgGroup;
@@ -400,27 +402,29 @@
      Salle 1 : les rideaux (astuce, facile)
      ------------------------------------------------------------------ */
 
-  // Les rayons de lune descendent tous avec la même pente (BEAM_SLOPE) : la fenêtre de gauche éclaire
-  // la table de chevet, celle du milieu le visage du Baron, celle de droite le pied du lit.
-  // Le petit trou de mite du rideau de droite montre cette pente dès le départ.
-  const BEAM_SLOPE = 0.3;
+  // Les rayons de lune descendent tous avec la même pente (BEAM_SLOPE, négative : la lune est à droite, les rayons
+  // filent vers la gauche). La fenêtre au-dessus du lit éclaire la table de chevet, celle de droite le visage du Baron,
+  // les deux de gauche le parquet vide. Le petit trou de mite du rideau de droite montre cette pente dès le départ.
+  // L'idée à trouver : la bonne fenêtre n'est pas celle au-dessus de la table, mais celle au-dessus du lit.
+  const BEAM_SLOPE = -0.45;
   const CURTAIN_WINDOWS = [
-    { x: 18, target: 'clock' },
-    { x: 134, target: 'baron' },
-    { x: 238, target: 'feet' },
+    { x: 15, target: 'floor', targetY: 150 },
+    { x: 85, target: 'floor', targetY: 262 },
+    { x: 165, target: 'clock', targetY: 216 },
+    { x: 258, target: 'baron', targetY: 186 },
   ];
   const CURTAIN_TOP = 12;
-  const CURTAIN_WIDTH = 34;
-  const CURTAIN_HEIGHT = 74;
+  const CURTAIN_WIDTH = 30;
+  const CURTAIN_HEIGHT = 66;
 
   const curtainsRoom = {
     id: 'c10-rideaux',
-    goal: 'Il fait trop noir pour trouver l’horloge. Ouvre un rideau pour qu’un rayon de lune éclaire la table de chevet, et surtout pas le Baron.',
+    goal: 'Ouvre le rideau dont le rayon de lune éclairera l’horloge. Si la lune touche le visage du Baron, il se réveille.',
     type: 'astuce',
     difficulty: 1,
     hints: [
-      'Regarde le petit trou dans le rideau de droite : le filet de lune qui en sort descend en biais. Tous les rayons de lune penchent pareil.',
-      'Un rayon part vers la droite en descendant : la fenêtre à ouvrir est à gauche de la table de chevet. Touche le rideau de gauche.',
+      'Regarde le petit trou du rideau de droite : le filet de lune descend en penchant vers la gauche. Tous les rayons de lune penchent pareil.',
+      'Le bon rayon part d’une fenêtre à droite de la table de chevet, au-dessus du lit, et redescend vers la gauche jusqu’à l’horloge.',
     ],
     victory: 'Un rayon d’argent glisse jusqu’à la table de chevet : l’horloge magique est là, arrêtée sur minuit. Le Baron, lui, ronfle toujours. Pépite lève le pouce.',
     build(api) {
@@ -444,7 +448,7 @@
         curtains.push({ item, element: curtain, isOpen: false });
       }
       // le trou de mite du rideau de droite et son filet de lune, qui tombe sur la tenture du lit
-      const holeX = CURTAIN_WINDOWS[2].x + 9;
+      const holeX = CURTAIN_WINDOWS[3].x + 9;
       const holeY = CURTAIN_TOP + 40;
       const spotY = 150;
       svgGroup('<path d="M' + (holeX - 1) + ' ' + holeY + ' L' + (holeX + 1) + ' ' + holeY + ' L' + (holeX + 1 + (spotY - holeY) * BEAM_SLOPE) + ' ' + spotY + ' L' + (holeX - 1 + (spotY - holeY) * BEAM_SLOPE) + ' ' + spotY + ' Z" fill="#fff6d5" opacity="0.55"/>' +
@@ -484,7 +488,7 @@
         Game.playSound('select');
         const target = curtain.item.target;
         if (target === 'clock') {
-          svgGroup(beamMarkup(curtain.item, 216), beamLayer);
+          svgGroup(beamMarkup(curtain.item, curtain.item.targetY), beamLayer);
           isBusy = true;
           api.later(() => {
             clock.style.transition = 'opacity 0.8s';
@@ -496,14 +500,13 @@
           api.later(() => api.solve(), 1900);
           return;
         }
-        if (target === 'feet') {
-          // Le pied du lit dans la lune : les orteils du Baron gigotent sous la couverture, sans plus.
-          svgGroup(beamMarkup(curtain.item, 262), beamLayer);
-          api.later(() => Game.emote(svg, 266, 236, '🦶'), 400);
+        if (target === 'floor') {
+          // Le rayon tombe sur le parquet vide, à gauche : rien de plus, mais on voit bien sa pente.
+          svgGroup(beamMarkup(curtain.item, curtain.item.targetY), beamLayer);
           return;
         }
         // La lune sur le visage du Baron : il grogne, se retourne, et Pépite referme tout en vitesse.
-        svgGroup(beamMarkup(curtain.item, 186), beamLayer);
+        svgGroup(beamMarkup(curtain.item, curtain.item.targetY), beamLayer);
         isBusy = true;
         api.later(() => {
           startle(bed, 1600, api);
@@ -536,7 +539,7 @@
 
       return {
         showHint(level) {
-          if (level === 2) curtains[0].element.classList.add('hinted');
+          if (level === 2) curtains[2].element.classList.add('hinted');
         },
       };
     },
@@ -598,23 +601,22 @@
     };
   }
 
-  // Les tapis du trajet (en x), où l'on peut marcher sans bruit.
+  // Les tapis du trajet (en x), où l'on peut marcher sans bruit : un seul petit tapis au milieu pour souffler.
   const SNORE_RUGS = [
-    { from: 0, to: 46 },
-    { from: 112, to: 146 },
-    { from: 206, to: 232 },
+    { from: 0, to: 40 },
+    { from: 142, to: 162 },
   ];
   const SNORE_START = 26;
   const SNORE_END = 262;
 
   const snoreRoom = {
     id: 'c10-ronflements',
-    goal: 'Traverse la chambre jusqu’à la table de chevet. Sur le parquet, n’avance que quand les ronflements du Baron couvrent tes pas.',
+    goal: 'Rejoins la table de chevet en maintenant le bouton. Sur le parquet, n’avance que pendant les ronflements (les Z) ; les tapis sont silencieux.',
     type: 'minijeu',
     difficulty: 2,
     hints: [
-      'Garde le doigt sur le bouton pendant que les Z montent au-dessus du Baron, lâche dès qu’ils disparaissent. Sur les tapis, tu peux marcher quand tu veux.',
-      'Regarde son ventre : quand il gonfle, le Baron inspire en silence, et le ronflement vient juste après. Méfie-toi : certains ronflements s’arrêtent net.',
+      'Appuie sur le bouton dès que les Z montent au-dessus du Baron, lâche dès qu’ils disparaissent. Le petit tapis du milieu permet de souffler.',
+      'Regarde son ventre : quand il gonfle, le Baron inspire en silence, et le ronflement vient juste après. Certains ronflements s’arrêtent net : garde le doigt prêt à lâcher.',
     ],
     victory: 'Pas un craquement : Scotty arrive au pied de la table de chevet comme une ombre. Le Baron ronfle de plus belle. « Tu marches mieux que Lumignon ne vole », souffle Pépite.',
     build(api) {
@@ -651,9 +653,9 @@
 
       const sneak = createSneak({
         random: api.random,
-        isHard: false,
-        speed: 34,
-        noisePerSecond: 2.4,
+        isHard: true,
+        speed: 30,
+        noisePerSecond: 3.2,
         isOnRug(position) {
           for (const rug of SNORE_RUGS) {
             if (position >= rug.from && position <= rug.to) return true;
@@ -713,30 +715,34 @@
   };
 
   /* ------------------------------------------------------------------
-     Salle 3 : le parquet qui grince (logique, moyen)
+     Salle 3 : le parquet qui grince (logique, difficile)
      ------------------------------------------------------------------ */
 
-  // Grille de 5 lattes sur 6, vue de dessus. X = latte qui grince. Sur chaque latte où passe Scotty,
-  // Pépite entend combien de lattes voisines (par un côté) grincent. Départ : en bas au milieu ; il faut atteindre
-  // la rangée du haut. Vérifié par ordinateur (scratchpad c10/parquet.mjs) : on y arrive sans jamais deviner,
-  // en appliquant seulement « le nombre est atteint, les autres voisines sont sûres » et « il reste juste assez
-  // de voisines inconnues, elles grincent toutes ». Un joueur qui marche au hasard (deux grincements permis)
-  // n'y arrive jamais sur 2000 essais.
+  // Grille de 6 lattes sur 7, vue de dessus. X = latte qui grince. Sur chaque latte où passe Scotty,
+  // Pépite entend combien de lattes voisines (par un côté) grincent. Départ : en bas, devant la porte ; il faut
+  // atteindre la latte du coin haut gauche, au pied de la table de chevet. Le chemin sûr part à droite, monte le long
+  // du mur et revient par le haut (14 pas). Vérifié par ordinateur (scratchpad d10/parquet.mjs) : on y arrive sans
+  // jamais deviner, en 24 déductions des deux seules règles « le compte est atteint, les autres voisines sont sûres »
+  // et « il reste juste assez de voisines inconnues, elles grincent toutes » ; un joueur qui marche au hasard
+  // (un grincement permis) n'y arrive jamais sur 3000 essais. Le joueur peut marquer d'un drapeau les lattes
+  // qu'il a devinées, pour ne rien avoir à retenir.
   const FLOOR_GRID = [
-    '..XXX',
-    '.X...',
-    '..XX.',
-    '..X..',
-    '.X.XX',
-    '....X',
+    '.....X',
+    'XX....',
+    '.XX...',
+    'XXX...',
+    'X.XXX.',
+    '.X.X..',
+    '......',
   ];
-  const FLOOR_COLUMNS = 5;
-  const FLOOR_ROWS = 6;
-  const FLOOR_CELL_W = 50;
-  const FLOOR_CELL_H = 40;
-  const FLOOR_LEFT = 25;
-  const FLOOR_TOP = 82;
-  const FLOOR_START = 5 * FLOOR_COLUMNS + 2;
+  const FLOOR_COLUMNS = 6;
+  const FLOOR_ROWS = 7;
+  const FLOOR_CELL_W = 44;
+  const FLOOR_CELL_H = 36;
+  const FLOOR_LEFT = 18;
+  const FLOOR_TOP = 70;
+  const FLOOR_START = 6 * FLOOR_COLUMNS + 2;
+  const FLOOR_GOAL = 0;
 
   function isCreaky(cell) {
     const row = Math.floor(cell / FLOOR_COLUMNS);
@@ -754,29 +760,31 @@
 
   const floorRoom = {
     id: 'c10-parquet',
-    goal: 'Le parquet grince par endroits. Rejoins la table de chevet, en haut, sans faire de bruit. Sur chaque latte où tu passes, Pépite entend combien de lattes voisines grincent.',
+    goal: 'Rejoins la table de chevet sans faire grincer le parquet. Chaque latte où tu passes indique combien de ses voisines grincent.',
     type: 'logique',
-    difficulty: 2,
+    difficulty: 3,
     hints: [
-      'Le chiffre compte les lattes qui touchent celle-ci par un côté (pas en diagonale). Un 0 : toutes ses voisines sont sûres. Commence par les cases où le compte est déjà complet.',
-      'Si une latte dit 3 et qu’il ne lui reste que trois voisines inconnues, elles grincent toutes. Le chemin longe le bord gauche.',
+      'Le chiffre compte les lattes voisines par un côté (pas en diagonale) qui grincent. Quand ce compte est atteint, toutes ses autres voisines sont sûres.',
+      'S’il reste juste autant de voisines inconnues que le chiffre, elles grincent toutes : marque-les d’un drapeau. Le chemin part à droite, longe le mur, puis revient par le haut.',
     ],
     victory: 'Latte après latte, sans un craquement : Scotty saute sur le tapis de la table de chevet. Pépite essuie son front : « J’ai cru que mon cœur allait grincer. »',
     build(api) {
       const svg = api.scene;
-      // vue de dessus : le plancher, le pied du lit en haut, la porte en bas
+      const gridRight = FLOOR_LEFT + FLOOR_COLUMNS * FLOOR_CELL_W;
+      const gridBottom = FLOOR_TOP + FLOOR_ROWS * FLOOR_CELL_H;
+      const doorX = FLOOR_LEFT + 2 * FLOOR_CELL_W;
+      // vue de dessus : le plancher, la table de chevet en haut à gauche, le pied du lit en haut, la porte en bas
       svgGroup(ROOM_DEFS +
         '<rect x="-300" y="-600" width="900" height="1200" fill="url(#c10-planks)"/>' +
         '<rect x="-300" y="-600" width="900" height="1200" fill="#090614" opacity="0.45"/>' +
-        '<rect x="70" y="-40" width="160" height="96" rx="6" fill="url(#c10-quilt)" stroke="#3a2010" stroke-width="3"/>' +
-        '<rect x="62" y="46" width="176" height="14" rx="3" fill="#6a3e20" stroke="#3a2010" stroke-width="1.5"/>' +
-        '<circle cx="62" cy="53" r="8" fill="#b8862b"/><circle cx="238" cy="53" r="8" fill="#b8862b"/>' +
-        '<rect x="0" y="34" width="56" height="40" rx="4" fill="#7a2a3a" stroke="#d9b45a" stroke-width="2"/>' +
-        '<rect x="4" y="38" width="48" height="32" rx="3" fill="none" stroke="#d9b45a" stroke-width="1" stroke-dasharray="3 2"/>' +
-        '<rect x="248" y="20" width="44" height="44" fill="#5e3820" stroke="#3a2010" stroke-width="2"/>' +
-        '<circle cx="270" cy="42" r="10" fill="#d9a93a" stroke="#8a6418"/><circle cx="270" cy="42" r="6.5" fill="#f6efd8"/>' +
-        '<path d="M270 42 v-5 M270 42 v-4" stroke="#2a1a10" stroke-width="1.2"/>' +
-        '<rect x="100" y="328" width="100" height="40" fill="#1a1020"/><rect x="104" y="328" width="92" height="6" fill="#3a2418"/>', svg);
+        '<rect x="110" y="-40" width="150" height="88" rx="6" fill="url(#c10-quilt)" stroke="#3a2010" stroke-width="3"/>' +
+        '<rect x="102" y="46" width="166" height="13" rx="3" fill="#6a3e20" stroke="#3a2010" stroke-width="1.5"/>' +
+        '<circle cx="102" cy="52" r="7" fill="#b8862b"/><circle cx="268" cy="52" r="7" fill="#b8862b"/>' +
+        '<rect x="16" y="14" width="48" height="48" fill="#5e3820" stroke="#3a2010" stroke-width="2"/>' +
+        '<circle cx="40" cy="38" r="12" fill="#d9a93a" stroke="#8a6418"/><circle cx="40" cy="38" r="8" fill="#f6efd8"/>' +
+        '<path d="M40 38 v-6 M40 38 h4" stroke="#2a1a10" stroke-width="1.4"/>' +
+        '<rect x="' + (doorX - 2) + '" y="' + (gridBottom + 6) + '" width="' + (FLOOR_CELL_W + 4) + '" height="40" fill="#1a1020"/>' +
+        '<rect x="' + doorX + '" y="' + (gridBottom + 6) + '" width="' + FLOOR_CELL_W + '" height="5" fill="#3a2418"/>', svg);
       const cells = [];
       const cellLayer = svgGroup('', svg);
       for (let cell = 0; cell < FLOOR_COLUMNS * FLOOR_ROWS; cell += 1) {
@@ -784,48 +792,61 @@
         const row = Math.floor(cell / FLOOR_COLUMNS);
         const x = FLOOR_LEFT + column * FLOOR_CELL_W;
         const y = FLOOR_TOP + row * FLOOR_CELL_H;
+        const goalMark = cell === FLOOR_GOAL
+          ? '<rect x="' + (x + 4) + '" y="' + (y + 4) + '" width="' + (FLOOR_CELL_W - 8) + '" height="' + (FLOOR_CELL_H - 8) + '" rx="3" fill="none" stroke="#d9b45a" stroke-width="1.5" stroke-dasharray="3 2"/>'
+          : '';
         const group = svgGroup(
-          '<rect class="c10-plank" x="' + (x + 1.5) + '" y="' + (y + 1.5) + '" width="' + (FLOOR_CELL_W - 3) + '" height="' + (FLOOR_CELL_H - 3) + '" rx="3"/>' +
-          '<path d="M' + (x + 6) + ' ' + (y + 14) + ' q12 3 24 0 M' + (x + 16) + ' ' + (y + 28) + ' q10 2 22 0" stroke="#3a2010" stroke-width="0.8" fill="none" opacity="0.6"/>' +
-          '<text class="c10-plank-count" x="' + (x + 13) + '" y="' + (y + 21) + '" text-anchor="middle" font-size="18" font-family="Georgia" font-weight="bold"></text>', cellLayer, 'c10-cell');
+          '<rect class="c10-plank" x="' + (x + 1.5) + '" y="' + (y + 1.5) + '" width="' + (FLOOR_CELL_W - 3) + '" height="' + (FLOOR_CELL_H - 3) + '" rx="3"/>' + goalMark +
+          '<path d="M' + (x + 6) + ' ' + (y + 12) + ' q10 3 20 0 M' + (x + 14) + ' ' + (y + 26) + ' q9 2 20 0" stroke="#3a2010" stroke-width="0.8" fill="none" opacity="0.6"/>' +
+          '<text class="c10-plank-count" x="' + (x + 12) + '" y="' + (y + 19) + '" text-anchor="middle" font-size="16" font-family="Georgia" font-weight="bold"></text>', cellLayer, 'c10-cell');
         cells.push({ group, text: group.querySelector('text'), x: x + FLOOR_CELL_W / 2, y: y + FLOOR_CELL_H / 2 });
       }
-      const cat = Game.drawCat(svg, 0, 0, 0.4);
+      const cat = Game.drawCat(svg, 0, 0, 0.36);
       cat.style.pointerEvents = 'none';
-      Game.drawMouse(svg, 218, 352, 0.9);
-      const lumignon = drawLumignon(svg, 80, 330, 0.9);
-      lumignon.style.pointerEvents = 'none';
+      Game.drawMouse(svg, gridRight - 20, gridBottom + 28, 0.8);
 
       const gauge = createWakeGauge(api.panel, 2);
-      const note = Game.el('div', 'panel-note', 'Touche une latte voisine d’une latte déjà sûre pour y aller.');
-      api.panel.appendChild(note);
+      const modeButton = Game.el('button', 'button secondary small c10-mode', '');
+      const note = Game.el('div', 'panel-note', 'Touche une latte voisine d’une latte sûre pour y aller. En mode drapeau, touche une latte pour la marquer.');
+      api.panel.append(modeButton, note);
 
       let visited = [];
       let marked = [];
-      let current = FLOOR_START;
+      let flags = [];
+      let isFlagMode = false;
       let isBusy = false;
+
+      function renderMode() {
+        modeButton.textContent = isFlagMode ? 'Mode : 🚩 drapeau' : 'Mode : 🐾 marcher';
+        modeButton.classList.toggle('c10-flag-mode', isFlagMode);
+      }
 
       function placeCat(cell, durationMs) {
         // Scotty se pose dans le coin bas droit de la latte, pour laisser voir le chiffre en haut à gauche.
-        Game.moveCat(cat, cells[cell].x + 8, cells[cell].y + 17, durationMs);
+        Game.moveCat(cat, cells[cell].x + 8, cells[cell].y + 15, durationMs);
       }
 
       function render() {
         cells.forEach((item, cell) => {
           const isVisited = visited.includes(cell);
           const isMarked = marked.includes(cell);
+          const isFlagged = flags.includes(cell);
           item.group.classList.toggle('visited', isVisited);
           item.group.classList.toggle('creaky', isMarked);
-          item.text.textContent = isVisited ? String(countCreakyNeighbors(cell)) : (isMarked ? '!' : '');
+          item.group.classList.toggle('flagged', isFlagged && !isMarked);
+          let label = '';
+          if (isVisited) label = String(countCreakyNeighbors(cell));
+          else if (isMarked) label = '!';
+          else if (isFlagged) label = '🚩';
+          item.text.textContent = label;
         });
       }
 
       function restart() {
         visited = [FLOOR_START];
         marked = [];
-        current = FLOOR_START;
         gauge.reset();
-        placeCat(current, 0);
+        placeCat(FLOOR_START, 0);
         render();
       }
 
@@ -836,14 +857,30 @@
         return false;
       }
 
+      // Pose ou retire un drapeau sur une latte encore inconnue.
+      function toggleFlag(cell) {
+        if (visited.includes(cell) || marked.includes(cell)) {
+          Game.wiggle(cells[cell].group, true);
+          return;
+        }
+        const index = flags.indexOf(cell);
+        if (index >= 0) flags.splice(index, 1);
+        else flags.push(cell);
+        Game.playTone(520, 50);
+        render();
+      }
+
       function step(cell) {
         if (isBusy || api.isSolved()) return;
+        if (isFlagMode) {
+          toggleFlag(cell);
+          return;
+        }
         if (visited.includes(cell)) {
-          current = cell;
           placeCat(cell, 250);
           return;
         }
-        if (marked.includes(cell) || !isReachable(cell)) {
+        if (marked.includes(cell) || flags.includes(cell) || !isReachable(cell)) {
           Game.wiggle(cells[cell].group, true);
           return;
         }
@@ -857,10 +894,11 @@
           api.shakeScene();
           const isAwake = gauge.add();
           if (isAwake) {
-            // Deuxième grincement : le Baron grogne, Scotty retourne à la porte et tout est à refaire.
+            // Deuxième grincement : le Baron grogne, Scotty retourne à la porte et tout est à refaire
+            // (les drapeaux restent, le parquet ne change pas).
             isBusy = true;
             Game.playSound('wrong');
-            Game.emote(svg, 150, 20, '😠');
+            Game.emote(svg, 185, 20, '😠');
             api.later(() => {
               restart();
               isBusy = false;
@@ -870,36 +908,50 @@
         }
         Game.playSound('select');
         visited.push(cell);
-        current = cell;
         placeCat(cell, 250);
         render();
-        if (Math.floor(cell / FLOOR_COLUMNS) === 0) {
+        if (cell === FLOOR_GOAL) {
           isBusy = true;
           api.later(() => {
-            Game.moveCat(cat, 28, 66, 500);
-            Game.emote(svg, 28, 20, '✨');
+            Game.moveCat(cat, 40, 62, 500);
+            Game.emote(svg, 40, 10, '✨');
           }, 350);
           api.later(() => api.solve(), 1300);
         }
       }
 
       cells.forEach((item, cell) => tap(item.group, () => step(cell)));
+      modeButton.addEventListener('click', () => {
+        isFlagMode = !isFlagMode;
+        Game.playSound('select');
+        renderMode();
+      });
+      renderMode();
       restart();
 
-      // La prochaine latte sûre qu'un joueur peut prouver, pour l'indice 2.
-      function provenSafeCell() {
-        for (const cell of visited) {
-          const neighbors = Game.neighborCells(cell, FLOOR_COLUMNS, FLOOR_ROWS);
-          const known = [];
-          const unknown = [];
-          for (const other of neighbors) {
-            if (visited.includes(other)) continue;
-            if (marked.includes(other)) known.push(other);
-            else unknown.push(other);
+      // Une latte sûre qu'on peut prouver avec ce qui est découvert, voisine du chemin, pour l'indice 2.
+      // On déduit d'abord les lattes qui grincent forcément (règle 2), puis on cherche une latte dont le compte
+      // est atteint (règle 1).
+      function findProvenSafeCell() {
+        const creaky = marked.slice();
+        let hasChanged = true;
+        while (hasChanged) {
+          hasChanged = false;
+          for (const cell of visited) {
+            const unknown = [];
+            let knownCreaky = 0;
+            for (const other of Game.neighborCells(cell, FLOOR_COLUMNS, FLOOR_ROWS)) {
+              if (visited.includes(other)) continue;
+              if (creaky.includes(other)) knownCreaky += 1;
+              else unknown.push(other);
+            }
+            const count = countCreakyNeighbors(cell);
+            if (unknown.length > 0 && knownCreaky === count) return unknown[0];
+            if (unknown.length > 0 && knownCreaky + unknown.length === count) {
+              for (const other of unknown) creaky.push(other);
+              hasChanged = true;
+            }
           }
-          if (unknown.length === 0) continue;
-          const count = countCreakyNeighbors(cell);
-          if (known.length === count) return unknown[0];
         }
         return null;
       }
@@ -907,7 +959,7 @@
       return {
         showHint(level) {
           if (level !== 2) return;
-          const cell = provenSafeCell();
+          const cell = findProvenSafeCell();
           if (cell !== null) cells[cell].group.classList.add('hinted');
         },
       };
@@ -920,9 +972,10 @@
 
   // Croix de 5 x 5 trous sans les coins. Un bouton saute par-dessus un voisin (pas en diagonale) dans un trou
   // libre juste derrière ; le bouton sauté tombe dans la boîte. Il doit rester un seul bouton, sur l'écusson du milieu.
-  // Vérifié par ordinateur (scratchpad c10/solitaire.mjs) : une seule suite de sauts gagne ; en jouant au hasard,
-  // on gagne 1 fois sur 3000.
-  const PEG_START = [2, 3, 6, 9, 10, 16, 17, 18, 21];
+  // 12 boutons, donc 11 sauts. Vérifié par ordinateur (scratchpad d10/solitaire.mjs et sol_check.mjs) : un seul
+  // ensemble de sauts gagne (on peut seulement en changer l'ordre), un seul des cinq premiers sauts possibles
+  // ne mène pas à une impasse, et en jouant au hasard on gagne 6 fois sur 100 000.
+  const PEG_START = [3, 6, 7, 8, 9, 11, 13, 16, 18, 19, 22, 23];
   const PEG_CENTER = 12;
   const PEG_CELL = 42;
   const PEG_LEFT = 45;
@@ -947,6 +1000,40 @@
     return (fromY + toY) / 2 * 5 + (fromX + toX) / 2;
   }
 
+  // Les sauts possibles : liste de { from, middle, to }.
+  function listJumps(pegs) {
+    const jumps = [];
+    for (const from of pegs) {
+      for (const to of [from - 10, from + 10, from - 2, from + 2]) {
+        if (to < 0 || to > 24 || !isPegHole(to) || pegs.includes(to)) continue;
+        const middle = jumpedCell(from, to);
+        if (middle >= 0 && pegs.includes(middle)) jumps.push({ from, middle, to });
+      }
+    }
+    return jumps;
+  }
+
+  // Un saut qui mène encore à la victoire (un seul bouton, au milieu), ou null. Recherche complète, petite
+  // (quelques milliers de positions au plus) ; seen retient les positions perdantes déjà vues.
+  function findWinningJump(pegs, seen) {
+    for (const jump of listJumps(pegs)) {
+      const next = [];
+      for (const peg of pegs) {
+        if (peg !== jump.from && peg !== jump.middle) next.push(peg);
+      }
+      next.push(jump.to);
+      if (next.length === 1) {
+        if (next[0] === PEG_CENTER) return jump;
+        continue;
+      }
+      const key = next.slice().sort((a, b) => a - b).join(',');
+      if (seen.has(key)) continue;
+      if (findWinningJump(next, seen) !== null) return jump;
+      seen.set(key, true);
+    }
+    return null;
+  }
+
   function canMove(pegs) {
     for (const from of pegs) {
       for (const to of [from - 10, from + 10, from - 2, from + 2]) {
@@ -960,12 +1047,12 @@
 
   const solitaireRoom = {
     id: 'c10-solitaire',
-    goal: 'Le tiroir de la table de chevet a une serrure à boutons. Fais sauter les boutons dorés les uns par-dessus les autres : il ne doit en rester qu’un, sur l’écusson du milieu.',
+    goal: 'Laisse un seul bouton, sur l’écusson du milieu. Touche un bouton puis un trou libre : il saute par-dessus son voisin, qui s’en va.',
     type: 'logique',
     difficulty: 3,
     hints: [
-      'Un bouton saute par-dessus son voisin (pas en diagonale) et atterrit dans le trou libre juste derrière ; le bouton sauté s’en va. Pense à la fin : le dernier saut doit arriver au milieu.',
-      'Les boutons isolés, loin des autres, sont les plus dangereux : va les chercher tôt. Le premier saut part du bouton tout en bas.',
+      'On saute en ligne droite (pas en diagonale), par-dessus un seul bouton, dans le trou juste derrière. Pense à la fin : le dernier saut doit arriver au milieu.',
+      'Les boutons du bas sont les plus difficiles à ramener : occupe-t’en tôt. Premier saut : le bouton tout à droite de la quatrième rangée saute vers la gauche.',
     ],
     victory: 'Le dernier bouton se pose sur l’écusson : clic ! Le tiroir glisse tout seul. Dedans, une petite boîte à musique en nacre, et un mot du Baron : « Ma berceuse. NE PAS PERDRE. »',
     build(api) {
@@ -1117,61 +1204,36 @@
       });
       render();
 
-      // La bonne suite de sauts (de la même vérification), pour montrer le prochain bouton à jouer.
-      const SOLUTION = [[21, 11], [10, 12], [17, 7], [6, 8], [3, 13], [18, 8], [9, 7], [2, 12]];
-
       return {
         showHint(level) {
           if (level !== 2) return;
-          const done = PEG_START.length - pegs.length;
-          const isOnTrack = history.length === done && done < SOLUTION.length && pegs.includes(SOLUTION[done][0]) && sameAsSolution(done);
-          if (isOnTrack) {
-            pegElements[SOLUTION[done][0]].classList.add('hinted');
-            holes[SOLUTION[done][1]].element.classList.add('hinted');
+          const move = findWinningJump(pegs, new Map());
+          if (move !== null) {
+            pegElements[move.from].classList.add('hinted');
+            holes[move.to].element.classList.add('hinted');
             return '';
           }
-          return 'Tu t’es éloigné du bon chemin : « Recommencer », puis redemande l’indice.';
+          return 'D’ici, plus moyen de finir au milieu : « Annuler » ou « Recommencer », puis redemande l’indice.';
         },
       };
-
-      // Les boutons restants sont-ils ceux de la bonne solution après done sauts ?
-      function sameAsSolution(done) {
-        let expected = PEG_START.slice();
-        for (let index = 0; index < done; index += 1) {
-          const from = SOLUTION[index][0];
-          const to = SOLUTION[index][1];
-          const middle = jumpedCell(from, to);
-          const next = [];
-          for (const peg of expected) {
-            if (peg !== from && peg !== middle) next.push(peg);
-          }
-          next.push(to);
-          expected = next;
-        }
-        if (expected.length !== pegs.length) return false;
-        for (const peg of expected) {
-          if (!pegs.includes(peg)) return false;
-        }
-        return true;
-      }
     },
   };
 
   /* ------------------------------------------------------------------
-     Salle 5 : la boîte à musique (mini-jeu, moyen)
+     Salle 5 : la boîte à musique (mini-jeu, difficile)
      ------------------------------------------------------------------ */
 
-  // « Au clair de la lune », trois fois, de plus en plus vite. Chaque note : sa colonne (0 do, 1 ré, 2 mi)
+  // « Au clair de la lune », quatre fois, de plus en plus vite. Chaque note : sa colonne (0 do, 1 ré, 2 mi)
   // et sa durée en temps. Les notes descendent du rêve du Baron vers le peigne de la boîte à musique ;
   // on touche la bonne colonne quand la note arrive sur le peigne.
   const LULLABY_PHRASE = [[0, 1], [0, 1], [0, 1], [1, 1], [2, 2], [1, 2], [0, 1], [2, 1], [1, 1], [1, 1], [0, 3]];
-  const LULLABY_BEATS = [0.52, 0.44, 0.37];
+  const LULLABY_BEATS = [0.46, 0.38, 0.32, 0.27];
   const LULLABY_FREQUENCIES = [523.25, 587.33, 659.25];
   const LULLABY_LANES = [96, 150, 204];
   const LULLABY_COMB_Y = 262;
-  const LULLABY_TRAVEL = 2.1;
-  const LULLABY_WINDOW = 0.2;
-  const LULLABY_MISTAKES = 5;
+  const LULLABY_TRAVEL = 1.9;
+  const LULLABY_WINDOW = 0.15;
+  const LULLABY_MISTAKES = 3;
 
   // La partition complète : l'heure d'arrivée de chaque note sur le peigne, en secondes.
   function buildLullaby() {
@@ -1189,12 +1251,12 @@
 
   const musicRoom = {
     id: 'c10-boite-musique',
-    goal: 'Le Baron s’agite. Joue sa berceuse sur la boîte à musique : touche chaque note quand elle arrive sur le peigne doré.',
+    goal: 'Joue la berceuse : touche la colonne de chaque note quand elle passe sur le peigne doré. Quatre erreurs, et tout recommence.',
     type: 'minijeu',
-    difficulty: 2,
+    difficulty: 3,
     hints: [
-      'Touche la colonne de la note (ou son bouton) juste quand elle passe sur le peigne. Une note ratée ou une fausse note réveille un peu le Baron : à la sixième, la berceuse recommence.',
-      'C’est « Au clair de la lune », trois fois, de plus en plus vite. Si tu la chantes dans ta tête, le rythme vient tout seul.',
+      'Touche la colonne de la note (ou son bouton Do, Ré, Mi) juste quand elle passe sur le peigne, pas avant. Une note ratée compte comme une fausse note.',
+      'C’est « Au clair de la lune », quatre fois, de plus en plus vite. Chante-la dans ta tête : le rythme vient tout seul.',
     ],
     victory: 'La dernière note s’envole. Le Baron pousse un long soupir de bébé, serre son oreiller et se met à ronfler tout doucement. Pépite referme la boîte à musique sur la pointe des pattes.',
     build(api) {
@@ -1355,28 +1417,32 @@
   };
 
   /* ------------------------------------------------------------------
-     Salle 6 : l'oreiller (téléphone, moyen)
+     Salle 6 : l'oreiller (téléphone, difficile)
      ------------------------------------------------------------------ */
 
   // Sous l'oreiller du Baron, un ruban rouge : au bout, l'échelle de corde du baldaquin. Il faut la tirer
   // tout doucement : au-dessus de la vitesse permise (qui baisse à mesure que l'échelle sort), la tête du Baron
-  // tressaute, l'échelle repart en arrière et le réveil monte. Trois à-coups : il se retourne dessus.
-  const PILLOW_LENGTH = 104;
-  const PILLOW_TOP = 236;
-  const PILLOW_JOLTS = 3;
+  // tressaute, l'échelle repart en arrière et le réveil monte. De temps en temps, le Baron cesse de ronfler et remue
+  // (PILLOW_STIR_SECONDS) : il faut alors s'arrêter tout à fait. Deux à-coups : il se retourne dessus.
+  const PILLOW_LENGTH = 116;
+  const PILLOW_TOP = 228;
+  const PILLOW_JOLTS = 2;
+  const PILLOW_STIR_SECONDS = 1.6;
+  // Pendant qu'il remue, on a ce court instant pour lâcher le ruban avant que ça compte.
+  const PILLOW_STIR_GRACE = 0.45;
 
   function pillowSpeedLimit(pulled) {
-    return 30 - pulled * 0.1;
+    return 26 - pulled * 0.1;
   }
 
   const pillowRoom = {
     id: 'c10-oreiller',
-    goal: 'L’échelle de corde du baldaquin est coincée sous l’oreiller du Baron. Tire-la tout doucement, sans lui secouer la tête.',
+    goal: 'Sors l’échelle de sous l’oreiller en tirant le ruban rouge très lentement. Arrête-toi chaque fois que le Baron cesse de ronfler.',
     type: 'capteur',
-    difficulty: 2,
+    difficulty: 3,
     hints: [
-      'Penche doucement le téléphone vers toi pour faire glisser le ruban. Sans capteur, tire le ruban vers le bas du doigt, très lentement : la jauge « Doucement » ne doit jamais rougir.',
-      'Plus l’échelle sort, plus elle est lourde : ralentis encore vers la fin. Un à-coup la fait repartir en arrière.',
+      'Penche doucement le téléphone vers toi, ou tire le nœud rouge vers le bas du doigt, très lentement : la jauge « Doucement » ne doit jamais rougir.',
+      'Quand les Z disparaissent et que ses sourcils se lèvent, ne bouge plus du tout (remets le téléphone à plat). Plus l’échelle sort, plus elle est lourde : ralentis vers la fin.',
     ],
     victory: 'L’échelle de corde glisse hors de l’oreiller sans un froissement. Le Baron mâchouille sa moustache et sourit aux anges. En haut du baldaquin, quelque chose brille : le nid de Plume-Noire.',
     build(api) {
@@ -1404,7 +1470,7 @@
       const speedFill = Game.el('div', 'progress-fill');
       speedBar.appendChild(speedFill);
       speedBox.appendChild(speedBar);
-      const note = Game.el('div', 'panel-note', 'Penche le téléphone vers toi, tout doucement. Sur ordinateur : tire le ruban vers le bas du doigt.');
+      const note = Game.el('div', 'panel-note', 'Penche le téléphone vers toi, ou tire le nœud rouge vers le bas. Quand il remue, plus un geste.');
       api.panel.append(speedBox);
       const gauge = createWakeGauge(api.panel, PILLOW_JOLTS);
       api.panel.appendChild(note);
@@ -1418,6 +1484,25 @@
       let drag = null;
       let pauseLeft = 0;
       let isDone = false;
+      // Le Baron remue : stirLeft secondes encore ; nextStir secondes avant qu'il remue de nouveau.
+      let stirLeft = 0;
+      let nextStir = 3 + api.random() * 2;
+      let pulledAtStir = 0;
+
+      function startStir() {
+        stirLeft = PILLOW_STIR_SECONDS;
+        pulledAtStir = pulled;
+        headBox.classList.add('c10-stir');
+        zzz.classList.remove('c10-snoring');
+        Game.playTone(180, 160);
+      }
+
+      function endStir() {
+        stirLeft = 0;
+        nextStir = 2.6 + api.random() * 2.6;
+        headBox.classList.remove('c10-stir');
+        zzz.classList.add('c10-snoring');
+      }
 
       // Le ruban qui sort de sous l'oreiller, l'échelle qui suit, et la poignée (le nœud) à attraper.
       function render() {
@@ -1436,7 +1521,8 @@
 
       function jolt() {
         drag = null;
-        pulled = Math.max(0, pulled - 26);
+        if (stirLeft > 0) endStir();
+        pulled = Math.max(0, pulled - 30);
         lastPulled = pulled;
         speed = 0;
         overTime = 0;
@@ -1481,6 +1567,9 @@
       api.onTilt((tiltX, tiltY) => {
         tilt = tiltY;
       });
+      tap(headBox, () => {
+        Game.emote(svg, 120, 90, '🤫');
+      });
 
       api.onFrame(elapsed => {
         if (isDone) return;
@@ -1496,6 +1585,21 @@
         speed = speed * 0.8 + instant * 0.2;
         if (speed > pillowSpeedLimit(pulled)) overTime += elapsed;
         else overTime = 0;
+        // Le Baron remue de temps en temps : passé le court répit, le moindre mouvement du ruban le secoue.
+        if (stirLeft > 0) {
+          stirLeft -= elapsed;
+          const isPastGrace = stirLeft < PILLOW_STIR_SECONDS - PILLOW_STIR_GRACE;
+          if (isPastGrace && pulled > pulledAtStir + 2) {
+            render();
+            jolt();
+            return;
+          }
+          if (!isPastGrace) pulledAtStir = pulled;
+          if (stirLeft <= 0) endStir();
+        } else {
+          nextStir -= elapsed;
+          if (nextStir <= 0 && pulled > 4) startStir();
+        }
         render();
         if (overTime > 0.1) {
           jolt();
@@ -1522,132 +1626,147 @@
      Salle 7 : le nid de Plume-Noire (astuce, difficile)
      ------------------------------------------------------------------ */
 
-  Game.addItems('chateau', {
-    'cle-nid': {
-      name: 'Clé du nid',
-      icon: '<svg viewBox="0 0 40 40"><circle cx="11" cy="20" r="7" fill="none" stroke="#d9a93a" stroke-width="3.5"/><path d="M18 20 H36 M30 20 v6 M35 20 v5" stroke="#d9a93a" stroke-width="3.5" stroke-linecap="round"/></svg>',
-    },
-  });
-
-  // Les clés du nid : forme de la tête (anneau), nombre de dents, couleur du ruban.
-  // La bonne : tête en trèfle (trace dans la poussière de la table), deux dents (forme du trou de serrure de
-  // l'horloge), ruban bleu (le bout coupé resté au crochet). Chaque leurre ne diffère que d'une ou deux choses.
+  // Les clés du nid : forme de la tête, nombre de dents, couleur du ruban, métal.
+  // La bonne (la première) : tête en trèfle (l'empreinte dans la poussière de la table), deux dents (le trou de serrure
+  // de l'horloge), ruban bleu (le bout coupé resté au crochet), en argent (les rayures argentées autour de la serrure,
+  // alors que l'horloge est dorée). Pour chaque trace, un leurre ne diffère que par elle : les quatre servent.
+  const KEY_GOLD = '#d9a93a';
+  const KEY_SILVER = '#c9d0dc';
+  const RIBBON_BLUE = '#3a7fd0';
+  const RIBBON_RED = '#d64541';
+  const RIBBON_GREEN = '#4fae5a';
   const NEST_KEYS = [
-    { bow: 'trefoil', teeth: 2, ribbon: '#3a7fd0' },
-    { bow: 'trefoil', teeth: 2, ribbon: '#d64541' },
-    { bow: 'trefoil', teeth: 3, ribbon: '#3a7fd0' },
-    { bow: 'heart', teeth: 2, ribbon: '#3a7fd0' },
-    { bow: 'trefoil', teeth: 1, ribbon: '#3a7fd0' },
-    { bow: 'ring', teeth: 2, ribbon: '#3a7fd0' },
-    { bow: 'trefoil', teeth: 2, ribbon: '#4fae5a' },
-    { bow: 'heart', teeth: 3, ribbon: '#d64541' },
+    { bow: 'trefoil', teeth: 2, ribbon: RIBBON_BLUE, metal: KEY_SILVER },
+    { bow: 'trefoil', teeth: 2, ribbon: RIBBON_BLUE, metal: KEY_GOLD },
+    { bow: 'trefoil', teeth: 2, ribbon: RIBBON_RED, metal: KEY_SILVER },
+    { bow: 'trefoil', teeth: 3, ribbon: RIBBON_BLUE, metal: KEY_SILVER },
+    { bow: 'heart', teeth: 2, ribbon: RIBBON_BLUE, metal: KEY_SILVER },
+    { bow: 'ring', teeth: 2, ribbon: RIBBON_BLUE, metal: KEY_GOLD },
+    { bow: 'trefoil', teeth: 1, ribbon: RIBBON_BLUE, metal: KEY_GOLD },
+    { bow: 'heart', teeth: 2, ribbon: RIBBON_GREEN, metal: KEY_SILVER },
+    { bow: 'trefoil', teeth: 2, ribbon: RIBBON_GREEN, metal: KEY_GOLD },
+    { bow: 'trefoil', teeth: 3, ribbon: RIBBON_RED, metal: KEY_SILVER },
+    { bow: 'ring', teeth: 1, ribbon: RIBBON_BLUE, metal: KEY_SILVER },
+    { bow: 'heart', teeth: 3, ribbon: RIBBON_BLUE, metal: KEY_GOLD },
   ];
   const NEST_SPOTS = [
-    { x: 62, y: 176 }, { x: 128, y: 166 }, { x: 196, y: 172 }, { x: 250, y: 190 },
-    { x: 52, y: 240 }, { x: 118, y: 238 }, { x: 184, y: 246 }, { x: 246, y: 254 },
+    { x: 48, y: 166 }, { x: 116, y: 160 }, { x: 184, y: 162 }, { x: 252, y: 168 },
+    { x: 46, y: 216 }, { x: 116, y: 212 }, { x: 184, y: 216 }, { x: 254, y: 220 },
+    { x: 56, y: 266 }, { x: 120, y: 264 }, { x: 186, y: 268 }, { x: 248, y: 266 },
   ];
-  const NEST_WRONG_TRIES = 2;
+  // Après une mauvaise clé, Plume-Noire monte la garde sur son nid, puis remélange ses clés. Il se méfie de plus en plus :
+  // 10 secondes la première fois, 20 la deuxième, 30 la troisième… Qui devine au hasard attend longtemps.
+  const NEST_GUARD_SECONDS = 10;
+  // La clé prise attend devant la table ; le trou de serrure de l'horloge (plaque de serrure, dans la scène).
+  const HELD_KEY_X = 96;
+  const HELD_KEY_Y = 318;
+  const KEYHOLE_X = 222;
+  const KEYHOLE_Y = 233;
+  const KEYHOLE_RADIUS = 28;
 
-  // Une clé couchée, tête à gauche (origine : milieu de la clé). La tête mesure environ 16 de large.
+  // Une clé couchée, tête à gauche (origine : milieu de la clé). La tête mesure environ 20 de large.
+  // Les classes c10-k-* servent seulement au script de test pour reconnaître les clés.
   function keyMarkup(key, length) {
     const half = length / 2;
-    const bowX = -half + 8;
+    const bowX = -half + 10;
+    const metal = key.metal;
     let bow = '';
     if (key.bow === 'trefoil') {
-      bow = '<circle cx="' + (bowX - 4) + '" cy="-5" r="5" fill="none" stroke="#d9a93a" stroke-width="3"/>' +
-        '<circle cx="' + (bowX - 4) + '" cy="5" r="5" fill="none" stroke="#d9a93a" stroke-width="3"/>' +
-        '<circle cx="' + (bowX - 10) + '" cy="0" r="5" fill="none" stroke="#d9a93a" stroke-width="3"/>';
+      bow = '<g class="c10-k-trefoil" fill="none" stroke="' + metal + '" stroke-width="3.2">' +
+        '<circle cx="' + (bowX - 5) + '" cy="-6" r="5.5"/><circle cx="' + (bowX - 5) + '" cy="6" r="5.5"/><circle cx="' + (bowX - 12) + '" cy="0" r="5.5"/></g>';
     } else if (key.bow === 'heart') {
-      bow = '<path d="M' + (bowX + 1) + ' 0 L' + (bowX - 9) + ' -9 Q' + (bowX - 15) + ' -9 ' + (bowX - 14) + ' -3 Q' + (bowX - 13) + ' 2 ' + (bowX + 1) + ' 0 Z M' + (bowX + 1) + ' 0 L' + (bowX - 9) + ' 9 Q' + (bowX - 15) + ' 9 ' + (bowX - 14) + ' 3 Q' + (bowX - 13) + ' -2 ' + (bowX + 1) + ' 0 Z" fill="none" stroke="#d9a93a" stroke-width="3" stroke-linejoin="round"/>';
+      bow = '<path class="c10-k-heart" d="M' + (bowX + 1) + ' 0 L' + (bowX - 10) + ' -10 Q' + (bowX - 17) + ' -10 ' + (bowX - 16) + ' -3 Q' + (bowX - 15) + ' 2 ' + (bowX + 1) + ' 0 Z M' + (bowX + 1) + ' 0 L' + (bowX - 10) + ' 10 Q' + (bowX - 17) + ' 10 ' + (bowX - 16) + ' 3 Q' + (bowX - 15) + ' -2 ' + (bowX + 1) + ' 0 Z" fill="none" stroke="' + metal + '" stroke-width="3.2" stroke-linejoin="round"/>';
     } else {
-      bow = '<circle cx="' + (bowX - 6) + '" cy="0" r="8" fill="none" stroke="#d9a93a" stroke-width="3.2"/>';
+      bow = '<circle class="c10-k-ring" cx="' + (bowX - 8) + '" cy="0" r="9" fill="none" stroke="' + metal + '" stroke-width="3.4"/>';
     }
     let teeth = '';
     for (let index = 0; index < key.teeth; index += 1) {
-      teeth += '<rect x="' + (half - 6 - index * 7) + '" y="0" width="4.5" height="' + (index % 2 === 0 ? 9 : 6) + '" fill="#d9a93a"/>';
+      teeth += '<rect class="c10-k-tooth" x="' + (half - 7 - index * 8) + '" y="0" width="5" height="' + (index % 2 === 0 ? 10 : 7) + '" fill="' + metal + '"/>';
     }
-    return '<path d="M' + bowX + ' 0 H' + half + '" stroke="#d9a93a" stroke-width="3.6" stroke-linecap="round"/>' + bow + teeth +
-      '<path d="M' + (bowX + 2) + ' 0 q6 -10 12 -2 q-4 6 -12 2 Z" fill="' + key.ribbon + '"/>' +
-      '<path d="M' + bowX + ' -1 H' + (half - 2) + '" stroke="#fff3c0" stroke-width="0.8" opacity="0.7"/>';
+    return '<path d="M' + bowX + ' 0 H' + half + '" stroke="' + metal + '" stroke-width="4" stroke-linecap="round"/>' + bow + teeth +
+      '<path d="M' + (bowX + 2) + ' 0 q7 -13 14 -3 q-5 7 -14 3 Z" fill="' + key.ribbon + '" stroke="#0004" stroke-width="0.6"/>' +
+      '<path d="M' + bowX + ' -1.2 H' + (half - 2) + '" stroke="#fff" stroke-width="0.9" opacity="0.55"/>';
   }
 
   // Une touffe de paille qui cache un objet du nid.
   function strawMarkup(x, y) {
-    return '<ellipse cx="' + x + '" cy="' + y + '" rx="30" ry="17" fill="#b08a4a"/>' +
-      '<path d="M' + (x - 26) + ' ' + (y + 4) + ' l18 -14 M' + (x - 14) + ' ' + (y + 10) + ' l24 -20 M' + (x - 2) + ' ' + (y + 12) + ' l26 -18 M' + (x - 24) + ' ' + (y - 6) + ' l40 10 M' + (x + 6) + ' ' + (y - 12) + ' l18 22" stroke="#7a5a2a" stroke-width="2" stroke-linecap="round"/>' +
-      '<path d="M' + (x - 20) + ' ' + (y - 2) + ' l30 6 M' + (x - 8) + ' ' + (y - 10) + ' l10 20" stroke="#d8b46a" stroke-width="1.6" stroke-linecap="round"/>';
+    return '<ellipse cx="' + x + '" cy="' + y + '" rx="34" ry="19" fill="#b08a4a"/>' +
+      '<path d="M' + (x - 28) + ' ' + (y + 4) + ' l18 -14 M' + (x - 14) + ' ' + (y + 12) + ' l24 -22 M' + (x - 2) + ' ' + (y + 14) + ' l28 -20 M' + (x - 26) + ' ' + (y - 6) + ' l44 10 M' + (x + 6) + ' ' + (y - 14) + ' l20 24" stroke="#7a5a2a" stroke-width="2" stroke-linecap="round"/>' +
+      '<path d="M' + (x - 22) + ' ' + (y - 2) + ' l32 6 M' + (x - 8) + ' ' + (y - 12) + ' l10 22" stroke="#d8b46a" stroke-width="1.6" stroke-linecap="round"/>';
   }
 
   const nestRoom = {
     id: 'c10-nid',
-    goal: 'Plume-Noire a caché la clé de l’horloge dans son nid, sur le baldaquin, parmi d’autres clés volées. Retrouve la bonne et essaie-la dans l’horloge.',
+    goal: 'Trouve dans le nid la clé de l’horloge, glisse-la dans la serrure et tourne-la. La table de chevet garde quatre traces de cette clé.',
     type: 'astuce',
     difficulty: 3,
     hints: [
-      'Avant de grimper, observe la table de chevet : une trace dans la poussière, la forme du trou de serrure, et ce qui pend au petit crochet. Chacun dit quelque chose de la clé.',
-      'La tête de la clé est en trèfle (la trace dans la poussière), elle a deux dents (le trou de serrure) et un ruban bleu (le bout coupé au crochet).',
+      'Quatre traces sur la table : l’empreinte dans la poussière, la forme du trou de serrure, les rayures autour de ce trou, et ce qui pend au petit crochet. Chaque mauvaise clé fait attendre plus longtemps : ne les essaie pas toutes.',
+      'Tête en trèfle (l’empreinte), deux dents (le trou de serrure), ruban bleu (le bout coupé au crochet), en argent (les rayures autour de la serrure). Puis tourne dans le sens de la flèche gravée.',
     ],
     victory: 'Clic ! La clé tourne dans l’horloge. Là-haut, Plume-Noire ouvre un œil, ricane… et s’envole par la fenêtre en laissant tomber une plume noire. Pépite la ramasse : « Un souvenir. »',
     build(api) {
       const svg = api.scene;
-      drawBedroom(svg, { floorY: 312, portraitX: 18, portraitY: 60 });
+      drawBedroom(svg, { floorY: 342 });
       const roomView = svgGroup('', svg);
       const nestView = svgGroup('', svg);
       nestView.style.display = 'none';
 
-      // --- la chambre : le baldaquin et son nid en haut à droite, la table de chevet en gros plan à gauche
+      // --- la table de chevet en gros plan, et en haut le ciel de lit avec le nid
       svgGroup(
-        '<rect x="150" y="10" width="160" height="300" fill="#1a1230"/>' +
-        '<rect x="146" y="40" width="10" height="272" fill="#4a2a16"/><rect x="300" y="40" width="10" height="272" fill="#4a2a16"/>' +
-        '<rect x="138" y="30" width="180" height="20" fill="#6e1228"/>' + valanceMarkup(138, 50, 180) +
-        '<path d="M150 60 Q176 140 160 230 L148 240 Z" fill="url(#c10-velvet)"/>' +
-        '<ellipse cx="228" cy="236" rx="50" ry="13" fill="#efe8f4" stroke="#bfb4cc"/>' +
-        '<path d="M164 312 L176 256 H280 L292 312 Z" fill="url(#c10-quilt)"/>' +
-        '<g transform="translate(228 232) scale(0.9)">' + BARON_HEAD_MARKUP + '</g>' + snoreMarkup(262, 196), roomView, 'c10-snoring');
+        '<rect x="-300" y="18" width="900" height="24" fill="#6e1228"/>' + valanceMarkup(-300, 42, 900) +
+        // le dessus de la table, vu d'un peu au-dessus, couvert de poussière
+        '<path d="M8 272 L36 138 H264 L292 272 Z" fill="#7a4a28" stroke="#3a2010" stroke-width="2"/>' +
+        '<path d="M8 272 L36 138 H264 L292 272 Z" fill="#c8bca8" opacity="0.22"/>' +
+        '<rect x="8" y="272" width="284" height="12" fill="#5e3820"/>' +
+        '<rect x="20" y="284" width="260" height="50" fill="#5e3820" stroke="#3a2010" stroke-width="1.5"/>' +
+        '<rect x="70" y="292" width="160" height="22" rx="2" fill="none" stroke="#3a2010" stroke-width="1.5"/>' +
+        '<circle cx="150" cy="303" r="3" fill="#d9b45a"/>' +
+        '<path d="M26 334 l-4 10 M274 334 l4 10" stroke="#3a2010" stroke-width="6" stroke-linecap="round"/>' +
+        // l'empreinte de la clé dans la poussière : une tête en trèfle, la tige file sous le pied du bougeoir
+        '<g fill="none" stroke="#f4ecdc" stroke-width="4" stroke-dasharray="4 2.5" opacity="0.9">' +
+        '<circle cx="82" cy="190" r="11"/><circle cx="82" cy="214" r="11"/><circle cx="66" cy="202" r="11"/>' +
+        '<path d="M94 202 H128"/></g>' +
+        // le bougeoir posé sur le bout de l'empreinte
+        '<ellipse cx="140" cy="204" rx="20" ry="7" fill="#b8862b" stroke="#6a4a12"/><path d="M134 203 v-50 h12 v50" fill="#efe6cf"/>' +
+        '<circle class="glow-pulse" cx="140" cy="142" r="30" fill="url(#c10-candle-glow)"/>' +
+        '<g class="flicker"><ellipse cx="140" cy="144" rx="3" ry="6" fill="#f2c14e"/></g>' +
+        // le petit crochet sur le devant, avec le bout de ruban bleu coupé net
+        '<path d="M30 288 h12 v10" stroke="#d9b45a" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+        '<path d="M36 296 h14 l-1 30 l-4 -5 l-3 6 l-3 -6 l-3 5 Z" fill="' + RIBBON_BLUE + '" stroke="#1e4a80" stroke-width="1"/>', roomView);
+      // l'horloge en gros ; sous le cadran, une plaque de serrure : un trou à deux encoches, entouré de rayures argentées
+      const clock = drawClock(roomView, 222, 264, 2.4, false);
+      svgGroup(
+        '<circle cx="0" cy="-13" r="7" fill="#e0b448" stroke="#8a6418" stroke-width="0.9"/>' +
+        '<g stroke="' + KEY_SILVER + '" stroke-width="0.7" stroke-linecap="round">' +
+        '<path d="M-3.5 -17.5 l-2.5 -1.5 M3.5 -17 l2.8 -1.2 M-4 -10 l-2.6 1 M4.2 -9.2 l2.4 1.4 M-4.6 -14 l-2.2 0.3"/></g>' +
+        '<circle cx="0" cy="-15" r="2.3" fill="#2a1a10"/>' +
+        '<path d="M-1.1 -14 h2.2 v6.5 h-2.2 Z M1.1 -12.6 h2 v1.5 h-2 Z M1.1 -9.8 h2 v1.5 h-2 Z" fill="#2a1a10"/>' +
+        // la flèche gravée sur la plaque : on tourne la clé dans le sens des aiguilles d'une montre
+        '<path d="M-6.2 -16.5 A7 7 0 0 1 6.2 -16.5" stroke="#6a4a12" stroke-width="0.8" fill="none"/>' +
+        '<path d="M6.9 -18.2 L6.4 -15.6 L4.2 -17 Z" fill="#6a4a12"/>', clock.querySelector('.c10-clock-body'));
+      // la clé engagée dans la serrure, cachée tant qu'on ne l'a pas mise
+      const keyInLock = svgGroup('<g transform="translate(0 -11) rotate(90) scale(0.16)">' + keyMarkup(NEST_KEYS[0], 58) + '</g>', clock.querySelector('.c10-clock-body'));
+      keyInLock.style.display = 'none';
       const nestSmall = svgGroup(
-        '<ellipse cx="216" cy="26" rx="40" ry="14" fill="#6a4a24"/>' +
-        '<path d="M180 24 q36 -14 72 0 M184 30 q34 8 66 -2 M190 20 l50 12 M194 32 l44 -14" stroke="#a8844a" stroke-width="2.2" fill="none"/>' +
-        '<circle cx="204" cy="18" r="2.5" fill="#f2d27a"/><circle cx="226" cy="20" r="2" fill="#dfe4ee"/><circle cx="216" cy="16" r="2.4" fill="#f2d27a"/>' +
-        '<rect x="170" y="-4" width="92" height="44" fill="transparent"/>', roomView);
-      const crowSmall = drawCrow(roomView, 270, 30, 0.9);
+        '<ellipse cx="196" cy="16" rx="46" ry="15" fill="#6a4a24"/>' +
+        '<path d="M156 14 q40 -14 80 0 M160 20 q36 8 72 -2 M166 10 l56 12 M170 22 l48 -14" stroke="#a8844a" stroke-width="2.2" fill="none"/>' +
+        '<circle cx="182" cy="8" r="2.5" fill="' + KEY_SILVER + '"/><circle cx="204" cy="10" r="2.4" fill="#f2d27a"/><circle cx="194" cy="6" r="2.4" fill="#f2d27a"/>' +
+        '<rect x="146" y="-6" width="100" height="44" fill="transparent"/>', roomView);
+      const crowSmall = drawCrow(roomView, 252, 22, 0.8);
       crowSmall.classList.add('c10-dozing');
-      // la table de chevet vue d'un peu au-dessus : la trace de la clé dans la poussière, sous le bougeoir
-      svgGroup(
-        '<path d="M6 226 L22 196 H138 L152 226 Z" fill="#7a4a28" stroke="#3a2010" stroke-width="1.5"/>' +
-        '<rect x="6" y="226" width="146" height="10" fill="#5e3820"/>' +
-        '<rect x="14" y="236" width="130" height="64" fill="#5e3820" stroke="#3a2010" stroke-width="1.5"/>' +
-        '<rect x="22" y="244" width="114" height="22" rx="2" fill="none" stroke="#3a2010" stroke-width="1.5"/>' +
-        '<path d="M18 300 l-4 12 M140 300 l4 12" stroke="#3a2010" stroke-width="5" stroke-linecap="round"/>' +
-        // la trace en trèfle dans la poussière ; la tige file sous le pied du bougeoir
-        '<g fill="none" stroke="#e8e0d0" stroke-width="2.6" stroke-dasharray="2.5 1.5">' +
-        '<circle cx="96" cy="204" r="5.5"/><circle cx="96" cy="216" r="5.5"/><circle cx="88" cy="210" r="5.5"/>' +
-        '<path d="M102 210 H112"/></g>' +
-        '<ellipse cx="124" cy="212" rx="16" ry="6" fill="#b8862b"/><path d="M120 211 v-36 h8 v36" fill="#efe6cf"/>' +
-        '<circle class="glow-pulse" cx="124" cy="166" r="24" fill="url(#c10-candle-glow)"/>' +
-        '<g class="flicker"><ellipse cx="124" cy="168" rx="2.3" ry="4.5" fill="#f2c14e"/></g>' +
-        // le petit crochet, avec le bout de ruban bleu coupé net
-        '<path d="M140 238 h8 v8" stroke="#d9b45a" stroke-width="2.4" fill="none"/>' +
-        '<path d="M144 244 h8 l-1 22 l-3 -4 l-3 5 l-2 -5 Z" fill="#3a7fd0" stroke="#1e4a80" stroke-width="0.8"/>', roomView);
-      // l'horloge en gros, avec son trou de serrure à deux dents sous le cadran
-      const clock = drawClock(roomView, 54, 224, 1.7, false);
-      svgGroup('<circle cx="0" cy="-14.5" r="2.2" fill="#2a1a10"/><path d="M-0.8 -13 h1.6 v5 h1.6 v-1.6 h1.6 v3.4 h-4.8 Z" fill="#2a1a10"/>', clock.querySelector('.c10-clock-body'));
-      const cat = Game.drawCat(roomView, 210, 352, 0.82);
-      const mouse = Game.drawMouse(roomView, 252, 354, 0.9);
+      const cat = Game.drawCat(roomView, 120, 356, 0.6);
+      const mouse = Game.drawMouse(roomView, 168, 356, 0.8);
 
       // --- le nid, en gros plan
       svgGroup(
         '<rect x="-300" y="-600" width="900" height="1200" fill="#120c24"/>' +
         '<rect x="-300" y="80" width="900" height="30" fill="#6e1228"/>' + valanceMarkup(-300, 110, 900) +
-        '<ellipse cx="150" cy="214" rx="146" ry="92" fill="#4a3018"/>' +
-        '<ellipse cx="150" cy="210" rx="128" ry="74" fill="#6a4a24"/>' +
+        '<ellipse cx="150" cy="216" rx="148" ry="96" fill="#4a3018"/>' +
+        '<ellipse cx="150" cy="212" rx="132" ry="80" fill="#6a4a24"/>' +
         '<path d="M10 200 q140 -70 280 0 M20 250 q130 50 260 0 M30 170 l240 90 M40 270 l220 -110 M8 214 q142 40 284 -10" stroke="#8a6a3a" stroke-width="3" fill="none" stroke-linecap="round"/>' +
-        '<path d="M60 140 l40 20 M220 140 l-30 26 M150 290 l10 -30" stroke="#a8844a" stroke-width="2.4" stroke-linecap="round"/>', nestView);
-      // des objets brillants sans intérêt, pour faire nid de pie (enfin, de corbeau)
-      const trinkets = svgGroup(
-        '<g transform="translate(150 206)"><ellipse cx="0" cy="0" rx="5" ry="7" fill="#dfe4ee"/><path d="M0 7 V24" stroke="#dfe4ee" stroke-width="2.4"/></g>' +
-        '<g transform="translate(92 206)"><circle cx="0" cy="0" r="6" fill="none" stroke="#f2d27a" stroke-width="2.4"/><circle cx="0" cy="-6" r="2.4" fill="#e8609c"/></g>' +
-        '<g transform="translate(214 214)"><path d="M-5 6 L-4 -6 Q0 -9 4 -6 L5 6 Z" fill="#c8ccd6"/></g>' +
-        '<g transform="translate(270 222)"><circle cx="0" cy="0" r="6" fill="#d9a93a"/><text x="0" y="3" font-size="7" text-anchor="middle" fill="#6a4a12">B</text></g>', nestView);
+        '<g transform="translate(96 132)"><circle cx="0" cy="0" r="6" fill="none" stroke="#f2d27a" stroke-width="2.4"/><circle cx="0" cy="-6" r="2.4" fill="#e8609c"/></g>' +
+        '<g transform="translate(204 130)"><circle cx="0" cy="0" r="6" fill="#d9a93a"/><text x="0" y="3" font-size="7" text-anchor="middle" fill="#6a4a12">B</text></g>', nestView);
       const keyLayer = svgGroup('', nestView);
       const strawLayer = svgGroup('', nestView);
       const crow = drawCrow(nestView, 272, 108, 1.4);
@@ -1655,13 +1774,22 @@
       Game.drawMouse(nestView, 40, 340, 1);
       Game.drawCat(nestView, 80, 352, 0.8);
 
-      const gauge = createWakeGauge(api.panel, NEST_WRONG_TRIES);
       const viewButton = Game.el('button', 'button small', 'Grimper au nid');
       api.panel.appendChild(viewButton);
+      // Une fois la bonne clé dans la serrure, il reste à la tourner dans le bon sens.
+      const turnRow = Game.el('div', 'row');
+      const turnLeft = Game.el('button', 'button secondary c10-turn', '↺ Tourner');
+      const turnRight = Game.el('button', 'button secondary c10-turn', 'Tourner ↻');
+      turnRow.append(turnLeft, turnRight);
+      turnRow.style.display = 'none';
+      api.panel.appendChild(turnRow);
+      let isKeyInLock = false;
+      let wrongTries = 0;
 
       let isNestShown = false;
       let order = Game.shuffle(api.random, Game.range(NEST_KEYS.length));
       let keyElements = [];
+      let strawElements = [];
       let held = null;
       let isBusy = false;
 
@@ -1677,13 +1805,15 @@
         keyLayer.replaceChildren();
         strawLayer.replaceChildren();
         keyElements = [];
+        strawElements = [];
         order.forEach((keyIndex, spotIndex) => {
           const spot = NEST_SPOTS[spotIndex];
-          const key = svgGroup('<g transform="translate(' + spot.x + ' ' + spot.y + ') rotate(' + ((spotIndex * 37) % 30 - 15) + ')">' + keyMarkup(NEST_KEYS[keyIndex], 52) +
-            '<rect x="-30" y="-16" width="60" height="32" fill="transparent"/></g>', keyLayer, 'c10-key');
+          const key = svgGroup('<g transform="translate(' + spot.x + ' ' + spot.y + ') rotate(' + ((spotIndex * 37) % 20 - 10) + ')">' + keyMarkup(NEST_KEYS[keyIndex], 58) +
+            '<rect x="-33" y="-18" width="66" height="36" fill="transparent"/></g>', keyLayer, 'c10-key');
           tap(key, () => takeKey(keyIndex));
           keyElements[keyIndex] = key;
           const straw = svgGroup(strawMarkup(spot.x, spot.y), strawLayer, 'c10-straw');
+          strawElements[keyIndex] = straw;
           tap(straw, () => {
             if (isBusy) return;
             straw.classList.add('moved');
@@ -1693,59 +1823,112 @@
         });
       }
 
+      // La clé prise attend en grand devant la table, près de Scotty : on la compare aux traces,
+      // puis on la glisse du doigt jusqu'au trou de serrure.
+      let heldKey = null;
+      function showHeldKey(keyIndex) {
+        if (heldKey !== null) heldKey.remove();
+        heldKey = svgGroup('<g transform="translate(' + HELD_KEY_X + ' ' + HELD_KEY_Y + ') rotate(-15) scale(1.3)">' + keyMarkup(NEST_KEYS[keyIndex], 58) +
+          '<rect x="-34" y="-18" width="68" height="36" fill="transparent"/></g>', roomView, 'c10-held-key');
+        Game.makeDraggable(svg, heldKey, {
+          onDrop(point) {
+            const isOnLock = Math.hypot(point.x - KEYHOLE_X, point.y - KEYHOLE_Y) < KEYHOLE_RADIUS;
+            if (isOnLock) tryKey();
+            return false;
+          },
+          onTap() {
+            Game.wiggle(heldKey, true);
+          },
+        });
+      }
+
+      function dropHeldKey() {
+        if (heldKey !== null) heldKey.remove();
+        heldKey = null;
+      }
+
       function takeKey(keyIndex) {
         if (isBusy) return;
+        // Une clé encore sous sa paille ne se prend pas : on écarte d'abord la paille.
+        if (strawElements[keyIndex].isConnected && !strawElements[keyIndex].classList.contains('moved')) {
+          Game.wiggle(strawElements[keyIndex], true);
+          return;
+        }
         if (held !== null) keyElements[held].style.display = '';
         held = keyIndex;
         keyElements[keyIndex].style.display = 'none';
-        api.bag.remove('cle-nid');
-        api.bag.add('cle-nid');
+        Game.playSound('pick');
+        showHeldKey(keyIndex);
       }
 
       function tryKey() {
         if (isBusy || api.isSolved()) return;
-        if (held === null || api.bag.selected() !== 'cle-nid') {
-          Game.wiggle(clock, true);
-          Game.emote(svg, 54, 150, '🔑');
+        if (held === null || isKeyInLock) return;
+        if (held === 0) {
+          // La clé entre ! Reste à la tourner.
+          isKeyInLock = true;
+          dropHeldKey();
+          keyInLock.style.display = '';
+          Game.playTone(660, 100);
+          viewButton.style.display = 'none';
+          turnRow.style.display = '';
           return;
         }
-        if (held === 0) {
+        refuseKey();
+      }
+
+      // Tourner la clé : dans le sens de la flèche gravée, l'horloge s'ouvre ; dans l'autre, la clé force.
+      function turnKey(isClockwise) {
+        if (isBusy || !isKeyInLock || api.isSolved()) return;
+        if (isClockwise) {
           isBusy = true;
-          api.bag.remove('cle-nid');
           Game.playTone(880, 140);
-          Game.emote(svg, 54, 150, '✨');
+          Game.emote(svg, 222, 120, '✨');
           Game.moveCat(crowSmall, 380, -80, 1400);
           api.later(() => api.solve(), 1500);
           return;
         }
-        // La clé ne rentre pas : Plume-Noire s'ébroue, vient la reprendre et la remet dans le nid.
+        isKeyInLock = false;
+        keyInLock.style.display = 'none';
+        turnRow.style.display = 'none';
+        viewButton.style.display = '';
+        refuseKey();
+      }
+
+      function refuseKey() {
+        // Mauvaise clé, ou bonne clé tournée à l'envers : Plume-Noire s'ébroue, vient la reprendre, monte la garde
+        // sur son nid, puis remélange toutes ses clés et les recouvre de paille.
+        isBusy = true;
         Game.wiggle(clock);
         Game.playSound('wrong');
         replayClass(crowSmall, 'c10-ruffled');
         crowSmall.classList.remove('c10-dozing');
-        Game.emote(svg, 270, 0, '😏');
+        Game.emote(svg, 252, 0, '😏');
         keyElements[held].style.display = '';
         held = null;
-        api.bag.remove('cle-nid');
-        const isAngry = gauge.add();
-        if (isAngry) {
-          // Deuxième mauvaise clé : il range tout son nid, remélange les clés et les recouvre de paille.
-          isBusy = true;
-          const label = sceneLabel(svg, 200, 80, 'Croâ ! On range…');
-          Game.moveCat(crowSmall, 216, 18, 500);
-          replayClass(nestSmall, 'c10-tremble');
-          api.later(() => {
+        dropHeldKey();
+        wrongTries += 1;
+        let secondsLeft = NEST_GUARD_SECONDS * wrongTries;
+        const label = sceneLabel(svg, 150, 90, '');
+        const labelText = label.querySelector('text');
+        // Le compte à rebours de la garde, seconde par seconde.
+        function showGuard() {
+          labelText.textContent = 'Plume-Noire veille : ' + secondsLeft + ' s';
+          if (secondsLeft <= 0) {
             label.remove();
             order = Game.shuffle(api.random, Game.range(NEST_KEYS.length));
             fillNest();
-            gauge.reset();
-            Game.moveCat(crowSmall, 270, 30, 500);
+            Game.moveCat(crowSmall, 252, 22, 500);
             crowSmall.classList.add('c10-dozing');
             isBusy = false;
-          }, 4200);
-        } else {
-          api.later(() => crowSmall.classList.add('c10-dozing'), 1500);
+            return;
+          }
+          secondsLeft -= 1;
+          api.later(showGuard, 1000);
         }
+        Game.moveCat(crowSmall, 196, 12, 500);
+        replayClass(nestSmall, 'c10-tremble');
+        showGuard();
       }
 
       viewButton.addEventListener('click', () => {
@@ -1756,14 +1939,20 @@
         if (isBusy) return;
         showNest(true);
       });
-      tap(clock, tryKey);
+      // Toucher l'horloge ne fait rien : la clé s'y glisse du doigt.
+      tap(clock, () => {
+        Game.wiggle(clock, true);
+        Game.emote(svg, 222, 120, '🔑');
+      });
+      turnLeft.addEventListener('click', () => turnKey(false));
+      turnRight.addEventListener('click', () => turnKey(true));
       tap(crow, () => {
         replayClass(crow, 'c10-ruffled');
         Game.emote(svg, 272, 50, '💤');
       });
       tap(cat, () => {
         Game.wiggle(cat, true);
-        Game.emote(svg, 210, 290, '🔍');
+        Game.emote(svg, 120, 300, '🔍');
       });
       tap(mouse, () => Game.wiggle(mouse, true));
       fillNest();
@@ -1771,7 +1960,8 @@
       return {
         showHint(level) {
           if (level !== 2) return;
-          if (held === 0) clock.classList.add('hinted');
+          if (isKeyInLock) turnRight.classList.add('hinted');
+          else if (held === 0 && heldKey !== null) heldKey.classList.add('hinted');
           else if (isNestShown) keyElements[0].classList.add('hinted');
           else nestSmall.classList.add('hinted');
         },
@@ -1784,14 +1974,23 @@
      ------------------------------------------------------------------ */
 
   // La montre du Baron pend au montant du lit, le cadran tourné vers le mur : on ne la voit que dans le miroir
-  // de l'armoire. Elle dit 4 h 50. Dans le miroir, les aiguilles sont retournées : on croit lire 7 h 10.
-  // Une seule réponse ; une erreur fait sonner l'horloge (le Baron bouge) et remet les aiguilles sur minuit.
+  // de l'armoire. Elle dit 4 h 50. Deux pièges qui s'ajoutent : dans le miroir, la droite et la gauche s'échangent
+  // (on croit lire 7 h 10), et les deux aiguilles de la montre ont la même longueur. On reconnaît la petite parce
+  // qu'elle avance entre deux chiffres pendant l'heure : l'une est presque sur le 5 (en vrai), l'autre pile sur le 10.
+  // Lire l'autre aiguille comme la petite donnerait 10 h 24, qui ne tombe pas sur un cran de 5 minutes et ne colle pas
+  // (à 10 h 24, la petite aurait quitté le 10). Une seule réponse ; une erreur fait sonner l'horloge (le Baron bouge),
+  // remet les aiguilles sur minuit et fait attendre.
   const WATCH_HOUR = 4;
   const WATCH_MINUTE = 50;
   const HANDS_WRONG_TRIES = 2;
 
   // Un cadran de montre vu de face, centré en (0, 0), de rayon r. Les angles sont en degrés depuis midi.
-  function watchFaceMarkup(r, hourAngle, minuteAngle) {
+  // isSameHands : les deux aiguilles ont la même longueur (la montre du Baron).
+  function watchFaceMarkup(r, hourAngle, minuteAngle, isSameHands) {
+    const hourLength = isSameHands ? r * 0.7 : r * 0.5;
+    const hourWidth = isSameHands ? r * 0.07 : r * 0.1;
+    const minuteLength = isSameHands ? r * 0.7 : r * 0.8;
+    const minuteWidth = isSameHands ? r * 0.07 : r * 0.055;
     let ticks = '';
     for (let index = 0; index < 12; index += 1) {
       const angle = index * Math.PI / 6;
@@ -1803,19 +2002,19 @@
       '<circle cx="0" cy="0" r="' + r + '" fill="#f6efd8"/>' + ticks +
       '<text x="0" y="' + (-r * 0.42) + '" text-anchor="middle" font-size="' + (r * 0.28) + '" font-family="Georgia" fill="#3a2a10">XII</text>' +
       '<text x="0" y="' + (r * 0.5) + '" text-anchor="middle" font-size="' + (r * 0.17) + '" font-family="Georgia" font-style="italic" fill="#6a4a12">Ronchon</text>' +
-      '<path d="M0 0 V' + (-r * 0.5) + '" stroke="#2a1a10" stroke-width="' + (r * 0.1) + '" stroke-linecap="round" transform="rotate(' + hourAngle + ')"/>' +
-      '<path d="M0 0 V' + (-r * 0.8) + '" stroke="#2a1a10" stroke-width="' + (r * 0.055) + '" stroke-linecap="round" transform="rotate(' + minuteAngle + ')"/>' +
+      '<path d="M0 0 V' + (-hourLength) + '" stroke="#2a1a10" stroke-width="' + hourWidth + '" stroke-linecap="round" transform="rotate(' + hourAngle + ')"/>' +
+      '<path d="M0 0 V' + (-minuteLength) + '" stroke="#2a1a10" stroke-width="' + minuteWidth + '" stroke-linecap="round" transform="rotate(' + minuteAngle + ')"/>' +
       '<circle cx="0" cy="0" r="' + (r * 0.07) + '" fill="#8a6418"/>';
   }
 
   const handsRoom = {
     id: 'c10-aiguilles',
-    goal: 'Pour que le soleil se lève, l’horloge doit marquer l’heure juste. La montre du Baron la connaît, mais elle est tournée vers le mur. Règle l’horloge et fais-la sonner.',
+    goal: 'Règle l’horloge sur l’heure de la montre, puis fais-la sonner. On ne voit la montre que dans le miroir, et ses deux aiguilles sont pareilles.',
     type: 'logique',
     difficulty: 3,
     hints: [
-      'On ne voit la montre que dans le miroir de l’armoire. Et dans un miroir, tout est à l’envers de gauche à droite : regarde comme « Ronchon » est écrit.',
-      'Une aiguille qui semble pointer vers la droite dans le miroir pointe en vrai vers la gauche. La grande aiguille du miroir montre le 2 : en vrai, elle montre le 10, c’est-à-dire 50 minutes.',
+      'Dans un miroir, la droite et la gauche s’échangent : regarde comme « Ronchon » est écrit. Retourne la montre dans ta tête avant de la lire.',
+      'La petite aiguille avance un peu entre deux chiffres pendant l’heure ; celle qui tombe pile sur un chiffre est donc la grande. En vrai, une aiguille montre le 10, l’autre est presque sur le 5.',
     ],
     victory: 'Dong… dong… L’horloge marque enfin l’heure juste, et sa petite lune se met à tourner. Derrière les rideaux, le ciel pâlit à peine. Pépite chuchote : « Plus qu’à la remonter. »',
     build(api) {
@@ -1835,7 +2034,7 @@
         '<g transform="translate(132 0) scale(-1 1)">' +
         '<rect x="40" y="52" width="10" height="172" fill="#3a2410" opacity="0.8"/>' +
         '<path d="M50 96 q14 4 18 22" stroke="#c9a24a" stroke-width="1.5" fill="none"/>' +
-        '<g transform="translate(66 146)">' + watchFaceMarkup(26, (WATCH_HOUR + WATCH_MINUTE / 60) * 30, WATCH_MINUTE * 6) + '</g>' +
+        '<g transform="translate(66 146)">' + watchFaceMarkup(32, (WATCH_HOUR + WATCH_MINUTE / 60) * 30, WATCH_MINUTE * 6, true) + '</g>' +
         '</g>', svg);
       // la montre elle-même, vue de dos, au montant du lit à droite
       svgGroup(
@@ -1922,11 +2121,11 @@
             label.remove();
             gauge.reset();
             isBusy = false;
-          }, 6500);
+          }, 8000);
         } else {
           api.later(() => {
             isBusy = false;
-          }, 1600);
+          }, 3500);
         }
       }
 
@@ -1961,24 +2160,29 @@
   };
 
   /* ------------------------------------------------------------------
-     Salle 9 : le dernier ressort (mini-jeu, moyen)
+     Salle 9 : le dernier ressort (mini-jeu, difficile)
      ------------------------------------------------------------------ */
 
-  // Le ressort de l'horloge est une spirale de deux tours et demi. On le remonte en suivant le sillon du doigt,
-  // du bout extérieur jusqu'au centre, sans en sortir. Trop vite : le ressort saute et se détend d'un bon morceau.
-  // Trop lent, doigt levé ou hors du sillon : il se détend tout doucement (on le voit reculer).
+  // Le ressort de l'horloge est une spirale de trois tours et demi. On le remonte en suivant le sillon du doigt,
+  // du bout extérieur jusqu'au centre, sans en sortir. Trop vite : le ressort saute et se détend d'un grand morceau.
+  // Arrêté, doigt levé ou hors du sillon : il se détend (on le voit reculer). Le sillon est étroit, les tours serrés.
   const SPRING_CENTER_X = 150;
   const SPRING_CENTER_Y = 196;
-  const SPRING_OUTER = 100;
-  const SPRING_INNER = 22;
-  const SPRING_TURNS = 2.5;
-  const SPRING_TOLERANCE = 20;
-  const SPRING_MAX_SPEED = 150;
+  const SPRING_OUTER = 104;
+  const SPRING_INNER = 20;
+  const SPRING_TURNS = 3.5;
+  const SPRING_POINTS = 1300;
+  const SPRING_TOLERANCE = 14;
+  const SPRING_MAX_SPEED = 125;
+  const SPRING_SNAP_BACK = 140;
+  // Doigt immobile plus longtemps que ça (en millisecondes) : le ressort commence à se détendre.
+  const SPRING_STOP_MS = 450;
+  const SPRING_UNWIND_SPEED = 34;
 
   // Les points de la spirale, environ tous les 3 de distance, du bout extérieur vers le centre.
   function buildSpringPoints() {
     const points = [];
-    const steps = 900;
+    const steps = SPRING_POINTS;
     for (let index = 0; index <= steps; index += 1) {
       const progress = index / steps;
       const angle = progress * SPRING_TURNS * 2 * Math.PI;
@@ -1998,12 +2202,12 @@
 
   const springRoom = {
     id: 'c10-ressort',
-    goal: 'Remonte le grand ressort de l’horloge : suis le sillon de la spirale du doigt, du bout doré jusqu’au centre, d’un geste régulier.',
+    goal: 'Suis la spirale du doigt, de l’étincelle au centre, sans le lever. Trop vite, le ressort saute ; si tu t’arrêtes, il se détend.',
     type: 'minijeu',
-    difficulty: 2,
+    difficulty: 3,
     hints: [
-      'Pose le doigt sur l’étincelle dorée au bout de la spirale, puis glisse le long du sillon sans lever le doigt. Ni trop vite (le ressort saute), ni en t’arrêtant (il se détend).',
-      'Garde le même rythme du début à la fin, comme si tu dessinais un escargot lentement. Si le ressort recule, repose le doigt sur l’étincelle.',
+      'Pose le doigt sur l’étincelle dorée, puis glisse le long du sillon sans le quitter : il est étroit, et les tours sont serrés vers le centre.',
+      'Garde le même rythme lent du début à la fin, comme si tu dessinais un escargot. Si le ressort recule, repose vite le doigt sur l’étincelle.',
     ],
     victory: 'Crrrr… clac ! Le ressort est remonté jusqu’au bout. L’horloge se met à faire tic-tac, et sa petite lune commence à descendre derrière les collines dorées du cadran.',
     build(api) {
@@ -2082,7 +2286,7 @@
       function snap() {
         // Trop vite : le ressort saute et se détend d'un bon morceau.
         isTracing = false;
-        tipIndex = Math.max(0, tipIndex - 80);
+        tipIndex = Math.max(0, tipIndex - SPRING_SNAP_BACK);
         speed = 0;
         pauseLeft = 0.8;
         Game.playSound('wrong');
@@ -2134,11 +2338,11 @@
       api.onFrame(elapsed => {
         if (isDone) return;
         if (pauseLeft > 0) pauseLeft -= elapsed;
-        // Doigt levé, sorti du sillon, ou immobile plus d'une demi-seconde : le ressort se détend.
-        const isStopped = performance.now() - lastAdvanceTime > 600;
+        // Doigt levé, sorti du sillon, ou immobile un instant : le ressort se détend.
+        const isStopped = performance.now() - lastAdvanceTime > SPRING_STOP_MS;
         const isUnwinding = !isTracing || isStopped;
         if (isUnwinding && tipIndex > 0) {
-          tipIndex = Math.max(0, tipIndex - 27 * elapsed / stepLengthAt(tipIndex));
+          tipIndex = Math.max(0, tipIndex - SPRING_UNWIND_SPEED * elapsed / stepLengthAt(tipIndex));
           unwind += elapsed;
           if (unwind > 0.25) {
             unwind = 0;
@@ -2196,28 +2400,46 @@
     return walker;
   }
 
-  // Manche 1 : l'oreiller qui cache l'horloge. Chaque tour : nombre d'échanges et durée d'un échange.
+  // Manche 1 : l'oreiller qui cache l'horloge, parmi quatre. Chaque tour : nombre d'échanges et durée d'un échange.
   const DAWN_PILLOW_ROUNDS = [
-    { swaps: 6, swapMs: 460 },
-    { swaps: 9, swapMs: 360 },
-    { swaps: 12, swapMs: 290 },
+    { swaps: 7, swapMs: 420 },
+    { swaps: 10, swapMs: 330 },
+    { swaps: 13, swapMs: 270 },
   ];
-  const DAWN_PILLOW_XS = [86, 150, 214];
+  const DAWN_PILLOW_XS = [60, 120, 180, 240];
   const DAWN_PILLOW_Y = 318;
-  // Manche 2 : à chaque nuage devant la lune, le Baron change une chose de place dans la chambre.
-  const DAWN_CHANGES = ['teddy', 'slippers', 'portrait'];
+  // Manche 2 : à chaque nuage devant la lune, le Baron change en dormant une chose de la chambre, tirée au hasard
+  // parmi celles-ci (jamais deux fois la même). Ce qui a déjà changé reste changé.
+  const DAWN_CHANGEABLE = ['teddy', 'slippers', 'portrait', 'candle', 'book', 'vase'];
+  const DAWN_CHANGE_ROUNDS = 3;
+  const DAWN_CHANGED_STATES = {
+    teddy: 'fallen',
+    slippers: 'moved',
+    portrait: 'tilted',
+    candle: 'out',
+    book: 'moved',
+    vase: 'white',
+  };
   // Manche 3 : rejoindre le Baron pendant ses ronflements, sur un parquet sans tapis.
   const DAWN_WALK_START = 24;
-  const DAWN_GAUGE = 4;
+  // Manche 4 : faire glisser l'horloge hors de ses bras, un petit coup par ronflement, trois ronflements de suite.
+  const DAWN_GRABS = 3;
+  const DAWN_GAUGE = 3;
+  const DAWN_RULES = [
+    'Suis des yeux l’oreiller qui cache l’horloge, puis touche-le.',
+    'Retiens bien la chambre. Après le nuage, touche ce qui a changé.',
+    'Maintiens le bouton pour rejoindre le Baron, seulement pendant les Z.',
+    'Touche l’horloge pendant trois ronflements de suite, jamais entre deux.',
+  ];
 
   const dawnRoom = {
     id: 'c10-aube',
-    goal: 'Le Baron s’est levé en dormant et serre l’horloge contre lui. Reprends-la sans le réveiller, avant le lever du soleil.',
+    goal: 'Reprends l’horloge au Baron somnambule sans le réveiller, en quatre manches. La règle de chaque manche s’affiche sous la scène.',
     type: 'boss',
     difficulty: 3,
     hints: [
-      'Trois manches. Les oreillers : suis des yeux celui qui cache l’horloge. Le nuage : retiens bien la chambre avant qu’il fasse noir, puis touche ce qui a changé. Les ronflements : n’avance que pendant les Z.',
-      'Pendant le mélange, ne regarde qu’un seul oreiller. Dans le noir, ce qui change : le nounours, puis les pantoufles, puis le portrait. À la fin, le Baron marche : avance seulement quand il ronfle, et méfie-toi des ronflements qui s’arrêtent net.',
+      'Trois erreurs en tout et le Baron grogne : la manche en cours recommence. Les oreillers : ne quitte pas des yeux celui de l’horloge. Le nuage : regarde chaque objet un par un avant qu’il fasse noir.',
+      'Le nuage peut changer le nounours, les pantoufles, le portrait, la bougie, le livre ou la fleur du vase. À la fin, attends que les Z apparaissent pour toucher l’horloge, une seule fois par ronflement.',
     ],
     victory: 'Scotty glisse le nounours entre les bras du Baron et reprend l’horloge. Elle sonne : le soleil se lève sur Bourg-Moustache ! Le Baron, toujours endormi, retourne se coucher en serrant son nounours, avec un sourire de bébé.',
     build(api) {
@@ -2235,25 +2457,29 @@
       // le fauteuil du nounours
       svgGroup('<rect x="246" y="250" width="40" height="8" fill="#6a3e20"/><rect x="250" y="210" width="32" height="42" rx="4" fill="#7a2a3a"/>' +
         '<path d="M252 258 v40 M280 258 v40" stroke="#3a2010" stroke-width="4"/>', svg);
-      // les objets de la chambre que le Baron déplace en dormant (manche 2)
-      const props = {
-        teddy: svgGroup('', svg),
-        slippers: svgGroup('', svg),
-        portrait: svgGroup('', svg),
-        candle: svgGroup('', svg),
-        book: svgGroup('', svg),
-        vase: svgGroup('', svg),
-      };
+      svgGroup(nightstandMarkup(186, 300), svg);
+      // les objets de la chambre que le Baron change en dormant (manche 2)
+      const props = {};
+      for (const name of DAWN_CHANGEABLE) {
+        props[name] = svgGroup('', svg, 'c10-prop');
+      }
       const darkness = Game.svgEl('rect', { x: -300, y: -600, width: 900, height: 1200, fill: '#05040c', opacity: 0, class: 'c10-darkness' }, svg);
       const pillowLayer = svgGroup('', svg);
       const walker = drawWalker(svg, 150, 268);
+      // Le Baron ne capte jamais un toucher : il ne doit pas cacher les objets de la manche 2.
+      walker.style.pointerEvents = 'none';
+      const heldClock = walker.querySelector('.c10-held-clock');
+      const grabTarget = svgGroup('<circle class="c10-grab-ring" cx="0" cy="0" r="22" fill="none" stroke="#f2c14e" stroke-width="2" stroke-dasharray="4 3"/>' +
+        '<circle cx="0" cy="0" r="26" fill="transparent"/>', svg, 'c10-grab');
+      grabTarget.style.display = 'none';
       const cat = Game.drawCat(svg, DAWN_WALK_START, 346, 0.62);
       Game.drawMouse(svg, 292, 354, 0.8);
-      const lumignon = drawLumignon(svg, 200, 190, 0.9);
+      const lumignon = drawLumignon(svg, 136, 150, 0.9);
       darkness.parentNode.appendChild(darkness);
 
       const status = Game.el('div', 'duel-status');
-      api.panel.appendChild(status);
+      const rule = Game.el('div', 'panel-note c10-rule');
+      api.panel.append(status, rule);
       const hold = createHoldButton(api.panel, 'Maintiens pour avancer');
       hold.element.style.display = 'none';
       const gauge = createWakeGauge(api.panel, DAWN_GAUGE);
@@ -2270,22 +2496,27 @@
       let baronX = 200;
       let baronDirection = 1;
       let sneak = null;
-      let pauseLeft = 0;
+      let grabs = 0;
+      let hasGrabbedThisSnore = false;
 
       // --- les objets de la manche 2, dessinés selon leur état
       function renderProps() {
         props.teddy.innerHTML = state.teddy === 'fallen'
           ? '<g transform="translate(262 296) rotate(-80)">' + teddyMarkup() + '</g><rect x="236" y="266" width="44" height="34" fill="transparent"/>'
           : '<g transform="translate(266 252)">' + teddyMarkup() + '</g><rect x="248" y="214" width="36" height="40" fill="transparent"/>';
-        const slipperX = state.slippers === 'moved' ? 250 : 232;
+        const slipperX = state.slippers === 'moved' ? 252 : 230;
         props.slippers.innerHTML = '<ellipse cx="' + slipperX + '" cy="338" rx="9" ry="5" fill="#b8342f"/><ellipse cx="' + (slipperX + 20) + '" cy="340" rx="9" ry="5" fill="#b8342f"/>' +
           '<circle cx="' + (slipperX - 6) + '" cy="336" r="3" fill="#f1e6d0"/><circle cx="' + (slipperX + 14) + '" cy="338" r="3" fill="#f1e6d0"/>' +
-          '<rect x="' + (slipperX - 14) + '" y="326" width="48" height="26" fill="transparent"/>';
-        const tilt = state.portrait === 'tilted' ? 9 : 0;
-        props.portrait.innerHTML = '<g transform="rotate(' + tilt + ' 176 48)">' + portraitMarkup(158, 26) + '</g><rect x="152" y="20" width="48" height="56" fill="transparent"/>';
-        props.candle.innerHTML = nightstandMarkup(186, 300) + candleMarkup(186, 242, 12, true) + '<rect x="170" y="216" width="32" height="30" fill="transparent"/>';
-        props.book.innerHTML = '<path d="M112 340 l26 -4 l4 8 l-26 4 Z" fill="#2f4a6b"/><path d="M112 340 l26 -4" stroke="#efe2c4" stroke-width="2"/><rect x="104" y="328" width="44" height="24" fill="transparent"/>';
-        props.vase.innerHTML = '<path d="M196 222 q-6 -10 0 -18 h8 q6 8 0 18 Z" fill="#3a7fd0"/><path d="M200 204 v-14" stroke="#4fae5a" stroke-width="2"/><circle cx="200" cy="188" r="5" fill="#e8609c"/>';
+          '<rect x="' + (slipperX - 14) + '" y="324" width="48" height="28" fill="transparent"/>';
+        const tilt = state.portrait === 'tilted' ? 10 : 0;
+        props.portrait.innerHTML = '<g transform="rotate(' + tilt + ' 176 48)">' + portraitMarkup(158, 26) + '</g><rect x="150" y="18" width="52" height="60" fill="transparent"/>';
+        props.candle.innerHTML = candleMarkup(180, 242, 14, state.candle !== 'out') + '<rect x="164" y="206" width="32" height="38" fill="transparent"/>';
+        const bookX = state.book === 'moved' ? 60 : 112;
+        props.book.innerHTML = '<path d="M' + bookX + ' 340 l26 -4 l4 8 l-26 4 Z" fill="#2f4a6b"/><path d="M' + bookX + ' 340 l26 -4" stroke="#efe2c4" stroke-width="2"/>' +
+          '<rect x="' + (bookX - 8) + '" y="326" width="46" height="26" fill="transparent"/>';
+        const flower = state.vase === 'white' ? '#f4f0e8' : '#e8609c';
+        props.vase.innerHTML = '<path d="M204 242 q-7 -11 0 -19 h9 q7 8 0 19 Z" fill="#3a7fd0"/><path d="M208.5 223 v-14" stroke="#4fae5a" stroke-width="2"/>' +
+          '<circle cx="208.5" cy="205" r="6.5" fill="' + flower + '"/><rect x="194" y="194" width="30" height="50" fill="transparent"/>';
       }
 
       function teddyMarkup() {
@@ -2295,8 +2526,14 @@
           '<path d="M-6 -16 l12 0" stroke="#c0392b" stroke-width="3"/>';
       }
 
-      function setStatus(text) {
-        status.textContent = text;
+      // Bandeau de la manche : son numéro, ses tours (● faits, ○ à faire), et sa règle juste en dessous.
+      function showRound(roundIndex, done, total) {
+        let dots = '';
+        for (let index = 0; index < total; index += 1) {
+          dots += index < done ? '●' : '○';
+        }
+        status.textContent = 'Manche ' + (roundIndex + 1) + ' sur 4' + (total > 0 ? '  ' + dots : '');
+        rule.textContent = DAWN_RULES[roundIndex];
       }
 
       // Jauge pleine : le Baron grogne, s'arrête, puis on recommence la manche en cours.
@@ -2330,7 +2567,7 @@
         pillowRound = 0;
         hold.element.style.display = 'none';
         moveWalker(150, 0);
-        walker.querySelector('.c10-held-clock').style.display = '';
+        heldClock.style.display = '';
         playPillowRound();
       }
 
@@ -2338,12 +2575,12 @@
         return '<ellipse cx="0" cy="4" rx="27" ry="6" fill="#000" opacity="0.3"/>' +
           '<path d="M-28 0 Q-30 -22 -20 -24 Q0 -30 20 -24 Q30 -22 28 0 Q0 6 -28 0 Z" fill="#efe8f4" stroke="#bfb4cc" stroke-width="1.5"/>' +
           '<path d="M-14 -14 q14 -6 28 0" stroke="#d8cfe2" stroke-width="1.5" fill="none"/>' +
-          '<rect x="-32" y="-32" width="64" height="40" fill="transparent"/>';
+          '<rect x="-30" y="-32" width="60" height="40" fill="transparent"/>';
       }
 
       function playPillowRound() {
         isBusy = true;
-        setStatus('Manche 1 sur 3 : les oreillers ' + '●'.repeat(pillowRound) + '○'.repeat(DAWN_PILLOW_ROUNDS.length - pillowRound));
+        showRound(0, pillowRound, DAWN_PILLOW_ROUNDS.length);
         pillowLayer.replaceChildren();
         pillows = DAWN_PILLOW_XS.map(function (x, slot) {
           const element = svgGroup(pillowMarkup(), pillowLayer, 'c10-pillow');
@@ -2352,7 +2589,7 @@
           tap(element, () => pickPillow(pillow));
           return pillow;
         });
-        clockPillow = Game.randomInt(api.random, 0, 2);
+        clockPillow = Game.randomInt(api.random, 0, DAWN_PILLOW_XS.length - 1);
         // l'horloge brille sous son oreiller, le temps de bien la voir
         const glow = svgGroup('<g transform="translate(' + DAWN_PILLOW_XS[clockPillow] + ' ' + (DAWN_PILLOW_Y - 2) + ') scale(0.7)">' + clockMarkup(true) + '</g>', pillowLayer, 'c10-flying');
         pillows[clockPillow].element.style.opacity = '0.25';
@@ -2369,9 +2606,11 @@
         }, 1900 + round.swaps * (round.swapMs + 60) + 100);
       }
 
+      // Deux oreillers échangent leurs places (n'importe lesquels des quatre).
       function swapPillows(durationMs) {
-        const first = Game.randomInt(api.random, 0, 2);
-        const second = (first + 1 + Game.randomInt(api.random, 0, 1)) % 3;
+        const count = DAWN_PILLOW_XS.length;
+        const first = Game.randomInt(api.random, 0, count - 1);
+        const second = (first + 1 + Game.randomInt(api.random, 0, count - 2)) % count;
         for (const pillow of pillows) {
           if (pillow.slot === first) pillow.slot = second;
           else if (pillow.slot === second) pillow.slot = first;
@@ -2392,6 +2631,7 @@
           Game.playSound('pick');
           svgGroup('<g transform="translate(' + DAWN_PILLOW_XS[pillow.slot] + ' ' + DAWN_PILLOW_Y + ') scale(0.7)">' + clockMarkup(true) + '</g>', pillowLayer, 'c10-flying');
           pillowRound += 1;
+          showRound(0, pillowRound, DAWN_PILLOW_ROUNDS.length);
           api.later(() => {
             if (pillowRound >= DAWN_PILLOW_ROUNDS.length) startChanges();
             else playPillowRound();
@@ -2411,30 +2651,37 @@
         changeRound = 0;
         state = {};
         renderProps();
-        moveWalker(110, 1200);
+        moveWalker(124, 1200);
         playChangeRound();
+      }
+
+      // La prochaine chose à changer : au hasard, parmi celles qui n'ont pas encore changé.
+      function pickNextChange() {
+        const remaining = [];
+        for (const name of DAWN_CHANGEABLE) {
+          if (!state[name]) remaining.push(name);
+        }
+        return remaining[Game.randomInt(api.random, 0, remaining.length - 1)];
       }
 
       function playChangeRound() {
         isBusy = true;
-        setStatus('Manche 2 sur 3 : le nuage ' + '●'.repeat(changeRound) + '○'.repeat(DAWN_CHANGES.length - changeRound));
+        showRound(1, changeRound, DAWN_CHANGE_ROUNDS);
+        if (changed === '' || state[changed]) changed = pickNextChange();
         // On laisse regarder la chambre, puis un nuage passe devant la lune.
         api.later(() => {
           darkness.style.transition = 'opacity 0.4s';
           darkness.setAttribute('opacity', '0.92');
-        }, 2600);
+        }, 2400);
         api.later(() => {
-          changed = DAWN_CHANGES[changeRound];
-          if (changed === 'teddy') state.teddy = 'fallen';
-          if (changed === 'slippers') state.slippers = 'moved';
-          if (changed === 'portrait') state.portrait = 'tilted';
+          state[changed] = DAWN_CHANGED_STATES[changed];
           renderProps();
-          moveWalker(changeRound % 2 === 0 ? 210 : 110, 0);
-        }, 3200);
+          moveWalker(changeRound % 2 === 0 ? 144 : 112, 0);
+        }, 2900);
         api.later(() => {
           darkness.setAttribute('opacity', '0');
           isBusy = false;
-        }, 4000);
+        }, 3500);
       }
 
       function pickProp(name) {
@@ -2444,19 +2691,23 @@
           Game.playSound('pick');
           Game.emote(svg, 150, 120, '👀');
           changeRound += 1;
+          changed = '';
+          showRound(1, changeRound, DAWN_CHANGE_ROUNDS);
           api.later(() => {
-            if (changeRound >= DAWN_CHANGES.length) startWalk();
+            if (changeRound >= DAWN_CHANGE_ROUNDS) startWalk();
             else playChangeRound();
           }, 1000);
           return;
         }
         isBusy = true;
-        const isAwake = addMistake(startChanges);
+        Game.wiggle(props[name], true);
+        const isAwake = addMistake(() => {
+          changed = '';
+          startChanges();
+        });
         if (!isAwake) {
           // On remet la chambre comme avant le nuage, et le même changement se rejoue dans le noir.
-          if (changed === 'teddy') state.teddy = '';
-          if (changed === 'slippers') state.slippers = '';
-          if (changed === 'portrait') state.portrait = '';
+          delete state[changed];
           api.later(() => {
             renderProps();
             playChangeRound();
@@ -2464,7 +2715,7 @@
         }
       }
 
-      for (const name of Object.keys(props)) {
+      for (const name of DAWN_CHANGEABLE) {
         tap(props[name], () => pickProp(name));
       }
 
@@ -2479,33 +2730,79 @@
         moveWalker(baronX, 600);
         Game.moveCat(cat, walkX, 346, 300);
         hold.element.style.display = '';
-        setStatus('Manche 3 sur 3 : les ronflements');
+        grabTarget.style.display = 'none';
+        showRound(2, 0, 0);
         sneak = createSneak({
           random: api.random,
           isHard: true,
           speed: 40,
-          noisePerSecond: 2.6,
+          noisePerSecond: 3.2,
           isOnRug: () => false,
           onBreath(isSnoring) {
             walker.classList.toggle('c10-snoring', isSnoring);
-            if (isSnoring) playSnore();
+            if (isSnoring) {
+              playSnore();
+              hasGrabbedThisSnore = false;
+            }
           },
           onNoise() {},
         });
       }
+
+      /* --- Manche 4 : l'horloge glisse hors de ses bras */
+
+      function renderGrab() {
+        heldClock.setAttribute('transform', 'translate(' + (-grabs * 10) + ' ' + (-36 + grabs * 3) + ') scale(0.62)');
+        showRound(3, grabs, DAWN_GRABS);
+      }
+
+      function startGrab() {
+        phase = 'grab';
+        isBusy = false;
+        grabs = 0;
+        hasGrabbedThisSnore = true;
+        hold.release();
+        hold.element.style.display = 'none';
+        Game.place(grabTarget, baronX - grabs * 6, 214, 0);
+        grabTarget.style.display = '';
+        renderGrab();
+      }
+
+      function grab() {
+        if (isBusy || phase !== 'grab') return;
+        if (sneak.isSnoring()) {
+          // Pendant un ronflement, un seul petit coup compte ; les autres ne font rien.
+          if (hasGrabbedThisSnore) return;
+          hasGrabbedThisSnore = true;
+          grabs += 1;
+          Game.playTone(700 + grabs * 120, 90);
+          renderGrab();
+          if (grabs >= DAWN_GRABS) finish();
+          return;
+        }
+        // Entre deux ronflements, le Baron sent qu'on touche à son horloge et la serre contre lui.
+        grabs = 0;
+        renderGrab();
+        replayClass(grabTarget, 'c10-tremble');
+        addMistake(startGrab);
+      }
+
+      tap(grabTarget, grab);
 
       function finish() {
         phase = 'done';
         isBusy = true;
         hold.release();
         hold.element.style.display = 'none';
+        grabTarget.style.display = 'none';
         // L'horloge passe à Scotty, le nounours dans les bras du Baron.
-        const arms = walker.querySelector('.c10-held-clock');
-        arms.innerHTML = '<g transform="translate(0 40) scale(1.5)">' + teddyMarkup() + '</g>';
+        heldClock.setAttribute('transform', 'translate(0 -36) scale(0.62)');
+        heldClock.innerHTML = '<g transform="translate(0 40) scale(1.5)">' + teddyMarkup() + '</g>';
         props.teddy.style.display = 'none';
         const clock = drawClock(svg, walkX + 10, 330, 0.9, true);
         Game.playSound('pick');
-        setStatus('L’horloge est à toi !');
+        status.textContent = 'L’horloge est à toi !';
+        rule.textContent = '';
         for (let index = 0; index < 6; index += 1) {
           api.later(() => Game.playTone(index % 2 === 0 ? 1046 : 784, 300), 600 + index * 380);
         }
@@ -2525,9 +2822,15 @@
       }
 
       api.onFrame(elapsed => {
-        if (phase !== 'walk' || sneak === null) return;
+        if (sneak === null) return;
+        if (phase === 'grab') {
+          // Le Baron s'est arrêté ; il continue de respirer.
+          sneak.step(elapsed, false, walkX);
+          return;
+        }
+        if (phase !== 'walk') return;
         // le Baron somnambule marche de long en large
-        baronX += baronDirection * 11 * elapsed;
+        baronX += baronDirection * 14 * elapsed;
         if (baronX > 236) baronDirection = -1;
         if (baronX < 150) baronDirection = 1;
         walker.dataset.x = baronX;
@@ -2548,12 +2851,13 @@
           addMistake(startWalk);
           return;
         }
-        if (Math.abs(walkX - baronX) < 14) finish();
+        if (Math.abs(walkX - baronX) < 14) startGrab();
       });
 
       tap(lumignon, () => Game.wiggle(lumignon, true));
       renderProps();
       // On commence par une seconde de calme, le temps de voir le Baron somnambule.
+      showRound(0, 0, DAWN_PILLOW_ROUNDS.length);
       api.later(startPillows, 900);
 
       return {
@@ -2562,6 +2866,7 @@
           if (phase === 'pillows' && !isBusy) pillows[clockPillow].element.classList.add('hinted');
           if (phase === 'changes' && !isBusy) props[changed].classList.add('hinted');
           if (phase === 'walk') hold.element.classList.add('hinted');
+          if (phase === 'grab') grabTarget.classList.add('hinted');
         },
       };
     },

@@ -26,6 +26,16 @@
     return Math.hypot(ax - bx, ay - by);
   }
 
+  // Distance d'un point (px, py) au segment [a, b].
+  function distanceToSegment(px, py, a, b) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const lengthSquared = dx * dx + dy * dy;
+    let t = lengthSquared === 0 ? 0 : ((px - a.x) * dx + (py - a.y) * dy) / lengthSquared;
+    t = clamp(t, 0, 1);
+    return distance(px, py, a.x + t * dx, a.y + t * dy);
+  }
+
   // Relance une animation CSS déjà jouée.
   function replayClass(element, className) {
     element.classList.remove(className);
@@ -314,28 +324,29 @@
      Salle 1 : la lucarne (astuce, facile)
      La lucarne claque au vent : elle ne s'ouvre qu'un instant, à chaque rafale. Pépite et Lumignon sont restés
      derrière la vitre. Il faut glisser la tuile branlante sous le battant pendant qu'il est ouvert, pour le caler.
-     Lâchée contre la vitre fermée, la tuile rebondit et revient à sa place.
+     Lâchée contre la vitre fermée, la tuile rebondit et revient à sa place. Une plume de Plume-Noire traîne aussi
+     sur le toit : trop légère, la rafale l'emporte (elle revient se poser un peu plus tard).
      ------------------------------------------------------------------ */
 
-  const GUST_PERIOD = 3.4;
+  const GUST_PERIOD = 3.0;
 
   // Ouverture du battant selon le moment de la rafale : 0 fermé, 1 grand ouvert.
   function sashOpening(time) {
     const phase = time % GUST_PERIOD;
-    if (phase < 0.35) return phase / 0.35;
-    if (phase < 1.55) return 1;
-    if (phase < 1.75) return 1 - (phase - 1.55) / 0.2;
+    if (phase < 0.3) return phase / 0.3;
+    if (phase < 1.1) return 1;
+    if (phase < 1.3) return 1 - (phase - 1.1) / 0.2;
     return 0;
   }
 
   const skylightRoom = {
     id: 'c8-lucarne',
-    goal: 'La lucarne claque au vent : Pépite et Lumignon sont restés derrière. Cale-la ouverte.',
+    goal: 'Cale la lucarne ouverte pour libérer Pépite et Lumignon. Elle s’ouvre à chaque rafale ; tu peux déplacer ce qui traîne sur le toit.',
     type: 'astuce',
     difficulty: 1,
     hints: [
-      'Le battant ne s’ouvre qu’un instant, à chaque coup de vent. Il faudrait glisser quelque chose dessous pour le bloquer.',
-      'Une tuile bouge sur le toit. Attrape-la et lâche-la sous le battant pendant qu’il est ouvert.',
+      'Le battant ne s’ouvre qu’un instant, à chaque rafale. Glisse dessous, pendant qu’il est ouvert, quelque chose d’assez lourd pour que le vent ne l’emporte pas.',
+      'La plume est trop légère. Prends la tuile branlante, à gauche, et lâche-la sous le battant pendant qu’il est ouvert.',
     ],
     victory: 'La tuile tient bon : le battant reste ouvert. Pépite saute sur le toit, Lumignon la suit en grésillant de joie. Toute la troupe est dehors, sous une lune énorme.',
     build(api) {
@@ -375,6 +386,11 @@
         '<path d="M28 330 Q28 314 44 314 Q60 314 60 330 Z" fill="#4a5490" stroke="#1a1e36" stroke-width="1"/>' +
         '<path d="M33 326 Q35 318 44 317" stroke="#8a94c8" stroke-width="1.2" fill="none" opacity="0.7"/>' +
         '<rect x="20" y="304" width="48" height="36" fill="transparent"/>', svg, 'c8-loose');
+      // la plume noire laissée par le corbeau, de l'autre côté du toit
+      const feather = svgGroup(
+        '<rect x="232" y="306" width="56" height="36" fill="transparent"/>' +
+        '<path d="M240 334 Q256 316 282 312 Q268 326 244 336 Z" fill="#20202a" stroke="#4a4a64" stroke-width="0.8"/>' +
+        '<path d="M238 337 L282 312" stroke="#8a8aa4" stroke-width="1"/>', svg, 'c8-feather');
 
       let isWedged = false;
       let time = 0;
@@ -410,6 +426,39 @@
           return true;
         },
       });
+
+      // La plume, trop légère : sous le battant ouvert, la rafale l'emporte, puis elle revient se poser.
+      let isFeatherFlying = false;
+      const featherDrag = Game.makeDraggable(svg, feather, {
+        canDrag: () => !isFeatherFlying && !isWedged,
+        onTap() {
+          Game.wiggle(feather, true);
+        },
+        onDrop(point, offset) {
+          const isUnderSash = point.x > 150 && point.x < 250 && point.y > 190 && point.y < 290;
+          if (!isUnderSash) return false;
+          if (sashOpening(time) < 0.6) {
+            Game.wiggle(sash);
+            Game.emote(svg, 200, 214, '💨');
+            return false;
+          }
+          blowFeatherAway(offset);
+          return true;
+        },
+      });
+
+      function blowFeatherAway(offset) {
+        isFeatherFlying = true;
+        Game.playSound('nope');
+        Game.emote(svg, 200, 214, '💨');
+        featherDrag.setOffset(offset.x - 180, offset.y - 220, 900);
+        // Elle redescend du ciel jusqu'à sa place.
+        api.later(() => featherDrag.setOffset(0, -120, 0), 1800);
+        api.later(() => featherDrag.setOffset(0, 0, 900), 1850);
+        api.later(() => {
+          isFeatherFlying = false;
+        }, 2800);
+      }
 
       function wedge() {
         isWedged = true;
@@ -450,9 +499,11 @@
   /* ------------------------------------------------------------------
      Salle 2 : les cheminées couchées (logique, difficile), façon Rush Hour
      Sur le toit plat, la tempête a couché des cheminées. Chacune ne glisse que dans sa longueur. Il faut dégager la
-     rangée de Scotty pour que sa planche roule jusqu'à la gouttière. Position trouvée par ordinateur : 21 coups au
-     mieux, 14 631 positions possibles (scotty-atelier : solveur jetable, chemin le plus court cherché pas à pas).
-     Annuler et Recommencer : on tâtonne sans crainte. L'indice 2 montre la prochaine cheminée à bouger.
+     rangée de Scotty pour que sa planche roule jusqu'à la gouttière. Position trouvée par ordinateur : 31 coups au
+     mieux (un coup = une pièce glissée d'autant de cases qu'on veut), 12 326 positions dans sa famille ; la planche
+     part tout près de la sortie mais doit d'abord reculer jusqu'au bout (scotty-atelier : montée de colline et
+     recherche en largeur jetables). Annuler et Recommencer : on tâtonne sans crainte. L'indice 2 montre la prochaine
+     cheminée à bouger.
      ------------------------------------------------------------------ */
 
   const RUSH_CELL = 40;
@@ -461,17 +512,20 @@
   const RUSH_EXIT_ROW = 2;
   // La première pièce est la planche de Scotty. horizontal : glisse de gauche à droite ; row, col : case du haut à gauche.
   const RUSH_PIECES = [
-    { horizontal: true, row: 2, col: 1, length: 2 },
-    { horizontal: false, row: 1, col: 5, length: 2 },
-    { horizontal: false, row: 0, col: 3, length: 2 },
-    { horizontal: false, row: 1, col: 4, length: 3 },
-    { horizontal: false, row: 3, col: 0, length: 2 },
-    { horizontal: true, row: 1, col: 0, length: 3 },
+    { horizontal: true, row: 2, col: 3, length: 2 },
     { horizontal: false, row: 3, col: 2, length: 2 },
-    { horizontal: true, row: 0, col: 4, length: 2 },
+    { horizontal: false, row: 0, col: 5, length: 3 },
+    { horizontal: false, row: 0, col: 3, length: 2 },
+    { horizontal: false, row: 1, col: 2, length: 2 },
     { horizontal: false, row: 3, col: 3, length: 2 },
-    { horizontal: true, row: 5, col: 4, length: 2 },
+    { horizontal: true, row: 0, col: 1, length: 2 },
     { horizontal: true, row: 4, col: 4, length: 2 },
+    { horizontal: true, row: 3, col: 4, length: 2 },
+    { horizontal: false, row: 1, col: 1, length: 2 },
+    { horizontal: false, row: 0, col: 0, length: 2 },
+    { horizontal: false, row: 0, col: 4, length: 2 },
+    { horizontal: true, row: 5, col: 3, length: 2 },
+    { horizontal: true, row: 5, col: 1, length: 2 },
   ];
 
   // Position d'une pièce le long de son axe : la colonne si elle est couchée en largeur, la rangée sinon.
@@ -582,12 +636,12 @@
 
   const chimneySlideRoom = {
     id: 'c8-cheminees',
-    goal: 'La tempête a couché les cheminées sur le toit plat. Fais-les glisser pour que la planche de Scotty roule jusqu’à la gouttière.',
+    goal: 'Fais glisser les cheminées dans leur longueur pour ouvrir un chemin à la planche jusqu’à la gouttière. Puis glisse la planche dehors.',
     type: 'logique',
     difficulty: 3,
     hints: [
-      'Chaque cheminée ne glisse que dans sa longueur. Regarde ce qui bloque la planche, puis ce qui bloque ces cheminées-là : remonte la chaîne à l’envers.',
-      'La grande cheminée debout, juste devant la planche, doit finir tout en bas. Il faut d’abord lui faire de la place. La cheminée qui brille est celle à bouger maintenant.',
+      'Remonte la chaîne à l’envers : qu’est-ce qui bloque la planche, puis qu’est-ce qui bloque ces cheminées-là ? Annuler défait le dernier coup.',
+      'La longue cheminée tout à droite doit finir tout en bas, et la planche doit d’abord reculer jusqu’au bord gauche. La cheminée qui brille est celle à bouger maintenant.',
     ],
     victory: 'La dernière cheminée s’écarte : la planche file sur le plomb du toit, Scotty debout dessus comme un capitaine. Il saute au dernier moment sur la gouttière. Là-haut, Plume-Noire applaudit du bout des ailes, l’air moqueur.',
     build(api) {
@@ -726,30 +780,37 @@
   };
 
   /* ------------------------------------------------------------------
-     Salle 3 : la course sur les toits (mini-jeu, moyen)
-     Scotty court tout seul derrière Plume-Noire. Petit saut pour une cheminée, grand saut pour un vide entre deux
-     toits ; sous un drap qui sèche, seulement le petit saut (le grand s'emmêle dans le drap). Une chute ou un choc :
-     Scotty repart du dernier drapeau. Taper au hasard ne passe pas : chaque obstacle veut le bon saut au bon moment.
+     Salle 3 : la course sur les toits (mini-jeu, difficile)
+     Scotty court tout seul derrière Plume-Noire, vite. Petit saut pour une cheminée, grand saut pour un vide entre
+     deux toits ; sous un drap qui sèche, seulement le petit saut (le grand s'emmêle dans le drap). Trois cœurs : une
+     chute ou un choc en coûte un et Scotty repart du dernier drapeau ; plus de cœur, il repart du tout début.
+     Taper au hasard ne passe pas : chaque obstacle veut le bon saut au bon moment (fenêtre d'environ 0,2 s).
      ------------------------------------------------------------------ */
 
-  const RUN_SPEED = 78;
+  const RUN_SPEED = 98;
   const RUN_GROUND = 300;
   const RUN_CAT_X = 74;
-  const RUN_SMALL = { duration: 0.66, height: 46 };
-  const RUN_BIG = { duration: 0.96, height: 84 };
+  const RUN_SMALL = { duration: 0.54, height: 46 };
+  const RUN_BIG = { duration: 0.78, height: 84 };
+  const RUN_HEARTS = 3;
   // Le parcours : 'chimney' (petit saut), 'gap' (grand saut), 'sheet' (drap au-dessus d'une cheminée : petit saut seulement),
   // 'flag' (drapeau de reprise). at : distance depuis le départ.
   const RUN_COURSE = [
-    { kind: 'chimney', at: 300 }, { kind: 'gap', at: 460 }, { kind: 'chimney', at: 620 },
-    { kind: 'sheet', at: 760 }, { kind: 'gap', at: 900 },
-    { kind: 'flag', at: 1010 },
-    { kind: 'chimney', at: 1110 }, { kind: 'chimney', at: 1200 }, { kind: 'gap', at: 1340 },
-    { kind: 'sheet', at: 1480 }, { kind: 'gap', at: 1600 }, { kind: 'chimney', at: 1720 },
-    { kind: 'flag', at: 1830 },
-    { kind: 'sheet', at: 1930 }, { kind: 'chimney', at: 2010 }, { kind: 'gap', at: 2130 },
-    { kind: 'gap', at: 2260 }, { kind: 'sheet', at: 2390 }, { kind: 'chimney', at: 2470 },
+    { kind: 'chimney', at: 280 }, { kind: 'gap', at: 400 }, { kind: 'chimney', at: 520 },
+    { kind: 'sheet', at: 640 }, { kind: 'chimney', at: 720 }, { kind: 'gap', at: 820 },
+    { kind: 'flag', at: 940 },
+    { kind: 'chimney', at: 1040 }, { kind: 'chimney', at: 1120 }, { kind: 'gap', at: 1220 },
+    { kind: 'sheet', at: 1350 }, { kind: 'gap', at: 1450 }, { kind: 'chimney', at: 1560 },
+    { kind: 'chimney', at: 1640 }, { kind: 'sheet', at: 1760 }, { kind: 'gap', at: 1860 },
+    { kind: 'gap', at: 1970 }, { kind: 'chimney', at: 2080 }, { kind: 'sheet', at: 2170 },
+    { kind: 'chimney', at: 2250 }, { kind: 'gap', at: 2340 },
+    { kind: 'flag', at: 2460 },
+    { kind: 'gap', at: 2560 }, { kind: 'chimney', at: 2670 }, { kind: 'chimney', at: 2750 },
+    { kind: 'sheet', at: 2850 }, { kind: 'gap', at: 2950 }, { kind: 'chimney', at: 3060 },
+    { kind: 'gap', at: 3150 }, { kind: 'sheet', at: 3270 }, { kind: 'chimney', at: 3350 },
+    { kind: 'gap', at: 3440 },
   ];
-  const RUN_FINISH = 2620;
+  const RUN_FINISH = 3600;
   const GAP_WIDTH = 62;
   const CHIMNEY_WIDTH = 14;
   const CHIMNEY_HEIGHT = 20;
@@ -757,12 +818,12 @@
 
   const rooftopRunRoom = {
     id: 'c8-course',
-    goal: 'Plume-Noire file de toit en toit. Cours derrière lui sans tomber : petit saut pour les cheminées, grand saut pour les vides.',
+    goal: 'Cours jusqu’au drapeau 🏁 sans perdre tes trois cœurs. Petit saut pour une cheminée ou un drap, grand saut pour un vide entre deux toits.',
     type: 'minijeu',
-    difficulty: 2,
+    difficulty: 3,
     hints: [
-      'Le grand saut va loin mais monte haut : sous un drap qui sèche, il s’y prend les pattes. Là, seulement le petit saut.',
-      'Saute juste avant l’obstacle, quand il arrive au bout du museau de Scotty. Pour un vide, saute au bord du toit, pas avant.',
+      'Le grand saut monte haut : sous un drap qui sèche, il s’y prend les pattes. Là, seulement le petit saut. Après une chute, tu repars du dernier drapeau rouge.',
+      'Saute une cheminée quand elle arrive au bout du museau de Scotty. Pour un vide, attends le bord du toit : un grand saut trop tôt retombe dans le trou.',
     ],
     victory: 'Scotty atterrit sur la dernière cheminée, à un bec de Plume-Noire… qui s’envole en ricanant, lui laissant une plume sur le nez. Atchoum ! Le corbeau est déjà deux toits plus loin.',
     build(api) {
@@ -778,6 +839,7 @@
       const crow = drawCrow(svg, 250, 210, 0.9);
       crow.classList.add('c8-flap');
       const cat = Game.drawCat(svg, RUN_CAT_X, RUN_GROUND, 0.55);
+      const heartLabel = Game.el('div', 'duel-status', '');
       const progressBar = Game.el('div', 'progress');
       const progressFill = Game.el('div', 'progress-fill');
       progressBar.appendChild(progressFill);
@@ -785,10 +847,11 @@
       const smallButton = quickButton('Petit saut', 'hold-button c8-jump', () => jump(RUN_SMALL));
       const bigButton = quickButton('Grand saut', 'hold-button c8-jump big', () => jump(RUN_BIG));
       row.append(smallButton, bigButton);
-      api.panel.append(progressBar, row);
+      api.panel.append(heartLabel, progressBar, row);
 
       let distanceRun = 0;
       let checkpoint = 0;
+      let hearts = RUN_HEARTS;
       let isRunning = false;
       let isFinished = false;
       let jumpState = null;
@@ -829,6 +892,12 @@
         markup += chimneyMarkup(RUN_FINISH + 40, RUN_GROUND, 26, 46) +
           '<text x="' + (RUN_FINISH + 40) + '" y="' + (RUN_GROUND - 60) + '" font-size="14" text-anchor="middle">🏁</text>';
         world.innerHTML = markup;
+      }
+
+      function showHearts() {
+        let text = '';
+        for (let index = 0; index < RUN_HEARTS; index += 1) text += index < hearts ? '❤️' : '🖤';
+        heartLabel.textContent = text;
       }
 
       function placeWorld() {
@@ -875,7 +944,15 @@
           Game.emote(svg, RUN_CAT_X, RUN_GROUND - 40, '💫');
         }
         crowSneers(svg, crow, 250, 160);
+        hearts -= 1;
+        showHearts();
         api.later(() => {
+          // Plus de cœur : tout le parcours est à refaire.
+          if (hearts <= 0) {
+            hearts = RUN_HEARTS;
+            checkpoint = 0;
+            showHearts();
+          }
           distanceRun = checkpoint;
           catHeight = 0;
           placeWorld();
@@ -926,6 +1003,7 @@
       });
 
       placeWorld();
+      showHearts();
       countdown(api, 150, 150, () => {
         isRunning = true;
       });
@@ -943,26 +1021,27 @@
   };
 
   /* ------------------------------------------------------------------
-     Salle 4 : le cerf-volant (téléphone, moyen)
+     Salle 4 : le cerf-volant (téléphone, moyen mais exigeant)
      Le vent souffle en un couloir qui se promène dans le ciel (les traits qui montent). Le cerf-volant ne grimpe que
      dans ce couloir ; dehors, il descend. Il faut le suivre en penchant le téléphone (ou en gardant ◀ ▶ appuyé)
      jusqu'à décrocher la clé que Plume-Noire a pendue tout en haut de la flèche. La girouette annonce de quel côté
-     le vent va partir. Au sol, le cerf-volant s'écrase et repart de presque rien.
+     le vent va partir. Au sol, le cerf-volant s'écrase et repart de presque rien. Le couloir est étroit, le vent
+     vif et peu reposé : il faut partir dès que la girouette tourne.
      ------------------------------------------------------------------ */
 
-  const KITE_CLIMB = 7.5;
-  const KITE_FALL = 11;
+  const KITE_CLIMB = 6.5;
+  const KITE_FALL = 14;
   const KITE_LOW_Y = 300;
   const KITE_HIGH_Y = 52;
 
   const kiteRoom = {
     id: 'c8-cerf-volant',
-    goal: 'Plume-Noire a pendu la clé de la verrière tout en haut de la flèche. Fais monter le cerf-volant jusqu’à elle, en suivant le vent.',
+    goal: 'Fais monter le cerf-volant jusqu’à la clé. Il ne monte que dans le couloir de vent : penche le téléphone (ou ◀ ▶) pour l’y garder.',
     type: 'capteur',
     difficulty: 2,
     hints: [
-      'Le cerf-volant ne monte que dans le couloir de vent, là où les traits blancs filent vers le haut. Penche le téléphone pour l’y garder (ou garde ◀ ▶ appuyé).',
-      'Regarde la girouette : son coq montre de quel côté le vent va partir. Pars un peu en avance, sans attendre de sortir du couloir.',
+      'Le couloir de vent, c’est la bande pâle où les traits blancs filent vers le haut. Il rétrécit en montant : reste bien au milieu.',
+      'Regarde la girouette sur la cheminée : son coq montre de quel côté le vent va partir. Pars dès qu’il tourne, sans attendre de sortir du couloir.',
     ],
     victory: 'Le cerf-volant cueille la clé au bout de la flèche, juste sous le bec de Plume-Noire, qui en perd une plume de rage. Scotty enroule la ficelle, la clé dorée se balance au bout.',
     build(api) {
@@ -977,10 +1056,11 @@
       const crow = drawCrow(svg, 150, 22, 0.8);
       // le couloir de vent : une bande pâle et des traits qui montent
       const windBand = svgGroup(
-        '<rect class="c8-band-body" x="-34" y="40" width="68" height="290" rx="30" fill="#cfd8ff" opacity="0.08"/>' +
-        '<path class="c8-streak" d="M-18 330 V40" stroke="#e8eeff" stroke-width="1.4" stroke-dasharray="10 26" opacity="0.6"/>' +
-        '<path class="c8-streak slow" d="M2 330 V40" stroke="#e8eeff" stroke-width="1.2" stroke-dasharray="14 30" opacity="0.5"/>' +
-        '<path class="c8-streak" d="M20 330 V40" stroke="#e8eeff" stroke-width="1.4" stroke-dasharray="8 22" opacity="0.6"/>', svg, 'c8-wind-band');
+        // la bande a la largeur du couloir : 27 de chaque côté en bas, 16 tout en haut
+        '<path class="c8-band-body" d="M-27 330 L-16 40 H16 L27 330 Z" fill="#cfd8ff" opacity="0.1"/>' +
+        '<path class="c8-streak" d="M-15 330 L-9 40" stroke="#e8eeff" stroke-width="1.4" stroke-dasharray="10 26" opacity="0.6"/>' +
+        '<path class="c8-streak slow" d="M1 330 V40" stroke="#e8eeff" stroke-width="1.2" stroke-dasharray="14 30" opacity="0.5"/>' +
+        '<path class="c8-streak" d="M16 330 L10 40" stroke="#e8eeff" stroke-width="1.4" stroke-dasharray="8 22" opacity="0.6"/>', svg, 'c8-wind-band');
       // le toit de Scotty, la cheminée et la girouette qui annonce le vent
       svgGroup(roofBandMarkup(-300, 600, 330, 'c8-tiles') + chimneyMarkup(40, 330, 22, 40), svg);
       const vane = svgGroup(weathervaneMarkup(0, 0, 1.1), svg, 'c8-big-vane');
@@ -1025,7 +1105,7 @@
       // Le vent choisit sa prochaine destination pendant qu'il se repose ; la girouette la montre aussitôt.
       function chooseNextWind() {
         let target = 40 + api.random() * 220;
-        if (Math.abs(target - windX) < 70) target = windX < 150 ? windX + 100 : windX - 100;
+        if (Math.abs(target - windX) < 80) target = windX < 150 ? windX + 110 : windX - 110;
         windTarget = clamp(target, 40, 260);
         vaneArrow.style.transform = windTarget < windX ? 'scaleX(-1)' : 'scaleX(1)';
       }
@@ -1045,7 +1125,7 @@
           kiteX = 150;
           windX = 150;
           isWindMoving = false;
-          calmTime = 2;
+          calmTime = 1.6;
           chooseNextWind();
           isCrashed = false;
         }, 1600);
@@ -1071,14 +1151,14 @@
           calmTime -= elapsed;
           if (calmTime <= 0) {
             isWindMoving = true;
-            windSpeed = 26 + api.random() * 22;
+            windSpeed = 34 + api.random() * 26;
           }
         } else {
           const gap = windTarget - windX;
           windX += Math.sign(gap) * Math.min(windSpeed * elapsed, Math.abs(gap));
           if (Math.abs(windTarget - windX) < 0.5) {
             isWindMoving = false;
-            calmTime = 1 + api.random() * 1.4;
+            calmTime = 0.7 + api.random() * 0.9;
             chooseNextWind();
           }
         }
@@ -1090,7 +1170,7 @@
         if (rightButton.isHeld()) push = 80;
         kiteX = clamp(kiteX + push * elapsed, 14, 286);
         // Le couloir rétrécit en montant.
-        const halfWidth = 32 - altitude * 0.1;
+        const halfWidth = 27 - altitude * 0.11;
         const isInWind = Math.abs(kiteX - windX) < halfWidth;
         altitude += (isInWind ? KITE_CLIMB : -KITE_FALL) * elapsed;
         kite.classList.toggle('c8-kite-drooping', !isInWind);
@@ -1120,16 +1200,26 @@
   };
 
   /* ------------------------------------------------------------------
-     Salle 5 : les cordes à linge (logique, moyen), façon « Untangle »
-     Neuf crochets, quinze cordes : déplacer les crochets jusqu'à ce qu'aucune corde n'en croise une autre.
-     Les cordes qui se croisent sont rouges. Le dessin démêlé existe (une grille de 3 x 3 et trois diagonales) ;
-     on y arrive en tâtonnant, chaque essai se voit. Neuf crochets lâchés au hasard : démêlé 3 fois sur 10 000
-     (essai jetable), le hasard ne le trouve pas.
+     Salle 5 : les cordes à linge (logique, difficile), façon « Untangle »
+     Douze crochets, vingt-trois cordes : déplacer les crochets jusqu'à ce qu'aucune corde n'en croise une autre.
+     Les cordes qui se croisent, ou qui passent sur un crochet qui n'est pas le leur, sont rouges. Un crochet lâché
+     sur un autre revient d'où il vient (empiler les crochets ou les aligner ne triche pas). Le dessin démêlé existe :
+     un quadrillage de 3 crochets sur 4 avec une diagonale dans chaque case ; presque tout triangulé, il ne laisse
+     guère de jeu. Départ : 46 croisements. Douze crochets lâchés au hasard : jamais démêlés en 200 000 essais
+     (essai jetable).
      ------------------------------------------------------------------ */
 
-  const LINE_PAIRS = [[0, 1], [1, 2], [3, 4], [4, 5], [6, 7], [7, 8], [0, 3], [3, 6], [1, 4], [4, 7], [2, 5], [5, 8], [1, 3], [1, 5], [4, 8]];
-  // Départ : 24 croisements.
-  const HOOK_STARTS = [[53, 255], [260, 176], [150, 78], [222, 106], [247, 255], [78, 106], [188, 307], [40, 176], [112, 307]];
+  const LINE_PAIRS = [
+    [0, 1], [1, 2], [3, 4], [4, 5], [6, 7], [7, 8], [9, 10], [10, 11],
+    [0, 3], [3, 6], [6, 9], [1, 4], [4, 7], [7, 10], [2, 5], [5, 8], [8, 11],
+    [1, 3], [1, 5], [4, 6], [4, 8], [7, 9], [8, 10],
+  ];
+  // Départ : douze points sur un cercle, dans le désordre.
+  const HOOK_STARTS = [[181, 326], [264, 181], [233, 295], [181, 98], [264, 243], [119, 326], [67, 295], [36, 243], [36, 181], [233, 129], [67, 129], [119, 98]];
+  // Deux crochets plus proches que ça : le second revient d'où il vient.
+  const HOOK_MIN_GAP = 30;
+  // Une corde qui passe à moins de ça du centre d'un autre crochet passe dessus : elle compte comme un croisement.
+  const HOOK_ROPE_GAP = 9;
   const LAUNDRY_COLORS = ['#e8e4f0', '#d64541', '#3a86c8', '#f2c84b', '#4fae5a', '#e8609c', '#9454c4'];
 
   // Les segments [a, b] et [c, d] se croisent-ils (hors extrémités communes) ?
@@ -1150,12 +1240,12 @@
 
   const clotheslineRoom = {
     id: 'c8-linge',
-    goal: 'Les cordes à linge sont tout emmêlées. Déplace les crochets pour qu’aucune corde n’en croise une autre.',
+    goal: 'Déplace les crochets jusqu’à ce qu’aucune corde n’en croise une autre. Une corde rouge en croise une autre ou passe sur un crochet.',
     type: 'logique',
-    difficulty: 2,
+    difficulty: 3,
     hints: [
-      'Les cordes rouges en croisent une autre. Commence par le crochet qui a le plus de cordes et mets-le au milieu, puis range ses voisins autour.',
-      'Une fois démêlé, le dessin ressemble à un carré de trois crochets sur trois, avec trois cordes en diagonale. Le crochet qui brille va au milieu.',
+      'Repère les crochets qui ont le plus de cordes : ils vont au milieu. Range ensuite leurs voisins autour d’eux, un par un, en regardant le compteur baisser.',
+      'Une fois démêlé, le dessin est un quadrillage de trois crochets de large sur quatre de haut, avec une diagonale dans chaque case. Les deux crochets qui brillent vont au milieu.',
     ],
     victory: 'Plus un seul nœud : les draps claquent au vent comme des voiles. Pépite fait un tour de corde en équilibriste, et Plume-Noire, vexé, trouve une chaussette sur sa tête.',
     build(api) {
@@ -1209,6 +1299,19 @@
             }
           }
         }
+        // Une corde qui passe sur un crochet qui n'est pas le sien.
+        for (const item of lines) {
+          const a = hooks[item.pair[0]];
+          const b = hooks[item.pair[1]];
+          hooks.forEach((hook, index) => {
+            const isOwnHook = index === item.pair[0] || index === item.pair[1];
+            if (isOwnHook) return;
+            if (distanceToSegment(hook.x, hook.y, a, b) < HOOK_ROPE_GAP) {
+              count += 1;
+              item.isCrossing = true;
+            }
+          });
+        }
         return count;
       }
 
@@ -1229,14 +1332,26 @@
         return count;
       }
 
+      // Ce crochet est-il posé à moins de HOOK_MIN_GAP d'un autre ?
+      function isTooCloseToAnotherHook(index) {
+        const hook = hooks[index];
+        for (let other = 0; other < hooks.length; other += 1) {
+          if (other === index) continue;
+          if (distance(hook.x, hook.y, hooks[other].x, hooks[other].y) < HOOK_MIN_GAP) return true;
+        }
+        return false;
+      }
+
       function listenHookDrag(index) {
         const hook = hooks[index];
         let isDragging = false;
+        let dragStart = null;
         hook.element.addEventListener('pointerdown', event => {
           if (isDone) return;
           event.preventDefault();
           Game.capturePointer(hook.element, event);
           isDragging = true;
+          dragStart = { x: hook.x, y: hook.y };
           hook.element.classList.add('c8-grabbed');
           Game.playSound('select');
         });
@@ -1252,6 +1367,12 @@
           isDragging = false;
           hook.element.classList.remove('c8-grabbed');
           api.clearHints();
+          if (isTooCloseToAnotherHook(index)) {
+            // Posé sur un autre crochet : il revient d'où il vient.
+            hook.x = dragStart.x;
+            hook.y = dragStart.y;
+            Game.wiggle(hook.element);
+          }
           if (redraw() === 0) untangled();
         }
         hook.element.addEventListener('pointerup', release);
@@ -1273,20 +1394,27 @@
 
       return {
         showHint(level) {
-          // Le crochet du milieu (celui qui a le plus de cordes).
-          if (level === 2 && !isDone) hooks[4].element.classList.add('hinted');
+          // Les deux crochets du milieu (ceux qui ont le plus de cordes).
+          if (level === 2 && !isDone) {
+            hooks[4].element.classList.add('hinted');
+            hooks[7].element.classList.add('hinted');
+          }
         },
       };
     },
   };
 
   /* ------------------------------------------------------------------
-     Salle 6 : Suie la ramoneuse (astuce, moyen)
+     Salle 6 : Suie la ramoneuse (astuce, moyen, en deux étapes)
      Une petite voix tousse dans une des six cheminées. Sa fumée à elle sort par bouffées noires, À CONTRE-VENT
-     (Suie bat des ailes), quand celle des autres file tranquillement avec le vent. On glisse le bout de la corde
-     dans la bonne cheminée, puis on attend qu'elle tire (la corde tressaute) pour remonter. Mauvaise cheminée :
-     une vieille chaussette, un nuage de suie, Scotty tout noir le temps de s'ébrouer, et Suie, effrayée, file par
-     les conduits dans une autre cheminée. Tirer trop tôt ou trop tard : la corde remonte vide.
+     (Suie bat des ailes), quand celle des autres file tranquillement avec le vent. Piège : une autre cheminée
+     crache aussi une fumée noire (un feu de charbon), mais avec le vent. Deux étapes :
+       1. la corde seule est trop légère : le tirage de la cheminée la recrache. Il faut d'abord y attacher le
+          boulet du ramoneur, qui traîne sur le toit (le glisser sur le bout de la corde) ;
+       2. glisser le bout de la corde dans la bonne cheminée, puis attendre qu'elle tressaute pour tirer (1,1 s).
+     Mauvaise cheminée : une vieille chaussette, un nuage de suie, Scotty tout noir le temps de s'ébrouer, et Suie,
+     effrayée, file par les conduits dans une autre cheminée. Tirer trop tôt ou trop tard : la corde remonte vide.
+     Toucher une cheminée ne dit rien : il faut regarder les fumées.
      ------------------------------------------------------------------ */
 
   const SUIE_CHIMNEYS = [
@@ -1295,15 +1423,19 @@
   ];
   const SUIE_BASE = 278;
   const ROPE_HOME = { x: 34, y: 318 };
+  // La cheminée du feu de charbon : fumée noire, mais avec le vent. Suie n'y va jamais.
+  const SUIE_DECOY = 4;
+  const BALL_HOME = { x: 250, y: 336 };
+  const TUG_WINDOW_MS = 1100;
 
   const sootRoom = {
     id: 'c8-suie',
-    goal: 'Quelqu’un tousse dans une des cheminées. Trouve laquelle, et remonte-le avec la corde.',
+    goal: 'Remonte celui qui tousse dans une des cheminées. Glisse le bout de la corde dans la bonne, puis touche-la dès qu’elle tressaute.',
     type: 'astuce',
     difficulty: 2,
     hints: [
-      'Regarde bien les fumées. Le vent les couche toutes du même côté… sauf une, qui sort par petites bouffées noires.',
-      'Glisse le bout de la corde dans cette cheminée-là, puis attends : quand la corde tressaute, touche-la pour tirer.',
+      'Le vent couche toutes les fumées du même côté, sauf une. Attention, la noirceur ne suffit pas : regarde dans quel sens part la fumée.',
+      'Si la corde ressort toute seule, elle est trop légère : glisse d’abord le boulet de fer sur son bout. Puis descends-la là où la fumée remonte le vent.',
     ],
     victory: 'Une petite chauve-souris jaillit de la cheminée, noire de suie, un hérisson de ramoneur à la patte. « Atchoum ! Merci, le chat. Moi, c’est Suie. Je vois dans le noir : je connais tous les chemins de ces toits. »',
     build(api) {
@@ -1332,6 +1464,15 @@
         '<circle r="20" fill="transparent"/>' +
         '<circle r="7" fill="none" stroke="#c9a26a" stroke-width="3"/>' +
         '<path d="M-3 6 l3 8 l3 -8" fill="#6b4a2a"/>', svg, 'c8-rope-end');
+      // le boulet du ramoneur, au bout du toit, et le même boulet une fois attaché au bout de la corde
+      const ball = svgGroup(
+        '<circle cx="' + BALL_HOME.x + '" cy="' + BALL_HOME.y + '" r="20" fill="transparent"/>' +
+        '<ellipse cx="' + BALL_HOME.x + '" cy="' + (BALL_HOME.y + 8) + '" rx="10" ry="3" fill="#000" opacity="0.35"/>' +
+        '<circle cx="' + BALL_HOME.x + '" cy="' + BALL_HOME.y + '" r="8" fill="#3a3a46" stroke="#14141a" stroke-width="1"/>' +
+        '<circle cx="' + (BALL_HOME.x - 2.5) + '" cy="' + (BALL_HOME.y - 2.5) + '" r="2.4" fill="#8a8aa0" opacity="0.6"/>' +
+        '<circle cx="' + BALL_HOME.x + '" cy="' + (BALL_HOME.y - 10) + '" r="3" fill="none" stroke="#6a6a7a" stroke-width="1.6"/>', svg, 'c8-ball');
+      const ropeBall = svgGroup('<circle cx="0" cy="18" r="7" fill="#3a3a46" stroke="#14141a" stroke-width="1"/><circle cx="-2" cy="16" r="2" fill="#8a8aa0" opacity="0.6"/>', ropeEnd, 'c8-rope-ball');
+      ropeBall.style.display = 'none';
       const bat = drawBat(svg, 0, 0, 1.1);
       bat.style.display = 'none';
 
@@ -1339,15 +1480,17 @@
       let state = 'ready';
       let ropeAt = null;
       let tugTimer = null;
+      let hasWeight = false;
 
       function showSmokes() {
         smokes.forEach((smoke, index) => {
           smoke.classList.toggle('against', index === suieAt);
+          // Les bouffées noires (Suie, et le feu de charbon), cernées de clair pour se voir sur le ciel de nuit.
+          const isBlack = index === suieAt || index === SUIE_DECOY;
           const puffs = smoke.querySelectorAll('.c8-puff');
           for (const puff of puffs) {
-            // Les bouffées de suie, noires, cernées de clair pour se voir sur le ciel de nuit.
-            puff.setAttribute('fill', index === suieAt ? '#141218' : '#9aa0bc');
-            puff.setAttribute('stroke', index === suieAt ? '#b0aac0' : 'none');
+            puff.setAttribute('fill', isBlack ? '#141218' : '#9aa0bc');
+            puff.setAttribute('stroke', isBlack ? '#b0aac0' : 'none');
             puff.setAttribute('stroke-width', '0.8');
           }
         });
@@ -1419,6 +1562,24 @@
       ropeEnd.addEventListener('pointerup', release);
       ropeEnd.addEventListener('pointercancel', release);
 
+      // Le boulet : lâché sur le bout de la corde (ou sur le rouleau), il s'y attache.
+      Game.makeDraggable(svg, ball, {
+        canDrag: () => !hasWeight,
+        onTap() {
+          Game.wiggle(ball, true);
+        },
+        onDrop(point) {
+          const isOnRope = distance(point.x, point.y, ROPE_HOME.x + 6, ROPE_HOME.y - 6) < 34;
+          if (!isOnRope) return false;
+          hasWeight = true;
+          api.clearHints();
+          ball.style.display = 'none';
+          ropeBall.style.display = '';
+          Game.playSound('pick');
+          return true;
+        },
+      });
+
       function lower(index) {
         state = 'lowering';
         ropeAt = index;
@@ -1426,6 +1587,13 @@
         const mouth = mouthPoint(index);
         placeRope(mouth.x, mouth.y, 0);
         Game.playSound('select');
+        if (!hasWeight) {
+          // Trop légère : le tirage de la cheminée la recrache.
+          api.later(() => {
+            if (state === 'lowering' && ropeAt === index) ropeBlownOut(index);
+          }, 800);
+          return;
+        }
         api.later(() => {
           if (state !== 'lowering' || ropeAt !== index) return;
           if (index === suieAt) {
@@ -1434,11 +1602,27 @@
             ropeEnd.classList.add('c8-tug');
             Game.emote(svg, mouth.x, mouth.y - 20, '❗');
             Game.playTone(660, 90);
-            tugTimer = api.later(slip, 1500);
+            tugTimer = api.later(slip, TUG_WINDOW_MS);
           } else {
             wrongChimney(index);
           }
         }, 1300);
+      }
+
+      function ropeBlownOut(index) {
+        state = 'wait';
+        const mouth = mouthPoint(index);
+        Game.playSound('nope');
+        Game.emote(svg, mouth.x, mouth.y - 24, '💨');
+        placeRope(mouth.x, mouth.y - 40, 0);
+        api.later(() => {
+          ropeHome(true);
+          Game.wiggle(ball, true);
+        }, 400);
+        api.later(() => {
+          state = 'ready';
+          ropeEnd.classList.remove('c8-dim');
+        }, 1800);
       }
 
       function pullTooEarly() {
@@ -1481,7 +1665,7 @@
         crowSneers(svg, crow, 252, 96);
         // Suie, effrayée, file par les conduits jusqu'à une autre cheminée.
         let next = suieAt;
-        while (next === suieAt || next === index) next = Math.floor(api.random() * SUIE_CHIMNEYS.length);
+        while (next === suieAt || next === index || next === SUIE_DECOY) next = Math.floor(api.random() * SUIE_CHIMNEYS.length);
         suieAt = next;
         showSmokes();
         ropeHome(true);
@@ -1519,8 +1703,9 @@
             pull();
             return;
           }
+          // Scotty tend l'oreille, mais la toux résonne partout pareil.
           Game.wiggle(mouth, true);
-          Game.emote(svg, mouthPoint(index).x, mouthPoint(index).y - 16, index === suieAt ? '👂' : '❔');
+          Game.emote(svg, mouthPoint(index).x, mouthPoint(index).y - 16, '👂');
         });
       });
       tap(crow, () => crowSneers(svg, crow, 252, 96));
@@ -1531,37 +1716,41 @@
 
       return {
         showHint(level) {
-          if (level === 2 && state !== 'free') {
-            if (state === 'tug') ropeEnd.classList.add('hinted');
-            else mouths[suieAt].classList.add('hinted');
-          }
+          if (level !== 2 || state === 'free') return;
+          if (!hasWeight) ball.classList.add('hinted');
+          else if (state === 'tug') ropeEnd.classList.add('hinted');
+          else mouths[suieAt].classList.add('hinted');
         },
       };
     },
   };
 
   /* ------------------------------------------------------------------
-     Salle 7 : les tuiles volantes (mini-jeu, moyen)
-     Plume-Noire arrache des tuiles et les lance sur Scotty. On les tranche en plein vol d'un coup de doigt
-     (glisser à travers la tuile : l'épée suit). Une tuile qui touche Scotty lui coûte un cœur ; trois cœurs perdus,
-     tout est à refaire. Suie chasse les moucherons au milieu : la trancher fait perdre trois tuiles.
+     Salle 7 : les tuiles volantes (mini-jeu, moyen mais exigeant)
+     Plume-Noire arrache des tuiles et les lance sur Scotty, de plus en plus vite, et par deux à partir de la
+     douzième. On les tranche en plein vol d'un coup de doigt (glisser à travers la tuile : l'épée suit). Une tuile
+     qui touche Scotty lui coûte un cœur ; trois cœurs perdus, tout est à refaire. Suie chasse les moucherons au
+     milieu : la trancher fait perdre cinq tuiles.
      Toucher sans glisser ne tranche rien : le hasard ne gagne pas.
      ------------------------------------------------------------------ */
 
-  const SLASH_GOAL = 20;
+  const SLASH_GOAL = 30;
+  const BAT_PENALTY = 5;
+  // À partir de ce score, Plume-Noire lance parfois deux tuiles à la fois.
+  const DOUBLE_THROW_SCORE = 12;
   const TILE_GRAVITY = 150;
   const CAT_SPOT = { x: 74, y: 296 };
 
   const flyingTilesRoom = {
     id: 'c8-tuiles',
-    goal: 'Plume-Noire arrache des tuiles et les lance sur Scotty. Tranche-en 20 en plein vol, d’un coup de doigt.',
+    goal: 'Tranche 30 tuiles en plein vol avant qu’elles ne touchent Scotty. Glisse le doigt d’un trait à travers une tuile, sans trancher Suie.',
     type: 'minijeu',
     difficulty: 2,
     hints: [
-      'Glisse le doigt d’un coup à travers la tuile, comme un coup d’épée. Toucher sans glisser ne tranche rien.',
-      'Attention à Suie, qui chasse les moucherons au milieu : si tu la tranches, elle te fait perdre trois tuiles. Coupe les tuiles avant qu’elles ne la croisent.',
+      'Toucher sans glisser ne tranche rien : un vrai coup d’épée, d’un trait. Un seul geste peut couper deux tuiles s’il passe sur les deux.',
+      'Trancher Suie coûte cinq tuiles. Coupe les tuiles près de Scotty, à gauche, une fois qu’elles ont dépassé Suie, plutôt qu’au milieu.',
     ],
-    victory: 'Vingt tuiles en morceaux ! Plume-Noire, à court de munitions, n’a plus qu’à remettre ses plumes en ordre en grommelant. Suie applaudit des deux ailes.',
+    victory: 'Trente tuiles en morceaux ! Plume-Noire, à court de munitions, n’a plus qu’à remettre ses plumes en ordre en grommelant. Suie applaudit des deux ailes.',
     build(api) {
       const svg = api.scene;
       drawRooftops(svg, { moonX: 150, moonY: 50, horizonY: 200 });
@@ -1611,7 +1800,7 @@
       // Une tuile part du toit de Plume-Noire et vise Scotty ; elles vont de plus en plus vite.
       function spawnTile() {
         const from = { x: 230 + api.random() * 60, y: 150 + api.random() * 30 };
-        const flightTime = Math.max(1.3, 2.2 - score * 0.04) + api.random() * 0.3;
+        const flightTime = Math.max(1.05, 1.9 - score * 0.035) + api.random() * 0.3;
         const element = svgGroup(
           '<path d="M-10 4 Q-10 -8 0 -8 Q10 -8 10 4 Z" fill="#7a4038" stroke="#2c1416" stroke-width="1"/>' +
           '<path d="M-6 1 Q-5 -5 0 -5.5" stroke="#b07068" stroke-width="1" fill="none"/>', tileLayer, 'c8-flying-tile');
@@ -1667,7 +1856,7 @@
 
       function slashBat() {
         batPausedUntil = clock + 2.2;
-        score = Math.max(0, score - 3);
+        score = Math.max(0, score - BAT_PENALTY);
         showStatus();
         Game.playSound('wrong');
         const spot = batPosition();
@@ -1680,16 +1869,6 @@
         crow.classList.remove('c8-flap');
         Game.emote(svg, 262, 92, '😤');
         api.later(() => api.solve(), 1200);
-      }
-
-      // Distance d'un point (px, py) au segment [a, b].
-      function distanceToSegment(px, py, a, b) {
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const lengthSquared = dx * dx + dy * dy;
-        let t = lengthSquared === 0 ? 0 : ((px - a.x) * dx + (py - a.y) * dy) / lengthSquared;
-        t = clamp(t, 0, 1);
-        return distance(px, py, a.x + t * dx, a.y + t * dy);
       }
 
       // Le coup d'épée : le doigt doit avoir glissé d'au moins 18 unités depuis qu'il s'est posé.
@@ -1739,7 +1918,13 @@
         spawnTime -= elapsed;
         if (spawnTime <= 0) {
           spawnTile();
-          spawnTime = Math.max(0.75, 1.25 - score * 0.025) + api.random() * 0.4;
+          // Une seconde tuile, un peu décalée, une fois sur trois passé DOUBLE_THROW_SCORE.
+          if (score >= DOUBLE_THROW_SCORE && api.random() < 0.35) {
+            api.later(() => {
+              if (!isPaused && !isDone) spawnTile();
+            }, 260);
+          }
+          spawnTime = Math.max(0.6, 1.15 - score * 0.02) + api.random() * 0.4;
         }
         for (const tile of tiles.slice()) {
           tile.vy += TILE_GRAVITY * elapsed;
@@ -1769,25 +1954,27 @@
   /* ------------------------------------------------------------------
      Salle 8 : les guirlandes de lanternes (logique, difficile), façon « Flow »
      Relier chaque paire de lanternes de même couleur par une guirlande tracée au doigt, de case en case, sans
-     croiser, en couvrant tout le toit. Grille 7 x 7, 8 couleurs ; une seule solution, vérifiée par ordinateur
-     (générateur et compteur de solutions jetables, guirlandes qui se touchent elles-mêmes comprises). Tracer sur une autre guirlande la coupe ; Annuler défait le
-     dernier tracé. L'indice 2 dessine en pointillés une guirlande juste.
+     croiser, en couvrant tout le toit. Grille 8 x 8 (cases de 34, soit environ 44 pixels sur un téléphone de 390),
+     8 couleurs dont deux guirlandes de 15 cases qui longent les bords ; une seule solution, vérifiée par ordinateur
+     (générateur et compteur de solutions jetables, modèle des chemins : une guirlande peut longer ses propres
+     cases). Tracer sur une autre guirlande la coupe ; Annuler défait le dernier tracé. L'indice 2 dessine en
+     pointillés une guirlande juste.
      ------------------------------------------------------------------ */
 
-  const FLOW_SIZE = 7;
-  const FLOW_CELL = 36;
-  const FLOW_LEFT = 24;
-  const FLOW_TOP = 96;
+  const FLOW_SIZE = 8;
+  const FLOW_CELL = 34;
+  const FLOW_LEFT = 14;
+  const FLOW_TOP = 82;
   // La solution, couleur par couleur (cases numérotées ligne par ligne) ; ses deux bouts sont les lanternes.
   const FLOW_SOLUTION = [
-    [4, 5, 6, 13, 20, 27, 34],
-    [41, 48, 47],
-    [40, 33, 26, 19],
-    [12, 11, 18, 25, 32, 39, 46, 45],
-    [38, 31, 24, 17, 10, 3, 2, 9],
-    [16, 23, 30, 37, 44, 43, 42, 35],
-    [36, 29, 28, 21, 22, 15],
-    [14, 7, 0, 1, 8],
+    [49, 57, 56, 48, 40, 32, 24, 16, 17, 9, 8, 0, 1, 2, 10],
+    [11, 3, 4, 5, 6, 7, 15, 23, 31, 30, 38, 39, 47, 46, 54],
+    [55, 63, 62, 61],
+    [60, 52, 53, 45],
+    [37, 36, 44, 43, 51, 59, 58],
+    [50, 42, 41, 33],
+    [34, 35, 27, 28, 29, 21, 22, 14],
+    [13, 12, 20, 19, 18, 26, 25],
   ];
   const FLOW_COLORS = ['#e0483e', '#f08a2a', '#f2d34b', '#4fbf5a', '#3fc6d0', '#3a7fd0', '#a45ad8', '#ee6aa8'];
 
@@ -1816,12 +2003,12 @@
 
   const lanternRoom = {
     id: 'c8-lanternes',
-    goal: 'Relie chaque paire de lanternes de même couleur par une guirlande, sans croiser, en couvrant tout le toit.',
+    goal: 'Relie chaque paire de lanternes de même couleur en traçant de case en case. Les guirlandes ne se croisent pas et couvrent tout le toit.',
     type: 'logique',
     difficulty: 3,
     hints: [
-      'Pose le doigt sur une lanterne et trace jusqu’à sa jumelle, de case en case. Commence par les paires coincées contre un bord : elles n’ont souvent qu’un seul chemin.',
-      'Deux lanternes presque voisines, près d’un coin, se relient en passant par le coin : les roses en haut à gauche, les orange en bas à droite. La guirlande en pointillés est juste.',
+      'Les coins et les bords vides doivent bien être couverts par quelqu’un : demande-toi quelle couleur peut y aller sans couper les autres.',
+      'Les deux plus longues guirlandes longent les bords : la rouge par la gauche et le coin du haut, l’orange par le haut et le bord droit. La guirlande en pointillés est juste.',
     ],
     victory: 'La dernière guirlande s’allume : le toit entier scintille comme un gâteau d’anniversaire. Au loin, quelqu’un dans le village doit croire à une fête. Plume-Noire, ébloui, éternue.',
     build(api) {
@@ -1856,7 +2043,7 @@
         }
       });
       const pathElements = FLOW_COLORS.map(color => Game.svgEl('polyline', {
-        points: '', stroke: color, 'stroke-width': 13, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0.9,
+        points: '', stroke: color, 'stroke-width': 12, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0.9,
       }, pathLayer));
 
       // paths[couleur] : la liste des cases de sa guirlande, depuis une lanterne.
@@ -1989,7 +2176,7 @@
           emptyLayer.replaceChildren();
           for (const cell of empty) {
             const center = flowCellCenter(cell);
-            Game.svgEl('rect', { x: center.x - 15, y: center.y - 15, width: 30, height: 30, rx: 3, class: 'c8-empty-cell' }, emptyLayer);
+            Game.svgEl('rect', { x: center.x - 14, y: center.y - 14, width: 28, height: 28, rx: 3, class: 'c8-empty-cell' }, emptyLayer);
           }
           Game.playSound('nope');
           api.later(() => emptyLayer.replaceChildren(), 1600);
@@ -2035,27 +2222,30 @@
   };
 
   /* ------------------------------------------------------------------
-     Salle 9 : les pigeons de la verrière (mini-jeu, moyen)
-     Cinq pigeons dorment sur la verrière par où il faudra descendre. Scotty suit le doigt (garder appuyé) ; les
-     pigeons s'écartent de lui. Il faut les pousser jusqu'à la porte du pigeonnier, en haut à gauche. Trop près,
-     trop vite : le pigeon s'envole, affolé, et va se reposer à l'autre bout de la verrière.
+     Salle 9 : les pigeons de la verrière (mini-jeu, moyen mais exigeant)
+     Sept pigeons dorment sur la verrière par où il faudra descendre. Scotty suit le doigt (garder appuyé) ; les
+     pigeons s'écartent de lui. Il faut les pousser jusqu'à la porte du pigeonnier, en haut à gauche. Trop près :
+     le pigeon s'envole, affolé, va se reposer à l'autre bout de la verrière, et affole au passage ceux qui
+     picoraient tout près de lui. Mieux vaut les séparer avant de les pousser.
      ------------------------------------------------------------------ */
 
   const PIGEON_AREA = { left: 26, right: 274, top: 120, bottom: 328 };
   const LOFT_DOOR = { x: 56, y: 120 };
-  const PIGEON_STARTS = [[150, 230], [200, 270], [110, 290], [230, 190], [170, 310]];
+  const PIGEON_STARTS = [[150, 230], [200, 270], [110, 290], [230, 190], [170, 310], [90, 220], [250, 300]];
   const CAT_WALK_SPEED = 72;
   const FLEE_RADIUS = 70;
-  const PANIC_RADIUS = 24;
+  const PANIC_RADIUS = 27;
+  // Un pigeon qui s'envole affole ceux qui sont à moins de ça de lui.
+  const PANIC_SPREAD_RADIUS = 30;
 
   const pigeonRoom = {
     id: 'c8-pigeons',
-    goal: 'Des pigeons dorment sur la verrière. Rentre-les tous les cinq au pigeonnier, sans les affoler.',
+    goal: 'Pousse les sept pigeons dans le pigeonnier, en haut à gauche. Scotty suit ton doigt posé ; les pigeons le fuient et s’envolent s’il les frôle.',
     type: 'minijeu',
     difficulty: 2,
     hints: [
-      'Garde le doigt appuyé : Scotty marche vers lui. Les pigeons s’écartent de Scotty ; place-toi derrière eux, du côté opposé à la porte.',
-      'Approche doucement : trop près, un pigeon s’envole et va se poser tout au fond. Pousse-les un par un le long du bord, vers la porte.',
+      'Place Scotty derrière un pigeon, du côté opposé à la porte : il s’écarte droit devant lui. Un pigeon qui s’envole affole aussi ses voisins tout proches.',
+      'Sépare d’abord un pigeon du groupe, puis pousse-le le long du bord gauche ou du bord du haut jusqu’à la porte qui brille. Approche-toi sans jamais le toucher.',
     ],
     victory: 'Le dernier pigeon rentre en roucoulant, la porte du pigeonnier se referme. La verrière est libre : en dessous, on devine de grands cadres dorés. Suie fait un petit signe de tête : c’est par là.',
     build(api) {
@@ -2084,7 +2274,7 @@
         '<rect x="40" y="112" width="32" height="4" fill="#8a6a44"/>';
       svgGroup(markup, svg);
       const doorGlow = svgGroup('<path d="M44 114 V104 Q56 90 68 104 V114 Z" fill="#f2c14e" opacity="0"/>', svg, 'c8-door-glow');
-      const loftCounter = svgGroup('<text x="56" y="62" text-anchor="middle" font-size="12" font-family="Georgia" fill="#f2c14e">0 / 5</text>', svg);
+      const loftCounter = svgGroup('<text x="56" y="62" text-anchor="middle" font-size="12" font-family="Georgia" fill="#f2c14e">0 / ' + PIGEON_STARTS.length + '</text>', svg);
       drawBat(svg, 262, 100, 0.8);
 
       const pigeons = PIGEON_STARTS.map(start => {
@@ -2123,19 +2313,28 @@
       api.listen(svg, 'pointerup', stopWalking);
       api.listen(svg, 'pointercancel', stopWalking);
 
-      // Affolé, le pigeon s'envole et se pose à l'autre bout de la verrière, loin de la porte.
+      // Affolé, le pigeon s'envole et se pose à l'autre bout de la verrière, loin de la porte ;
+      // ceux qui picoraient tout près de lui s'envolent aussi.
       function panic(pigeon) {
+        const from = { x: pigeon.x, y: pigeon.y };
         pigeon.flyUntil = clock + 1.2;
         pigeon.x = 150 + api.random() * 110;
         pigeon.y = 250 + api.random() * 70;
         pigeon.element.classList.add('c8-pigeon-flying');
         pigeon.element.style.transition = 'transform 1.2s ease-in-out';
+        pigeon.element.style.transform = 'translate(' + pigeon.x.toFixed(1) + 'px, ' + pigeon.y.toFixed(1) + 'px)';
+        pigeon.element.dataset.x = pigeon.x.toFixed(1);
+        pigeon.element.dataset.y = pigeon.y.toFixed(1);
         Game.playTone(300, 80);
         Game.emote(svg, catX, catY - 40, '💨');
         api.later(() => {
           pigeon.element.classList.remove('c8-pigeon-flying');
           pigeon.element.style.transition = 'none';
         }, 1200);
+        for (const other of pigeons) {
+          const isCalmNeighbor = !other.isHome && clock >= other.flyUntil && distance(other.x, other.y, from.x, from.y) < PANIC_SPREAD_RADIUS;
+          if (isCalmNeighbor) panic(other);
+        }
       }
 
       function goHome(pigeon) {
@@ -2144,7 +2343,7 @@
         pigeon.element.style.transition = 'transform 0.5s ease-in, opacity 0.5s';
         pigeon.element.style.transform = 'translate(' + LOFT_DOOR.x + 'px, ' + (LOFT_DOOR.y - 8) + 'px) scale(0.6)';
         pigeon.element.style.opacity = '0';
-        loftCounter.querySelector('text').textContent = homeCount + ' / 5';
+        loftCounter.querySelector('text').textContent = homeCount + ' / ' + pigeons.length;
         replayClass(doorGlow, 'c8-door-flash');
         Game.playSound('pick');
         if (homeCount === pigeons.length) {
@@ -2212,12 +2411,13 @@
   /* ------------------------------------------------------------------
      Salle 10 : Plume-Noire (boss)
      Le corbeau saute de cheminée en cheminée. Il faut deviner où il va se poser et y sauter AVANT lui.
-     Trois manches, chacune avec sa règle, qu'on découvre en le regardant d'abord faire :
-       1. il refait toujours le même petit tour de trois cheminées ;
+     Quatre manches, chacune avec sa règle, qu'on découvre en le regardant d'abord faire :
+       1. il refait toujours le même petit tour de quatre cheminées ;
        2. il zigzague d'un bord à l'autre en se rapprochant du milieu, puis repart vers les bords ;
-       3. il déteste la fumée : il se pose sur la cheminée qui vient de s'éteindre (il faut être rapide).
+       3. il déteste la fumée : il se pose sur la cheminée qui vient de s'éteindre (il faut être rapide) ;
+       4. deux cheminées s'éteignent à la fois : il choisit toujours la plus haute des deux.
      Trois plumes par manche : une mauvaise cheminée ou un retard coûte une plume ; plus de plume, la manche
-     recommence depuis la démonstration. Le hasard ne passe pas (une chance sur cinq à chaque saut, trois manches).
+     recommence depuis la démonstration. Le hasard ne passe pas (une chance sur cinq à chaque saut, quatre manches).
      Plume-Noire n'est jamais pris : à la fin, il lâche une clé et s'envole.
      ------------------------------------------------------------------ */
 
@@ -2226,22 +2426,24 @@
     { x: 174, height: 104 }, { x: 222, height: 66 }, { x: 270, height: 88 },
   ];
   const BOSS_BASE = 292;
+  // demo : les cheminées de la démonstration ; pour 'deux fumées', les paires de cheminées qui s'éteignent.
   const BOSS_ROUNDS = [
-    { rule: 'tour', start: 1, demo: [4, 2, 1, 4, 2, 1], wanted: 4 },
+    { rule: 'tour', start: 1, demo: [4, 2, 5, 1, 4, 2, 5], wanted: 4 },
     { rule: 'zigzag', start: 0, demo: [5, 1, 4, 2, 3, 2, 4, 1, 5, 0], wanted: 5 },
     { rule: 'fumée', start: 0, demo: [3, 5], wanted: 5 },
+    { rule: 'deux fumées', start: 3, demo: [[1, 2], [5, 0]], wanted: 4 },
   ];
-  const TOUR_CYCLE = [1, 4, 2];
+  const TOUR_CYCLE = [1, 4, 2, 5];
   const ZIGZAG_CYCLE = [0, 5, 1, 4, 2, 3, 2, 4, 1, 5];
 
   const crowBossRoom = {
     id: 'c8-plume-noire',
-    goal: 'Plume-Noire saute de cheminée en cheminée. Devine où il va se poser, et saute-y avant lui !',
+    goal: 'Touche la cheminée où Plume-Noire va se poser, avant lui. Regarde-le d’abord faire : à chaque manche, il suit une règle à deviner.',
     type: 'boss',
     difficulty: 3,
     hints: [
-      'Regarde-le d’abord faire : à chaque manche, il a sa manie. Il refait un petit tour, puis il zigzague d’un bord à l’autre. À la dernière manche, regarde les fumées.',
-      'Manche 1 : toujours les trois mêmes cheminées, dans le même ordre. Manche 2 : un bord, l’autre bord, en se rapprochant du milieu, puis retour. Manche 3 : il déteste la fumée. La cheminée où il va se poser brille.',
+      'Chaque manche commence par une démonstration : compte ses sauts. Aux deux dernières manches, ne le regarde plus lui, regarde les fumées.',
+      'Manche 1 : un tour de quatre cheminées, toujours le même. Manche 2 : un bord, l’autre bord, en se rapprochant du milieu, puis retour. Manche 3 : il déteste la fumée. Manche 4 : la plus haute des deux. La cheminée où il va se poser brille.',
     ],
     victory: 'Devancé une fois de trop, Plume-Noire s’étrangle de rage : une clé lui échappe du bec et tinte sur les tuiles. « Garde-la, le chat ! » Il file vers la grande verrière en ricanant… pourquoi ricane-t-il ?',
     build(api) {
@@ -2272,6 +2474,8 @@
       let cyclePosition = 0;
       let isHintShown = false;
       let turnTimers = [];
+      // Manche 4 : les deux cheminées éteintes de ce tour.
+      let stoppedPair = [];
 
       function topOf(index) {
         return { x: BOSS_CHIMNEYS[index].x, y: BOSS_BASE - BOSS_CHIMNEYS[index].height - 10 };
@@ -2280,7 +2484,7 @@
       function showStatus(text) {
         let featherText = '';
         for (let index = 0; index < 3; index += 1) featherText += index < feathers ? '🪶' : '·';
-        status.textContent = 'Manche ' + (roundIndex + 1) + ' / 3   ' + featherText + '   ' + successes + ' / ' + BOSS_ROUNDS[roundIndex].wanted + '\n' + text;
+        status.textContent = 'Manche ' + (roundIndex + 1) + ' / ' + BOSS_ROUNDS.length + '   ' + featherText + '   ' + successes + ' / ' + BOSS_ROUNDS[roundIndex].wanted + '\n' + text;
       }
 
       function later(callback, delayMs) {
@@ -2307,8 +2511,14 @@
         }, durationMs);
       }
 
-      function setSmokes(stoppedIndex) {
-        smokes.forEach((smoke, index) => smoke.classList.toggle('stopped', index === stoppedIndex));
+      // stoppedList : les cheminées qui ne fument plus.
+      function setSmokes(stoppedList) {
+        smokes.forEach((smoke, index) => smoke.classList.toggle('stopped', stoppedList.includes(index)));
+      }
+
+      // La plus haute des deux cheminées.
+      function higherOf(pair) {
+        return BOSS_CHIMNEYS[pair[0]].height > BOSS_CHIMNEYS[pair[1]].height ? pair[0] : pair[1];
       }
 
       function startRound() {
@@ -2321,16 +2531,21 @@
         const start = topOf(crowAt);
         Game.moveCat(crow, start.x, start.y, 0);
         Game.moveCat(cat, 150, 346, 300);
-        setSmokes(-1);
+        setSmokes([]);
         showStatus('Regarde-le faire…');
         let delay = 900;
         for (const index of round.demo) {
           const hop = index;
           if (round.rule === 'fumée') {
-            later(() => setSmokes(hop), delay);
+            later(() => setSmokes([hop]), delay);
             later(() => flyCrow(hop, 1000), delay + 400);
-            later(() => setSmokes(-1), delay + 1500);
+            later(() => setSmokes([]), delay + 1500);
             delay += 2300;
+          } else if (round.rule === 'deux fumées') {
+            later(() => setSmokes(hop), delay);
+            later(() => flyCrow(higherOf(hop), 1000), delay + 700);
+            later(() => setSmokes([]), delay + 1900);
+            delay += 2700;
           } else {
             later(() => flyCrow(hop, 800), delay);
             delay += 1300;
@@ -2355,6 +2570,15 @@
           cyclePosition = (cyclePosition + 1) % ZIGZAG_CYCLE.length;
           return ZIGZAG_CYCLE[cyclePosition];
         }
+        if (round.rule === 'deux fumées') {
+          // Deux cheminées au hasard, ni l'une ni l'autre sous ses pattes.
+          let first = crowAt;
+          while (first === crowAt) first = Math.floor(api.random() * BOSS_CHIMNEYS.length);
+          let second = crowAt;
+          while (second === crowAt || second === first) second = Math.floor(api.random() * BOSS_CHIMNEYS.length);
+          stoppedPair = [first, second];
+          return higherOf(stoppedPair);
+        }
         let index = crowAt;
         while (index === crowAt) index = Math.floor(api.random() * BOSS_CHIMNEYS.length);
         return index;
@@ -2370,15 +2594,22 @@
         if (round.rule === 'fumée') {
           // La fumée s'arrête là où il va se poser, et il part aussitôt : vite !
           later(() => {
-            setSmokes(expected);
-            flyCrow(expected, 1300);
-            later(() => landed(), 1300);
-          }, 900);
+            setSmokes([expected]);
+            flyCrow(expected, 1100);
+            later(() => landed(), 1100);
+          }, 700);
+        } else if (round.rule === 'deux fumées') {
+          // Deux fumées s'arrêtent ; il hésite un instant (sans trahir son choix), puis file vers la plus haute.
+          later(() => {
+            setSmokes(stoppedPair);
+            later(() => flyCrow(expected, 900), 600);
+            later(() => landed(), 1500);
+          }, 700);
         } else {
           later(() => {
             flyCrow(expected, 900);
             later(() => landed(), 900);
-          }, 1700);
+          }, 1300);
         }
       }
 
@@ -2406,7 +2637,7 @@
         Game.emote(svg, 150, 300, symbol);
         showStatus('Raté !');
         api.later(() => {
-          setSmokes(-1);
+          setSmokes([]);
           if (feathers <= 0) {
             Game.emote(svg, 150, 260, '💫');
             startRound();
@@ -2431,7 +2662,7 @@
         api.later(() => Game.emote(svg, spot.x + 14, spot.y - 60, '😠'), 400);
         showStatus('Bien vu !');
         api.later(() => {
-          setSmokes(-1);
+          setSmokes([]);
           Game.moveCat(crow, spot.x, spot.y, 200);
           if (successes >= BOSS_ROUNDS[roundIndex].wanted) {
             endRound();
@@ -2451,7 +2682,7 @@
         }
         // Fin : la clé tombe, le corbeau file.
         phase = 'done';
-        setSmokes(-1);
+        setSmokes([]);
         const spot = topOf(crowAt);
         const key = svgGroup('<circle cx="0" cy="0" r="4" fill="none" stroke="#f2c14e" stroke-width="2"/><path d="M0 4 v10 M0 9 h4 M0 13 h3" stroke="#f2c14e" stroke-width="2"/>', svg, 'c8-key');
         key.style.transform = 'translate(' + spot.x + 'px, ' + (spot.y - 20) + 'px)';

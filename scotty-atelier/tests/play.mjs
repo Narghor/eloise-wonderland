@@ -60,7 +60,10 @@ const tests = {
   'c1-gouttiere': `(async () => {
     const gutter = document.querySelector('.gutter');
     for (let i = 0; i < 6; i++) { __click(gutter); await __wait(60); }
-    await __wait(900); __click([...document.querySelectorAll('#scene .tap')].find(g => g.innerHTML.includes('#e2b955'))); await __wait(1900); return __won(); })()`,
+    await __wait(900); __click([...document.querySelectorAll('#scene .tap')].find(g => g.innerHTML.includes('#e2b955')));
+    // La victoire peut tarder quand la machine est chargée : on l'attend jusqu'à 5 secondes.
+    for (let t = 0; t < 50 && !__won(); t++) await __wait(100);
+    return __won(); })()`,
   'c1-blasons': `(async () => {
     const shields = [...document.querySelectorAll('#scene .tap')].filter(g => g.querySelector('.symbol'));
     const clicks = [6, 3, 1, 4, 2, 5];

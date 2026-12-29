@@ -147,7 +147,7 @@
 
   const drawbridgeRoom = {
     id: 'c1-pont-levis',
-    goal: 'Fais descendre le pont-levis.',
+    goal: 'Fais descendre le pont-levis pour entrer. Touche les objets du décor pour trouver ce qui l’actionne.',
     type: 'astuce',
     difficulty: 1,
     hints: [
@@ -279,7 +279,7 @@
 
   const portcullisRoom = {
     id: 'c1-herse',
-    goal: 'Soulève la herse.',
+    goal: 'Soulève la herse pour passer. Touche les objets du décor, et fais glisser ceux qui bougent.',
     type: 'astuce',
     difficulty: 1,
     hints: [
@@ -407,7 +407,7 @@
 
   const guardNoteRoom = {
     id: 'c1-parchemin',
-    goal: 'Trouve le code du cadenas.',
+    goal: 'Trouve le code à 3 chiffres : chaque ligne juge un essai du garde. Règle les roues avec ▲ et ▼, puis touche « Ouvrir ».',
     type: 'logique',
     // Version douce, à trois chiffres : au début du jeu, une énigme se résout de tête. La version à quatre
     // chiffres, qui demande un calepin, attend dans scotty-atelier/salles-difficiles.js.
@@ -514,7 +514,7 @@
 
   const marbleRoom = {
     id: 'c1-labyrinthe',
-    goal: 'Guide la bille d’argent jusqu’à la serrure.',
+    goal: 'Amène la bille au trou doré sans tomber dans un trou noir. Penche le téléphone, ou appuie du côté où elle doit rouler.',
     type: 'capteur',
     difficulty: 3,
     hints: [
@@ -710,7 +710,7 @@
 
   const cloudRoom = {
     id: 'c1-nuage',
-    goal: 'Trouve la bonne porte.',
+    goal: 'Une seule des cinq portes mène plus loin, et un indice dans la scène la désigne. Touche ou fais glisser le décor.',
     type: 'astuce',
     difficulty: 1,
     hints: [
@@ -814,7 +814,7 @@
 
   const pavingRoom = {
     id: 'c1-paves',
-    goal: 'Passe sur chaque pavé une seule fois.',
+    goal: 'Marche sur tous les pavés, chacun une seule fois. Touche un pavé voisin du pavé allumé (pas en diagonale) pour y aller.',
     type: 'logique',
     difficulty: 2,
     viewBox: '0 0 300 120',
@@ -874,7 +874,7 @@
 
   const dogRoom = {
     id: 'c1-chien',
-    goal: 'Passe la porte gardée par le chien.',
+    goal: 'Passe la porte gardée par le chien. Touche un objet pour le mettre au sac, puis choisis-le et touche où t’en servir.',
     type: 'astuce',
     difficulty: 3,
     hints: [
@@ -1100,7 +1100,7 @@
 
   const gutterRoom = {
     id: 'c1-gouttiere',
-    goal: 'Récupère la clé coincée dans la gouttière.',
+    goal: 'Fais tomber la clé de la gouttière, puis touche-la. Secoue le téléphone, ou tapote très vite la gouttière plusieurs fois.',
     type: 'capteur',
     difficulty: 1,
     hints: [
@@ -1220,7 +1220,7 @@
 
   const shieldsRoom = {
     id: 'c1-blasons',
-    goal: 'Place les six blasons dans le bon ordre.',
+    goal: 'Range les six symboles dans l’ordre qui respecte les six phrases du parchemin. Touche un blason pour changer son symbole.',
     type: 'logique',
     difficulty: 3,
     viewBox: '0 0 300 180',
@@ -1300,7 +1300,7 @@
 
   const owlRoom = {
     id: 'c1-hibou',
-    goal: 'Traverse le chemin de ronde sans te faire voir du hibou.',
+    goal: 'Traverse le chemin de ronde sans que le hibou te voie. Maintiens le bouton pour avancer, lâche-le dès qu’il s’ébouriffe.',
     type: 'boss',
     difficulty: 3,
     hints: [
