@@ -1,0 +1,181 @@
+import { STEPS_PER_SECOND } from '../data/machines';
+import type { Room } from '../data/rooms';
+import { MOVES, cellsOf, exitCell, isFloor, isMachine, opposite, sameCell, sizeOf, type Cell, type Direction, type Piece } from '../logic/layout';
+import type { RoomSimulation } from '../logic/simulation';
+import { drawBelt, drawCarried, drawHatch, drawMachine, drawRoom, drawStatus } from './pieceArt';
+
+/** Room left around the floor, in cells: the hull, and a margin away from the phone's back gesture. */
+const HULL = 0.38;
+/** Pixels kept free on both sides of the room for the back gesture of Android. */
+const SIDE_MARGIN = 10;
+const MAX_CELL = 64;
+
+/** What the editor shows on top of the room before the finger lifts. */
+export interface Preview {
+  pieces: Piece[];
+  /** Pieces of the room not to draw where they stand: they are being moved. */
+  hidden: ReadonlySet<number>;
+  /** Pieces that will go away. */
+  doomed: ReadonlySet<number>;
+  valid: boolean;
+  /** Lights up its row and column, so the cell aimed at can be read around the finger. */
+  aim: Cell | null;
+  /** Selection rectangle, both corners included. */
+  area: { from: Cell; to: Cell } | null;
+}
+
+export class RoomView {
+  readonly canvas = document.createElement('canvas');
+  private readonly ctx = this.canvas.getContext('2d')!;
+  /** The empty room, drawn once per size. */
+  private readonly floor = document.createElement('canvas');
+  private readonly resizeWatch: ResizeObserver;
+  /** The belts' ways in, worked out once per layout. */
+  private entries = new Map<Piece, Direction[]>();
+  private entriesFor: Piece[] | null = null;
+  private cell = 40;
+  private left = 0;
+  private top = 0;
+  private ratio = 1;
+
+  constructor(private readonly room: Room, holder: HTMLElement) {
+    this.canvas.className = 'factory-room';
+    holder.append(this.canvas);
+    this.resizeWatch = new ResizeObserver(() => this.layout(holder));
+    this.resizeWatch.observe(holder);
+  }
+
+  destroy(): void {
+    this.resizeWatch.disconnect();
+    this.floor.width = this.floor.height = 0;
+  }
+
+  /** Size of a cell in CSS pixels. */
+  get cellSize(): number {
+    return this.cell;
+  }
+
+  /** A point of the page in cells, decimals included. */
+  toCells(clientX: number, clientY: number): Cell {
+    const frame = this.canvas.getBoundingClientRect();
+    return { x: (clientX - frame.left - this.left) / this.cell, y: (clientY - frame.top - this.top) / this.cell };
+  }
+
+  /** `ahead` is the part of the next step already elapsed. */
+  draw(pieces: Piece[], simulation: RoomSimulation, selected: ReadonlySet<number>, preview: Preview | null, stepsDone: number, ahead: number): void {
+    const { ctx, room } = this;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.drawImage(this.floor, 0, 0);
+    const scale = this.cell * this.ratio;
+    ctx.setTransform(scale, 0, 0, scale, this.left * this.ratio, this.top * this.ratio);
+    const seconds = (stepsDone + ahead) / STEPS_PER_SECOND;
+
+    const shown = preview ? pieces.filter((piece) => !preview.hidden.has(piece.id)) : pieces;
+    const belts = shown.filter((piece) => piece.type === 'belt');
+    if (this.entriesFor !== pieces) {
+      this.entriesFor = pieces;
+      this.entries = new Map(pieces.filter((piece) => piece.type === 'belt').map((belt) => [belt, entriesOf(belt, pieces)]));
+    }
+    for (const belt of belts) drawBelt(ctx, belt, this.entries.get(belt) ?? [], seconds);
+    for (const belt of belts) {
+      const carried = simulation.carriedBy(belt.id);
+      if (carried) drawCarried(ctx, belt, carried, ahead);
+    }
+    for (const piece of shown) {
+      if (isMachine(piece.type)) drawMachine(ctx, piece, simulation.statusOf(piece), simulation.progressOf(piece), this.spin(piece, simulation, seconds));
+      else if (piece.type !== 'belt') drawHatch(ctx, room, piece);
+    }
+    for (const piece of shown) {
+      const status = simulation.statusOf(piece);
+      if (status) drawStatus(ctx, piece, status);
+      if (selected.has(piece.id)) this.outline(piece, '#ffffff');
+      if (preview?.doomed.has(piece.id)) this.tint(piece, 'rgb(255 80 80 / 0.5)');
+    }
+    if (preview) this.drawPreview(preview);
+  }
+
+  private spin(piece: Piece, simulation: RoomSimulation, seconds: number): number {
+    return simulation.statusOf(piece)?.kind === 'active' ? seconds * 4 : 0;
+  }
+
+  private drawPreview(preview: Preview): void {
+    const { ctx, room } = this;
+    if (preview.aim) {
+      ctx.fillStyle = 'rgb(150 215 255 / 0.12)';
+      for (let i = 0; i < Math.max(room.width, room.height); i++) {
+        if (isFloor(room, { x: i, y: preview.aim.y })) ctx.fillRect(i, preview.aim.y, 1, 1);
+        if (isFloor(room, { x: preview.aim.x, y: i })) ctx.fillRect(preview.aim.x, i, 1, 1);
+      }
+    }
+    ctx.globalAlpha = 0.85;
+    for (const piece of preview.pieces) {
+      if (piece.type === 'belt') drawBelt(ctx, piece, entriesOf(piece, preview.pieces), 0.25);
+      else if (isMachine(piece.type)) drawMachine(ctx, piece, null, 0, 0);
+      else drawHatch(ctx, room, piece);
+    }
+    ctx.globalAlpha = 1;
+    for (const piece of preview.pieces) {
+      this.tint(piece, preview.valid ? 'rgb(110 231 160 / 0.28)' : 'rgb(255 80 80 / 0.45)');
+      if (piece.type !== 'belt') this.outline(piece, preview.valid ? '#6ee7a0' : '#ff6b6b');
+    }
+    if (preview.area) {
+      const { from, to } = preview.area;
+      const x = Math.min(from.x, to.x);
+      const y = Math.min(from.y, to.y);
+      const w = Math.abs(from.x - to.x) + 1;
+      const h = Math.abs(from.y - to.y) + 1;
+      ctx.fillStyle = 'rgb(255 255 255 / 0.14)';
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 0.06;
+      ctx.strokeRect(x, y, w, h);
+    }
+  }
+
+  private outline(piece: Piece, color: string): void {
+    const size = sizeOf(piece.type);
+    this.ctx.strokeStyle = color;
+    this.ctx.lineWidth = 0.08;
+    this.ctx.beginPath();
+    this.ctx.roundRect(piece.x + 0.03, piece.y + 0.03, size - 0.06, size - 0.06, 0.2);
+    this.ctx.stroke();
+  }
+
+  private tint(piece: Piece, color: string): void {
+    this.ctx.fillStyle = color;
+    for (const cell of cellsOf(piece)) this.ctx.fillRect(cell.x, cell.y, 1, 1);
+  }
+
+  private layout(holder: HTMLElement): void {
+    const width = holder.clientWidth;
+    const height = holder.clientHeight;
+    if (width === 0 || height === 0) return;
+    const { room } = this;
+    this.cell = Math.min(MAX_CELL, (width - SIDE_MARGIN * 2) / (room.width + HULL * 2), height / (room.height + HULL * 2));
+    this.left = (width - room.width * this.cell) / 2;
+    // Spare height goes above the room: the thumb stays close to it.
+    this.top = HULL * this.cell + (height - (room.height + HULL * 2) * this.cell) * 0.8;
+    this.ratio = Math.min(window.devicePixelRatio || 1, 2.5);
+    for (const canvas of [this.canvas, this.floor]) {
+      canvas.width = Math.round(width * this.ratio);
+      canvas.height = Math.round(height * this.ratio);
+    }
+    const floor = this.floor.getContext('2d')!;
+    const scale = this.cell * this.ratio;
+    floor.setTransform(scale, 0, 0, scale, this.left * this.ratio, this.top * this.ratio);
+    drawRoom(floor, room);
+  }
+}
+
+/** The ways the items come onto a belt from the pieces around it. */
+function entriesOf(belt: Piece, pieces: Piece[]): Direction[] {
+  const entries: Direction[] = [];
+  for (const [dx, dy] of MOVES) {
+    const beside = { x: belt.x - dx, y: belt.y - dy };
+    const source = pieces.find((piece) => cellsOf(piece).some((cell) => sameCell(cell, beside)));
+    if (!source || source.type === 'hatchOut' || !sameCell(exitCell(source), belt) || opposite(source.dir) === belt.dir) continue;
+    if (!entries.includes(source.dir)) entries.push(source.dir);
+  }
+  return entries;
+}

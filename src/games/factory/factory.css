@@ -1,0 +1,219 @@
+/* L'Usine Filante: full screen, the night of space behind the ship. Nothing scrolls, so a finger only ever builds. */
+
+.factory {
+  --factory-ink: #e8eefc;
+  --factory-muted: #9fb0d3;
+  --factory-accent: #6ee7a0;
+  --factory-panel: #18213a;
+  --factory-height: 100dvh;
+
+  position: fixed;
+  inset: 0;
+  height: var(--factory-height);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background:
+    radial-gradient(circle at 12% 9%, #ffffff 0 1px, transparent 2px),
+    radial-gradient(circle at 81% 13%, #cfe0ff 0 1px, transparent 2px),
+    radial-gradient(circle at 63% 5%, #ffffff 0 1px, transparent 2px),
+    radial-gradient(ellipse 110% 50% at 80% 0%, #26406e 0%, transparent 70%),
+    linear-gradient(#0d1426, #080c18);
+  color: var(--factory-ink);
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.factory .top-bar {
+  flex: none;
+  padding-block: 8px 4px;
+}
+
+.factory .back-link,
+.factory .top-bar-title {
+  color: var(--factory-ink);
+}
+
+.factory-hold {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  padding: 2px 12px;
+}
+
+.factory-hold-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--factory-panel);
+  font-variant-numeric: tabular-nums;
+}
+
+.factory-rate {
+  min-width: 52px;
+  color: var(--factory-muted);
+  font-size: 0.8rem;
+}
+
+.factory-room-holder {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.factory-room {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.factory-bar {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  height: 72px;
+  padding: 0 12px;
+  text-align: center;
+}
+
+.factory-bar-text {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.2;
+}
+
+.factory-bar-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+}
+
+.factory-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid #3a4a74;
+  border-radius: 12px;
+  background: #223056;
+  color: var(--factory-ink);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.factory-chip[aria-pressed='true'],
+.factory-tool[aria-pressed='true'] {
+  border-color: var(--factory-accent);
+  background: #1f4a48;
+}
+
+.factory-palette,
+.factory-tools {
+  flex: none;
+  display: grid;
+  gap: 6px;
+  padding: 4px 10px;
+  background: var(--factory-panel);
+}
+
+.factory-palette {
+  grid-template-columns: repeat(4, 1fr);
+  padding-top: 8px;
+}
+
+.factory-tools {
+  grid-template-columns: repeat(5, 1fr);
+  padding-bottom: 10px;
+}
+
+.factory-palette-button,
+.factory-tool {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 0;
+  border: 1px solid #2f3d63;
+  border-radius: 12px;
+  background: #1e294a;
+  color: var(--factory-ink);
+  font: inherit;
+  font-size: 0.7rem;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.factory-tool {
+  min-height: 48px;
+  touch-action: manipulation;
+}
+
+.factory-tool svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.factory-tool:disabled,
+.factory-palette-button.is-empty {
+  opacity: 0.4;
+}
+
+.factory-palette-count {
+  position: absolute;
+  top: 3px;
+  right: 7px;
+  font-weight: 800;
+}
+
+.factory-icon {
+  pointer-events: none;
+}
+
+.factory-toast {
+  position: absolute;
+  left: 50%;
+  top: 92px;
+  z-index: 3;
+  max-width: calc(100% - 32px);
+  padding: 9px 16px;
+  border-radius: 12px;
+  background: #f2f6ff;
+  color: #18213a;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: center;
+  opacity: 0;
+  transform: translate(-50%, -8px);
+  transition: opacity 0.2s, transform 0.2s;
+  pointer-events: none;
+}
+
+.factory-toast.is-shown {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}

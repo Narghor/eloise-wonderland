@@ -1,0 +1,411 @@
+import { MACHINES } from '../data/machines';
+import type { Room } from '../data/rooms';
+import { beltsOf, extendPath, startPath, type BeltPath } from '../logic/beltPath';
+import { History } from '../logic/history';
+import {
+  MOVES, beltLine, cellsOf, exitCell, facingFloor, facingInward, isFloor, isMachine, nextId, pieceAt, refusal, sameCell, sendsToFloor, sizeOf,
+  withPieces, withoutPieces, type Cell, type Direction, type Piece, type PieceType,
+} from '../logic/layout';
+import type { ItemId } from '../data/items';
+import type { Preview, RoomView } from './roomView';
+
+export type Tool = 'belt' | 'select' | 'erase';
+export type PlaceableType = Exclude<PieceType, 'belt'>;
+
+/** What a finger is doing between touching and lifting. Positions are in cells. */
+type Gesture =
+  | { kind: 'press'; piece: Piece | null }
+  | { kind: 'trace'; path: BeltPath; aim: Cell }
+  | { kind: 'move'; originals: Piece[]; placed: Piece[]; problem: string | null; isNew: boolean }
+  | { kind: 'area'; from: Cell; to: Cell }
+  | { kind: 'erase'; ids: Set<number>; last: Cell };
+
+export interface EditorHost {
+  readonly room: Room;
+  readonly view: RoomView;
+  /** The layout, the tool, the selection or the undo list changed. */
+  changed(layoutChanged: boolean): void;
+  toast(text: string): void;
+}
+
+/** Pixels before a touch becomes a drag. */
+const DRAG_START = 8;
+/** How far above the finger a moved piece is shown, in cells. */
+const PIECE_LIFT = 1.4;
+const BELT_LIFT = 1.2;
+/** The finger must go this far past the middle of a cell to leave it (0.5 is its edge): no trembling between two cells. */
+const CELL_HOLD = 0.62;
+/** A piece dropped a little off goes to the nearest place that fits, within this many cells. */
+const SNAP = 1;
+const SNAP_TO_HULL = 2.3;
+
+const NOTHING: ReadonlySet<number> = new Set();
+
+export class RoomEditor {
+  pieces: Piece[] = [];
+  tool: Tool = 'belt';
+  selected: ReadonlySet<number> = NOTHING;
+  /** Belts traced above the finger rather than under it: both are being tried out. */
+  liftBelts = false;
+  readonly history = new History();
+  private gesture: Gesture | null = null;
+  private pointerId: number | null = null;
+  /** Where the finger came down, in page pixels then in cells. */
+  private downAt = { x: 0, y: 0 };
+  private start: Cell = { x: 0, y: 0 };
+  /** Touch hides what is under it, a mouse does not: only touch lifts the preview. */
+  private lifts = false;
+
+  constructor(private readonly host: EditorHost) {
+    const { canvas } = host.view;
+    canvas.addEventListener('pointerdown', this.onDown);
+    canvas.addEventListener('pointermove', this.onMove);
+    canvas.addEventListener('pointerup', this.onUp);
+    canvas.addEventListener('pointercancel', this.cancel);
+  }
+
+  /** A palette button: dragged, its piece follows the finger into the room; touched, it lands on a free spot. */
+  addSource(button: HTMLElement, type: PlaceableType): void {
+    button.addEventListener('pointerdown', (event) => {
+      if (this.pointerId !== null || this.remaining(type) <= 0) return;
+      this.begin(event, button);
+      const at = this.host.view.toCells(event.clientX, event.clientY);
+      const piece: Piece = { id: nextId(this.pieces), type, x: Math.floor(at.x), y: Math.floor(at.y), dir: 1, ...(type === 'hatchIn' ? { item: 'ferrite' as ItemId } : {}) };
+      this.gesture = { kind: 'press', piece };
+      this.start = at;
+    });
+    button.addEventListener('pointermove', (event) => {
+      if (event.pointerId !== this.pointerId || !this.gesture) return;
+      if (this.gesture.kind === 'press' && this.gesture.piece && this.hasDragged(event)) {
+        this.select([]);
+        this.gesture = { kind: 'move', originals: [this.gesture.piece], placed: [], problem: null, isNew: true };
+      }
+      this.follow(event);
+    });
+    button.addEventListener('pointerup', (event) => {
+      if (event.pointerId !== this.pointerId) return;
+      if (this.gesture?.kind === 'press' && this.gesture.piece) this.placeAnywhere(this.gesture.piece);
+      else this.finish();
+      this.end();
+    });
+    button.addEventListener('pointercancel', this.cancel);
+  }
+
+  /** How many more of this piece may be set; hatches are free. */
+  remaining(type: PlaceableType): number {
+    if (!isMachine(type)) return Infinity;
+    return MACHINES[type].owned - this.pieces.filter((piece) => piece.type === type).length;
+  }
+
+  get selection(): Piece[] {
+    return this.pieces.filter((piece) => this.selected.has(piece.id));
+  }
+
+  setTool(tool: Tool): void {
+    this.cancel();
+    this.tool = tool;
+    this.select([]);
+  }
+
+  clearSelection(): void {
+    this.select([]);
+  }
+
+  undo(): void {
+    this.cancel();
+    this.show(this.history.undo(this.pieces));
+  }
+
+  redo(): void {
+    this.cancel();
+    this.show(this.history.redo(this.pieces));
+  }
+
+  turnSelected(): void {
+    const [piece] = this.selection;
+    if (!piece) return;
+    const next = { ...piece, dir: ((piece.dir + 1) % 4) as Direction };
+    this.commit(withPieces(this.pieces, [piece.type === 'belt' ? next : facingFloor(this.host.room, next)]));
+  }
+
+  storeSelected(): void {
+    this.commit(withoutPieces(this.pieces, this.selected));
+  }
+
+  /** The whole line of the selected belt. */
+  storeLine(): void {
+    const [piece] = this.selection;
+    if (piece) this.commit(withoutPieces(this.pieces, new Set(beltLine(this.pieces, piece).map((belt) => belt.id))));
+  }
+
+  setHatchItem(item: ItemId): void {
+    const [piece] = this.selection;
+    if (piece?.type === 'hatchIn') this.commit(withPieces(this.pieces, [{ ...piece, item }]));
+  }
+
+  preview(): Preview | null {
+    const { gesture } = this;
+    if (!gesture || gesture.kind === 'press') return null;
+    const preview: Preview = { pieces: [], hidden: NOTHING, doomed: NOTHING, valid: true, aim: null, area: null };
+    if (gesture.kind === 'trace') {
+      const belts = beltsOf(this.pieces, gesture.path);
+      preview.pieces = belts;
+      preview.aim = gesture.path.cells[gesture.path.cells.length - 1];
+      // Belts whose direction the new line changes.
+      preview.hidden = new Set(belts.map((belt) => belt.id));
+    } else if (gesture.kind === 'move') {
+      preview.pieces = gesture.placed;
+      preview.valid = gesture.problem === null;
+      preview.hidden = new Set(gesture.originals.map((piece) => piece.id));
+      const covered = gesture.placed.flatMap(cellsOf);
+      preview.doomed = new Set(this.pieces.filter((piece) => piece.type === 'belt' && covered.some((cell) => sameCell(cell, piece))).map((piece) => piece.id));
+      if (gesture.placed.length === 1) preview.aim = gesture.placed[0];
+    } else if (gesture.kind === 'area') preview.area = { from: gesture.from, to: gesture.to };
+    else preview.doomed = gesture.ids;
+    return preview;
+  }
+
+  private readonly onDown = (event: PointerEvent): void => {
+    if (this.pointerId !== null) {
+      // A second finger: neither gesture was meant.
+      this.cancel();
+      return;
+    }
+    if (event.button !== 0) return;
+    this.begin(event, this.host.view.canvas);
+    this.start = this.host.view.toCells(event.clientX, event.clientY);
+    const cell = floorCell(this.start);
+    const piece = pieceAt(this.pieces, cell);
+    this.gesture = this.tool === 'erase' ? { kind: 'erase', ids: new Set(piece ? [piece.id] : []), last: cell } : { kind: 'press', piece };
+  };
+
+  private readonly onMove = (event: PointerEvent): void => {
+    if (event.pointerId !== this.pointerId || !this.gesture) return;
+    if (this.gesture.kind === 'press') {
+      if (!this.hasDragged(event)) return;
+      this.gesture = this.dragFrom(this.gesture.piece);
+      if (!this.gesture) return;
+    }
+    // Every position since the last frame, so a quick stroke skips no cell.
+    const between = event.getCoalescedEvents?.() ?? [];
+    for (const step of between.length > 0 ? between : [event]) this.follow(step);
+  };
+
+  private readonly onUp = (event: PointerEvent): void => {
+    if (event.pointerId !== this.pointerId) return;
+    if (this.gesture?.kind === 'press') this.select(this.gesture.piece ? [this.gesture.piece.id] : []);
+    else this.finish();
+    this.end();
+  };
+
+  private readonly cancel = (): void => {
+    this.end();
+  };
+
+  private begin(event: PointerEvent, target: HTMLElement): void {
+    event.preventDefault();
+    this.pointerId = event.pointerId;
+    this.lifts = event.pointerType === 'touch';
+    this.downAt = { x: event.clientX, y: event.clientY };
+    target.setPointerCapture(event.pointerId);
+  }
+
+  private end(): void {
+    this.gesture = null;
+    this.pointerId = null;
+  }
+
+  private hasDragged(event: PointerEvent): boolean {
+    return Math.hypot(event.clientX - this.downAt.x, event.clientY - this.downAt.y) >= DRAG_START;
+  }
+
+  /** What dragging from here does: the selected pieces move, a machine or a hatch pulls a belt out of its exit. */
+  private dragFrom(piece: Piece | null): Gesture | null {
+    const { room } = this.host;
+    if (this.tool === 'select') {
+      if (piece && this.selected.has(piece.id)) return this.moving(this.selection);
+      this.select([]);
+      const cell = floorCell(this.start);
+      return { kind: 'area', from: cell, to: cell };
+    }
+    if (piece && piece.type !== 'belt') {
+      if (this.selected.has(piece.id) || piece.type === 'hatchOut') return this.moving([piece]);
+      const exit = exitCell(piece);
+      const taken = pieceAt(this.pieces, exit);
+      if (!isFloor(room, exit) || (taken && taken.type !== 'belt')) {
+        this.host.toast('Sa sortie est bouchée : touche la machine, puis Tourner.');
+        return null;
+      }
+      this.select([]);
+      return { kind: 'trace', path: startPath(exit, piece.dir), aim: exit };
+    }
+    const cell = floorCell(this.start);
+    if (!isFloor(room, cell)) return null;
+    this.select([]);
+    return { kind: 'trace', path: startPath(cell, null), aim: cell };
+  }
+
+  private moving(originals: Piece[]): Gesture {
+    return { kind: 'move', originals, placed: originals, problem: null, isNew: false };
+  }
+
+  private follow(event: PointerEvent): void {
+    const { gesture } = this;
+    if (!gesture) return;
+    const at = this.host.view.toCells(event.clientX, event.clientY);
+    if (gesture.kind === 'trace') {
+      const point = { x: at.x, y: at.y - (this.liftBelts ? this.liftAt(at, BELT_LIFT) : 0) };
+      this.traceTo(gesture, point);
+    } else if (gesture.kind === 'move') this.moveTo(gesture, at);
+    else if (gesture.kind === 'area') gesture.to = clampToRoom(this.host.room, floorCell(at));
+    else if (gesture.kind === 'erase') this.eraseTo(gesture, floorCell(at));
+  }
+
+  /** The lift grows with the first cell of the drag, so nothing jumps when it starts. */
+  private liftAt(at: Cell, lift: number): number {
+    if (!this.lifts) return 0;
+    return lift * Math.min(1, Math.hypot(at.x - this.start.x, at.y - this.start.y));
+  }
+
+  private traceTo(gesture: Extract<Gesture, { kind: 'trace' }>, point: Cell): void {
+    const { aim } = gesture;
+    const stays = Math.abs(point.x - aim.x - 0.5) < CELL_HOLD && Math.abs(point.y - aim.y - 0.5) < CELL_HOLD;
+    if (stays) return;
+    gesture.aim = floorCell(point);
+    const hadEnd = gesture.path.end !== null;
+    gesture.path = extendPath(this.host.room, this.pieces, gesture.path, gesture.aim);
+    // A tick in the fingertips when the line reaches a machine or a hatch.
+    if (gesture.path.end && !hadEnd) navigator.vibrate?.(12);
+  }
+
+  private moveTo(gesture: Extract<Gesture, { kind: 'move' }>, at: Cell): void {
+    const { room } = this.host;
+    if (gesture.isNew) {
+      const [piece] = gesture.originals;
+      const half = sizeOf(piece.type) / 2;
+      const lift = this.lifts ? PIECE_LIFT : 0;
+      this.setDown(gesture, [{ ...piece, x: Math.round(at.x - half), y: Math.round(at.y - half - lift) }]);
+      return;
+    }
+    const dx = Math.round(at.x - this.start.x);
+    const dy = Math.round(at.y - this.start.y - this.liftAt(at, PIECE_LIFT));
+    const moved = gesture.originals.map((piece) => ({ ...piece, x: piece.x + dx, y: piece.y + dy }));
+    if (dx === 0 && dy === 0) {
+      gesture.placed = gesture.originals;
+      gesture.problem = null;
+    } else this.setDown(gesture, moved, room);
+  }
+
+  /** Shows the pieces where they are asked for, or at the nearest place that fits. */
+  private setDown(gesture: Extract<Gesture, { kind: 'move' }>, wanted: Piece[], room = this.host.room): void {
+    const others = withoutPieces(this.pieces, new Set(wanted.map((piece) => piece.id)));
+    const single = wanted.length === 1 ? wanted[0] : null;
+    const hugsHull = single !== null && (single.type === 'hatchIn' || single.type === 'hatchOut' || (isMachine(single.type) && MACHINES[single.type].onHull));
+    const isHatch = single?.type === 'hatchIn' || single?.type === 'hatchOut';
+    for (const [dx, dy] of nearby(hugsHull ? SNAP_TO_HULL : SNAP)) {
+      let placed = wanted.map((piece) => ({ ...piece, x: piece.x + dx, y: piece.y + dy }));
+      if (refusal(room, others, placed) !== null) continue;
+      if (hugsHull && (gesture.isNew || isHatch)) placed = [facingInward(room, placed[0])];
+      gesture.placed = placed;
+      gesture.problem = null;
+      return;
+    }
+    gesture.placed = wanted;
+    gesture.problem = refusal(room, others, wanted);
+  }
+
+  private eraseTo(gesture: Extract<Gesture, { kind: 'erase' }>, cell: Cell): void {
+    const steps = Math.max(1, Math.abs(cell.x - gesture.last.x), Math.abs(cell.y - gesture.last.y));
+    for (let i = 1; i <= steps; i++) {
+      const at = {
+        x: Math.round(gesture.last.x + ((cell.x - gesture.last.x) * i) / steps),
+        y: Math.round(gesture.last.y + ((cell.y - gesture.last.y) * i) / steps),
+      };
+      const piece = pieceAt(this.pieces, at);
+      if (piece) gesture.ids.add(piece.id);
+    }
+    gesture.last = cell;
+  }
+
+  /** The finger lifts: what the preview showed becomes the layout. */
+  private finish(): void {
+    const { gesture } = this;
+    if (gesture?.kind === 'trace') this.commit(withPieces(this.pieces, beltsOf(this.pieces, gesture.path)));
+    else if (gesture?.kind === 'move') {
+      if (gesture.problem === null && gesture.placed.length > 0) {
+        const ids = gesture.placed.map((piece) => piece.id);
+        this.commit(withPieces(this.pieces, gesture.placed));
+        this.select(ids);
+      } else if (gesture.problem !== null) this.host.toast(gesture.problem);
+    } else if (gesture?.kind === 'area') this.selectArea(gesture.from, gesture.to);
+    else if (gesture?.kind === 'erase' && gesture.ids.size > 0) this.commit(withoutPieces(this.pieces, gesture.ids));
+  }
+
+  private selectArea(from: Cell, to: Cell): void {
+    const inside = (cell: Cell): boolean =>
+      cell.x >= Math.min(from.x, to.x) && cell.x <= Math.max(from.x, to.x) && cell.y >= Math.min(from.y, to.y) && cell.y <= Math.max(from.y, to.y);
+    this.select(this.pieces.filter((piece) => cellsOf(piece).some(inside)).map((piece) => piece.id));
+  }
+
+  /** The free spot with the most room around it, so belts can still reach the piece. */
+  private placeAnywhere(piece: Piece): void {
+    const { room } = this.host;
+    let best: Piece | null = null;
+    let bestSpace = -1;
+    for (let y = 0; y < room.height; y++) {
+      for (let x = 0; x < room.width; x++) {
+        const placed = facingInward(room, { ...piece, x, y });
+        const cells = cellsOf(placed);
+        if (refusal(room, this.pieces, [placed]) !== null || cells.some((cell) => pieceAt(this.pieces, cell))) continue;
+        if (!sendsToFloor(room, placed)) continue;
+        const space = cells.reduce((sum, cell) => sum + MOVES.filter(([dx, dy]) => {
+          const beside = { x: cell.x + dx, y: cell.y + dy };
+          return isFloor(room, beside) && !pieceAt(this.pieces, beside);
+        }).length, 0);
+        if (space <= bestSpace) continue;
+        best = placed;
+        bestSpace = space;
+      }
+    }
+    if (!best) {
+      this.host.toast('Plus de place libre dans la salle.');
+      return;
+    }
+    this.commit(withPieces(this.pieces, [best]));
+    this.select([best.id]);
+  }
+
+  private commit(pieces: Piece[]): void {
+    const unchanged = pieces.length === this.pieces.length && pieces.every((piece) => this.pieces.includes(piece));
+    if (unchanged) return;
+    this.history.remember(this.pieces);
+    this.show(pieces);
+  }
+
+  private show(pieces: Piece[]): void {
+    this.pieces = pieces;
+    this.selected = new Set(pieces.filter((piece) => this.selected.has(piece.id)).map((piece) => piece.id));
+    this.host.changed(true);
+  }
+
+  private select(ids: number[]): void {
+    this.selected = new Set(ids);
+    this.host.changed(false);
+  }
+}
+
+function floorCell(at: Cell): Cell {
+  return { x: Math.floor(at.x), y: Math.floor(at.y) };
+}
+
+function clampToRoom(room: Room, cell: Cell): Cell {
+  return { x: Math.min(room.width - 1, Math.max(0, cell.x)), y: Math.min(room.height - 1, Math.max(0, cell.y)) };
+}
+
+/** Whole cell offsets within a distance, nearest first. */
+function nearby(distance: number): [number, number][] {
+  const reach = Math.floor(distance);
+  const offsets: [number, number][] = [];
+  for (let y = -reach; y <= reach; y++) for (let x = -reach; x <= reach; x++) if (Math.hypot(x, y) <= distance) offsets.push([x, y]);
+  return offsets.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+}
