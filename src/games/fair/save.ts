@@ -66,7 +66,12 @@ export async function importFair(file: File): Promise<FairState> {
 
 /** The journal, with readable dates, to compare with the simulator. */
 export function exportJournal(state: FairState): void {
-  const entries = state.journal.map((entry) => ({ date: new Date(entry.t).toISOString(), kind: entry.kind, text: entry.text }));
+  const entries = state.journal.map((entry) => ({
+    date: new Date(entry.t).toISOString(),
+    kind: entry.kind,
+    text: entry.text,
+    ...(entry.playMs !== undefined ? { playMinutes: Math.round(entry.playMs / 6000) / 10 } : {}),
+  }));
   download(`gratte-manege-journal-${today()}.json`, {
     app: FILE_APP,
     exportedAt: new Date().toISOString(),
@@ -74,6 +79,7 @@ export function exportJournal(state: FairState): void {
     starsEarned: state.starsEarned,
     talents: state.talents,
     stats: state.stats,
+    playMinutes: Math.round(state.stats.playMs / 6000) / 10,
     entries,
   });
 }
@@ -123,7 +129,7 @@ export function readFair(raw: unknown): FairState | null {
     talents: unique(asArray(data.talents).filter((id): id is TalentId => isOneOf(id, TALENT_IDS))),
     nextTicketId: Math.max(1, count(data.nextTicketId)),
     journal: asArray(data.journal).flatMap(readJournalEntry),
-    stats: { handTickets: count(stats.handTickets), goldenTickets: count(stats.goldenTickets), bestWin: count(stats.bestWin) },
+    stats: { handTickets: count(stats.handTickets), goldenTickets: count(stats.goldenTickets), bestWin: count(stats.bestWin), playMs: count(stats.playMs) },
   };
 }
 
@@ -204,7 +210,9 @@ const JOURNAL_KINDS: JournalKind[] = ['visit', 'stand', 'robot', 'talent', 'seas
 function readJournalEntry(raw: unknown): JournalEntry[] {
   const data = asRecord(raw);
   if (typeof data.t !== 'number' || !isOneOf(data.kind, JOURNAL_KINDS) || typeof data.text !== 'string') return [];
-  return [{ t: data.t, kind: data.kind, text: data.text }];
+  const entry: JournalEntry = { t: data.t, kind: data.kind, text: data.text };
+  if (isCount(data.playMs)) entry.playMs = data.playMs;
+  return [entry];
 }
 
 function unique<T>(list: T[]): T[] {

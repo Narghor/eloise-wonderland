@@ -1,11 +1,12 @@
 import './fair.css';
 import { el, topBar } from '../../dom';
 import { muteButton } from '../casino/fx';
+import { isPlayerAway } from '../../wakeLock';
 import { CURRENCY, GAME_TITLE, NEW_VISIT_AFTER_MS, ROBOT, SEASON, STANDS, UPGRADES, UPGRADE_IDS, type StandId } from './config';
 import {
   addJournal, advance, buyRobot, buyTalent, buyTicket, buyUpgrade, canEndSeason, cashTrain, collectRobot, endSeason, freeTicketOffered,
   moveRobot, newFair, nextStand, nextUpgradePrice, openStand, payCurrent, robotCapacity, robotStockValue, scraperRadius, startGolden,
-  takeFreeTicket, type FairState,
+  takeFreeTicket, type FairState, type JournalEntry,
 } from './logic/state';
 import { isOver } from './logic/tickets';
 import { loadFair, saveFair } from './save';
@@ -53,12 +54,17 @@ class FairGame {
   private toastTimer = 0;
   private hiddenAt = 0;
   private saveWarned = false;
+  /** The journal's entry of this visit, whose play time grows while the page is played. */
+  private visit: JournalEntry | null = null;
+  /** Last time the play time was counted (performance clock). */
+  private countedAt = performance.now();
 
   constructor(root: HTMLElement) {
     const loaded = loadFair();
     const time = now();
     this.state = loaded ? loaded.state : newFair(time);
     if (loaded) addJournal(this.state, time, 'visit', 'Visite');
+    this.visit = this.state.journal[this.state.journal.length - 1] ?? null;
     const flakesCanvas = el('canvas', { class: 'fair-flakes', 'aria-hidden': 'true' });
     this.flakes = new Flakes(flakesCanvas);
     const right = el('span', { class: 'fair-top-right' }, this.settingsButton, muteButton());
@@ -80,6 +86,7 @@ class FairGame {
   }
 
   leave(): void {
+    this.countPlay();
     this.save();
     window.clearInterval(this.tickTimer);
     window.clearTimeout(this.toastTimer);
@@ -108,7 +115,22 @@ class FairGame {
     this.toast('⚠ Sauvegarde impossible dans ce navigateur. Exporte ta partie depuis ⚙ pour ne rien perdre.', 8000);
   }
 
+  /**
+   * Adds the time since the last count to this visit's play time, when the page was in view and touched in the
+   * last minutes (a phone left on the table does not play). A long gap (timers paused) counts nothing.
+   */
+  private countPlay(): void {
+    const time = performance.now();
+    const elapsed = time - this.countedAt;
+    this.countedAt = time;
+    if (document.hidden || isPlayerAway(time) || elapsed <= 0 || elapsed > 10_000 || !this.visit) return;
+    const ms = Math.round(elapsed);
+    this.visit.playMs = (this.visit.playMs ?? 0) + ms;
+    this.state.stats.playMs += ms;
+  }
+
   private tick(): void {
+    this.countPlay();
     const won = advance(this.state, now(), Math.random);
     if (won.length > 0) {
       // A golden ticket is drawn when won: saved at once, so reloading cannot draw it again.
@@ -124,19 +146,25 @@ class FairGame {
 
   private readonly onVisibility = (): void => {
     if (document.hidden) {
+      this.countPlay();
       this.hiddenAt = now();
       this.save();
       return;
     }
+    this.countedAt = performance.now();
     const time = now();
     if (this.hiddenAt > 0 && time - this.hiddenAt >= NEW_VISIT_AFTER_MS) {
       addJournal(this.state, time, 'visit', 'Visite');
+      this.visit = this.state.journal[this.state.journal.length - 1];
       this.save();
     }
     this.tick();
   };
 
-  private readonly onPageHide = (): void => this.save();
+  private readonly onPageHide = (): void => {
+    this.countPlay();
+    this.save();
+  };
 
   /** Another tab of the site saved: take its game, rather than overwrite it later. */
   private readonly onStorage = (event: StorageEvent): void => {
@@ -144,6 +172,7 @@ class FairGame {
     const loaded = loadFair();
     if (!loaded) return;
     this.state = loaded.state;
+    this.visit = null;
     this.showFair();
   };
 

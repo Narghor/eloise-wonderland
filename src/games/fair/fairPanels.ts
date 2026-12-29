@@ -118,7 +118,8 @@ export function openSettings(state: FairState, onImport: (imported: FairState) =
   const journal = el('ol', { class: 'fair-journal' });
   for (const entry of recent) {
     const when = new Date(entry.t).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-    journal.append(el('li', {}, el('time', { text: when }), ` ${entry.text}`));
+    const played = entry.playMs !== undefined ? ` (${playTime(entry.playMs)})` : '';
+    journal.append(el('li', {}, el('time', { text: when }), ` ${entry.text}${played}`));
   }
   const exportButton = el('button', { class: 'fair-sheet-button', type: 'button', text: 'Exporter ma partie' });
   exportButton.addEventListener('click', () => exportFair(state));
@@ -133,10 +134,18 @@ export function openSettings(state: FairState, onImport: (imported: FairState) =
       el('div', { class: 'fair-sheet-row' }, exportButton, importButton, fileInput),
       message,
       el('h3', { text: 'Journal' }),
-      el('p', { text: `Saison ${state.season.number} · ${state.starsEarned} ⭐ gagnées en tout · fin de saison possible avec ${SEASON.standsToEnd} stands et ${SEASON.spentToEnd.toLocaleString('fr-FR')} ${CURRENCY} dépensés.` }),
+      el('p', { text: `Temps de jeu : ${playTime(state.stats.playMs)} · saison ${state.season.number} · ${state.starsEarned} ⭐ gagnées en tout · fin de saison possible avec ${SEASON.standsToEnd} stands et ${SEASON.spentToEnd.toLocaleString('fr-FR')} ${CURRENCY} dépensés.` }),
       journal,
       el('div', { class: 'fair-sheet-row' }, journalButton),
     ],
     [{ label: 'Fermer', action: () => undefined }],
   );
+}
+
+/** "45 s", "12 min", "1 h 05". */
+function playTime(ms: number): string {
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 1) return `${Math.round(ms / 1000)} s`;
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
 }

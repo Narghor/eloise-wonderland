@@ -17,6 +17,8 @@ export interface JournalEntry {
   t: number;
   kind: JournalKind;
   text: string;
+  /** A visit: milliseconds really played (page in view, a touch in the last minutes). */
+  playMs?: number;
 }
 
 export interface Robot {
@@ -47,6 +49,8 @@ export interface Stats {
   handTickets: number;
   goldenTickets: number;
   bestWin: number;
+  /** Milliseconds really played, all visits together. */
+  playMs: number;
 }
 
 export interface FairState {
@@ -84,7 +88,7 @@ export function newFair(now: number): FairState {
     talents: [],
     nextTicketId: 1,
     journal: [],
-    stats: { handTickets: 0, goldenTickets: 0, bestWin: 0 },
+    stats: { handTickets: 0, goldenTickets: 0, bestWin: 0, playMs: 0 },
   };
   addJournal(state, now, 'visit', 'Première visite');
   return state;
@@ -97,7 +101,7 @@ function newSeason(number: number, now: number, talents: TalentId[]): Season {
 }
 
 export function addJournal(state: FairState, now: number, kind: JournalKind, text: string): void {
-  state.journal.push({ t: now, kind, text });
+  state.journal.push(kind === 'visit' ? { t: now, kind, text, playMs: 0 } : { t: now, kind, text });
   if (state.journal.length > JOURNAL_MAX) state.journal.splice(0, state.journal.length - JOURNAL_MAX);
 }
 
