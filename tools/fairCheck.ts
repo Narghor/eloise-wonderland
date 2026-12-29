@@ -113,7 +113,9 @@ for (const stand of STAND_IDS) {
   let found = false;
   for (let n = 0; n < 2000 && !found; n++) {
     const state = newFair(0);
-    buyTicket(state, 'trio', random);
+    state.season.stands.push('mult');
+    state.coins = 100;
+    buyTicket(state, 'mult', random);
     const ticket = state.current as Ticket;
     if (!hasTrap(ticket.draw)) continue;
     found = true;
@@ -123,7 +125,7 @@ for (const stand of STAND_IDS) {
     const paid = payCurrent(state, random);
     if (!paid || paid.payout !== 0) fail('a robbed ticket must pay nothing');
   }
-  if (!found) fail('no pickpocket ticket found in 2000 trio tickets');
+  if (!found) fail('no pickpocket ticket found in 2000 tickets of the wheel');
   // A thrown ticket pays nothing, steals nothing, and still fills the golden gauge.
   const state = newFair(0);
   buyTicket(state, 'trio', random);
@@ -157,7 +159,8 @@ for (const stand of STAND_IDS) {
   // With the lynx eye, no pickpocket ever steals from the robot.
   const lynx = newFair(0);
   lynx.coins = 1_000_000;
-  buyRobot(lynx, 'trio', 0);
+  lynx.season.stands.push('mult');
+  buyRobot(lynx, 'mult', 0);
   lynx.stars = 5;
   buyTalent(lynx, 'lynx', 0);
   const long = robotWork(lynx, robotSecondsPerTicket(lynx) * 3000, random);

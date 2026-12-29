@@ -803,9 +803,7 @@
   color: #7d7486;
 }
 
-.fair-ticket.is-small .fair-play {
-  filter: saturate(0.5);
-}
+/* A small lot is still a win: it keeps its colours, only its fanfare is smaller. */
 
 .fair-stamp {
   position: absolute;
@@ -835,8 +833,9 @@
 }
 
 .fair-stamp.is-small span {
-  border-color: #8a6a50;
-  color: #8a6a50;
+  border-color: #2fb39f;
+  background: rgb(232 255 248 / 0.92);
+  color: #1d7a6b;
   font-size: 1.6rem;
 }
 

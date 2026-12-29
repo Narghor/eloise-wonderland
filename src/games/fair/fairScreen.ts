@@ -2,7 +2,7 @@ import './fair.css';
 import { el, topBar } from '../../dom';
 import { muteButton } from '../casino/fx';
 import { isPlayerAway } from '../../wakeLock';
-import { CURRENCY, GAME_TITLE, NEW_VISIT_AFTER_MS, SEASON, STANDS, UPGRADE_IDS, type StandId } from './config';
+import { CURRENCY, GAME_TITLE, NEW_VISIT_AFTER_MS, SEASON, STANDS, SWEEP, UPGRADE_IDS, type StandId } from './config';
 import {
   addJournal, buyRobot, buyTalent, buyTicket, buyUpgrade, canEndSeason, cashTrain, cheapestTicket, discover, endSeason, hasSeen, markSeen,
   moveRobot, newFair, openStand, payCurrent, robotWork, scraperRadius, springTrap, startGolden, starsFor, sweepPile, throwCurrent,
@@ -270,7 +270,7 @@ class FairGame {
       ['tuto:first', s.stats.handTickets === 0 ? step('.fair-mini', 'Touche ce ticket pour l’acheter, puis gratte-le.') : null],
       ['tuto:golden', step('.fair-mini.is-golden', 'Un ticket doré ! Il paie 4 fois plus, et aucun pickpocket ne s’y cache. Gratte-le toi-même.')],
       ['tuto:robot', step('.fair-robot', 'Ton robot gratte des tickets à côté de toi, seulement pendant que tu joues. Il les paie avec tes confettis, et il ne voit pas les pickpockets.')],
-      ['tuto:broom', step('.fair-broom-button.is-lit', 'Plus de quoi acheter un ticket ? Balaie les confettis tombés par terre jusqu’à pouvoir en racheter un.', BROOM_SVG)],
+      ['tuto:broom', step('.fair-broom-button.is-lit', `Plus de quoi acheter un ticket ? Balaie les confettis tombés par terre, jusqu’à ${SWEEP.untilCoins}.`, BROOM_SVG)],
       ['tuto:shop', step('.fair-shop-button.is-lit', 'La boutique s’allume : tu peux acheter de quoi améliorer ta fête.')],
       ['tuto:gauge', step('.fair-gauge', 'Chaque ticket acheté et gratté, par toi ou par ton robot, remplit cette jauge. Pleine, elle te donne un ticket doré.')],
       ['tuto:stand', step('.fair-mini.is-mult', 'Nouveau stand ! Chacun a son ticket et sa règle, écrite en haut du ticket.')],
@@ -344,10 +344,10 @@ class FairGame {
       this.save();
       this.refreshBalance();
       count.replaceChildren(el('b', { text: `+${swept}` }), CURRENCY);
-      // Enough for a ticket: the chore is over.
-      if (this.state.coins >= cheapestTicket(this.state)) {
+      // The purse is full enough: the chore is over.
+      if (this.state.coins >= SWEEP.untilCoins) {
         this.sweepView?.destroy();
-        count.replaceChildren('Assez pour un ticket !');
+        count.replaceChildren(`${SWEEP.untilCoins} ${CURRENCY}, ça suffit !`);
         window.setTimeout(() => {
           if (this.body.dataset.view === 'sweep') this.showFair();
         }, 900);
@@ -356,7 +356,7 @@ class FairGame {
     this.body.dataset.view = 'sweep';
     this.body.replaceChildren(this.sweepView.element, count, el('div', { class: 'fair-actions' }, back));
     this.body.scrollTop = 0;
-    this.tutorial([['tuto:sweep', { target: this.sweepView.element, text: 'Pousse les tas de confettis jusque dans le seau avec ton doigt. Un confetti par tas. Dès que tu as de quoi acheter un ticket, la corvée s’arrête.' }]]);
+    this.tutorial([['tuto:sweep', { target: this.sweepView.element, text: `Pousse les tas de confettis jusque dans le seau avec ton doigt. Un confetti par tas, jusqu’à ${SWEEP.untilCoins} confettis.` }]]);
   }
 
   /** The shop's button, once there is something in it; it lights up when something can be bought. */
@@ -551,8 +551,8 @@ class FairGame {
     const card = this.ticketView.card;
     this.tutorial([
       ['tuto:scratch', first ? { target: card, text: 'Gratte avec ton doigt. Trois symboles pareils : tu gagnes leur lot, indiqué en bas du ticket.' } : null],
-      ['tuto:pickpocket', !first && !ticket.golden ? { target: toss, text: 'Méfie-toi de lui : si tu grattes assez sa case pour qu’elle s’ouvre, il te vole des confettis. Dès qu’un bout de son chapeau sombre apparaît, arrête et jette le ticket à la poubelle.', image: PICKPOCKET_SVG } : null],
       ['tuto:mult', ticket.stand === 'mult' ? { target: card, text: 'Additionne les six lots : la médaille du bas multiplie le total.' } : null],
+      ['tuto:pickpocket', ticket.stand === 'mult' && !ticket.golden ? { target: toss, text: 'À ce stand, un pickpocket se cache parfois. Si tu grattes assez sa case pour qu’elle s’ouvre, il te vole des confettis. Dès qu’un bout de son chapeau sombre apparaît, arrête et jette le ticket à la poubelle.', image: PICKPOCKET_SVG } : null],
       ['tuto:train', ticket.stand === 'train' ? { target: card, text: 'Gratte les wagons dans l’ordre. Encaisse quand tu veux : un fantôme prend toute la cagnotte.' } : null],
     ]);
   }

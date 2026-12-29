@@ -286,9 +286,10 @@ export class TicketView {
     const format = (n: number): string => `+${n.toLocaleString('fr-FR')}`;
     const times = paid.payout / price;
     if (times < 1) {
-      // Paid, but less than the ticket cost: it shows, without the fanfare of a real win.
+      // Paid, but less than the ticket cost: still a win in its colours, with a smaller fanfare.
       this.card.classList.add('is-small');
       this.card.append(el('div', { class: 'fair-stamp is-small' }, el('span', { text: 'PETIT LOT' })));
+      burst(this.card, 8, 'confetti');
       playWin(0);
       this.stopCount = countUp(amount, paid.payout, 400, format);
     } else if (times >= BIG_WIN_TIMES) {

@@ -63,10 +63,10 @@ export const TRIO = {
   cols: 3,
   rows: 3,
   /** Share of the tickets that win (about 2 in 3, many of them small lots); each Chance level adds `winChancePerLuck`. */
-  winChance: 0.7,
+  winChance: 0.66,
   winChancePerLuck: 0.02,
-  /** Share of the ordinary tickets with a pickpocket in one cell. */
-  trapChance: 0.06,
+  /** No pickpocket on the first stand: its tickets are for scratching by the dozen (Flo's call). */
+  trapChance: 0,
   /**
    * The last cell is announced as decisive (heartbeat, halo, slow fade) only for a big prize, three symbols paying
    * at least `teaseFromPays`, and for `teaseChance` of the losing tickets: announced on most tickets, it would mean
@@ -95,7 +95,7 @@ export const MULT = {
     { value: 11, weight: 9 },
     { value: 25, weight: 4 },
   ],
-  /** Share of the ordinary tickets with a pickpocket in place of one lot. */
+  /** Share of the ordinary tickets with a pickpocket in place of one lot: the first stand where he shows up. */
   trapChance: 0.06,
   multipliers: [
     { value: 1, weight: 50 },
@@ -121,7 +121,7 @@ export const TRAIN = {
 /**
  * The pickpocket: fully uncovered, he steals this many times the ticket's price (never more than the purse holds)
  * and the ticket ends. A bit of him shows while scratching: throwing the ticket away then costs nothing more.
- * Golden tickets never hold one.
+ * Golden tickets never hold one, nor the tickets of the first stand: he belongs to later stands.
  */
 export const TRAP = { stealTimes: 2 };
 
@@ -168,11 +168,12 @@ export const ROBOT = {
 
 /**
  * Confettis lie on the ground in piles, far from the bucket. A pile follows the finger that pushes it, and pays
- * `coinsPerPile` only once pushed into the bucket: tapping at random gets nothing. The broom is there only while
- * no ticket can be bought, and stops as soon as one can: a way out, never a way to earn.
+ * `coinsPerPile` only once pushed into the bucket: tapping at random gets nothing. The broom comes out only while
+ * no ticket can be bought, and stops once the purse holds `untilCoins`: a way out, never a way to earn.
  */
 export const SWEEP = {
   coinsPerPile: 1,
+  untilCoins: 50,
   pileRadius: 34,
   /** How much of the finger's movement a pile follows while it is pushed. */
   push: 0.85,
