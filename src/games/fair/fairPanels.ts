@@ -101,7 +101,7 @@ export function openTalents(state: FairState, onBuy: (id: TalentId) => void): vo
 }
 
 /** Save export and import, the journal, and what the season needs to end. */
-export function openSettings(state: FairState, onImport: (imported: FairState) => void): void {
+export function openSettings(state: FairState, onImport: (imported: FairState) => void, onReplayTutorial: () => void): void {
   const fileInput = el('input', { type: 'file', accept: 'application/json,.json', class: 'fair-file' });
   const message = el('p', { class: 'fair-sheet-message' });
   fileInput.addEventListener('change', () => {
@@ -129,12 +129,19 @@ export function openSettings(state: FairState, onImport: (imported: FairState) =
   importButton.addEventListener('click', () => fileInput.click());
   const journalButton = el('button', { class: 'fair-sheet-button', type: 'button', text: 'Exporter le journal' });
   journalButton.addEventListener('click', () => exportJournal(state));
-  openSheet(
+  let close: () => void = () => undefined;
+  const tutorialButton = el('button', { class: 'fair-sheet-button', type: 'button', text: 'Revoir le tutoriel' });
+  tutorialButton.addEventListener('click', () => {
+    close();
+    onReplayTutorial();
+  });
+  close = openSheet(
     'Réglages',
     [
       el('p', { text: `Ta partie est sauvegardée dans ce navigateur, avec une copie de secours. Pour ne rien perdre en changeant de téléphone, exporte-la.` }),
       el('div', { class: 'fair-sheet-row' }, exportButton, importButton, fileInput),
       message,
+      el('div', { class: 'fair-sheet-row' }, tutorialButton),
       el('h3', { text: 'Journal' }),
       el('p', { text: `Temps de jeu : ${playTime(state.stats.playMs)} · saison ${state.season.number} · ${state.starsEarned} ⭐ gagnées en tout · fin de saison possible avec ${SEASON.standsToEnd} stands et ${SEASON.spentToEnd.toLocaleString('fr-FR')} ${CURRENCY} dépensés.` }),
       journal,

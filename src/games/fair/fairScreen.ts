@@ -16,7 +16,8 @@ import { affordableCount, openSeasonEnd, openSettings, openShop, openTalents } f
 import { TicketView } from './ticketView';
 import { SweepView } from './sweepView';
 import { Flakes } from './flakes';
-import { BROOM_SVG } from './symbols';
+import { BIN_SVG, BROOM_SVG, PICKPOCKET_SVG } from './symbols';
+import { Coach, type CoachStep } from './coach';
 import { playBuy, playGolden, stopScratchNoise, wakeSound } from './sound';
 
 // -----------------------------------------------
@@ -46,6 +47,7 @@ class FairGame {
   private readonly toastBox = el('div', { class: 'fair-toast', role: 'status' });
   private readonly settingsButton = el('button', { class: 'fair-icon-button', type: 'button', 'aria-label': 'Réglages', text: '⚙' });
   private readonly flakes: Flakes;
+  private readonly coach = new Coach();
   private ticketView: TicketView | null = null;
   private sweepView: SweepView | null = null;
   private sceneUpdate: ((state: FairState) => void) | null = null;
@@ -91,6 +93,7 @@ class FairGame {
     window.clearTimeout(this.toastTimer);
     this.ticketView?.destroy();
     this.sweepView?.destroy();
+    this.coach.close();
     this.flakes.destroy();
     stopScratchNoise();
     window.removeEventListener('resize', this.fitHeight);
@@ -149,12 +152,7 @@ class FairGame {
     if (tickets.length === 0) return;
     this.save();
     playGolden();
-    if (markSeen(this.state, 'tip:golden')) {
-      this.save();
-      this.toast('Un ticket doré ! Chaque ticket gratté remplit la jauge. Il paie 4 fois plus, à gratter toi-même.', 6500);
-    } else {
-      this.toast(tickets.length > 1 ? `${tickets.length} tickets dorés !` : 'Un ticket doré !');
-    }
+    this.toast(tickets.length > 1 ? `${tickets.length} tickets dorés !` : 'Un ticket doré !');
     if (this.body.dataset.view === 'fair') this.showFair();
   }
 
@@ -212,6 +210,7 @@ class FairGame {
   private showFair(): void {
     const s = this.state;
     const scroll = this.body.dataset.view === 'fair' ? this.body.scrollTop : 0;
+    this.coach.close();
     this.ticketView?.destroy();
     this.ticketView = null;
     this.sweepView?.destroy();
@@ -239,22 +238,45 @@ class FairGame {
       ...(import.meta.env.DEV ? [this.devBar()] : []),
     );
     this.body.scrollTop = scroll;
-    this.showTips();
+    this.tutorial(this.fairSteps());
   }
 
-  /** Short sentences told once, at the moment the thing they explain happens. */
-  private showTips(): void {
-    const s = this.state;
-    if (s.season.robot && markSeen(s, 'tip:robot')) {
-      this.save();
-      this.toast('Ton robot gratte des tickets à côté de toi pendant que tu joues, avec tes confettis.', 6000);
-    } else if (hasSeen(s, 'broom') && markSeen(s, 'tip:broom')) {
-      this.save();
-      this.toast('Plus de quoi acheter un ticket ? Prends le balai.', 5000);
-    } else if (hasSeen(s, 'season') && markSeen(s, 'tip:season')) {
-      this.save();
-      this.toast('Tes trois stands sont ouverts : construis encore, puis termine la saison pour gagner des étoiles.', 7000);
+  // -----------------------------------------------
+  // THE TUTORIAL: one step at a time, each told once, at the moment it matters
+  // -----------------------------------------------
+
+  /** Shows the first step not read yet among these, if its element is on screen and no dialog is open. */
+  private tutorial(steps: [string, CoachStep | null][]): void {
+    if (this.coach.open || document.querySelector('dialog[open]')) return;
+    for (const [key, step] of steps) {
+      if (!step || hasSeen(this.state, key)) continue;
+      this.coach.show(step, () => {
+        markSeen(this.state, key);
+        this.save();
+      });
+      return;
     }
+  }
+
+  /** The fair's steps, in the order they matter. */
+  private fairSteps(): [string, CoachStep | null][] {
+    const s = this.state;
+    const find = (selector: string): HTMLElement | null => this.body.querySelector<HTMLElement>(selector);
+    const step = (selector: string, text: string, image?: string): CoachStep | null => {
+      const target = find(selector);
+      return target ? { target, text, image } : null;
+    };
+    return [
+      ['tuto:first', s.stats.handTickets === 0 ? step('.fair-mini', 'Touche ce ticket pour l’acheter, puis gratte-le.') : null],
+      ['tuto:golden', step('.fair-mini.is-golden', 'Un ticket doré ! Il paie 4 fois plus, et aucun pickpocket ne s’y cache. Gratte-le toi-même.')],
+      ['tuto:robot', step('.fair-robot', 'Ton robot gratte des tickets à côté de toi, seulement pendant que tu joues. Il les paie avec tes confettis, et il ne voit pas les pickpockets.')],
+      ['tuto:broom', step('.fair-broom-button.is-lit', 'Plus de quoi acheter un ticket ? Balaie les confettis tombés par terre : c’est lent, mais ça repart.', BROOM_SVG)],
+      ['tuto:shop', step('.fair-shop-button.is-lit', 'La boutique s’allume : tu peux acheter de quoi améliorer ta fête.')],
+      ['tuto:gauge', step('.fair-gauge', 'Chaque ticket gratté remplit cette jauge. Pleine, elle te donne un ticket doré.')],
+      ['tuto:stand', step('.fair-mini.is-mult', 'Nouveau stand ! Chacun a son ticket et sa règle, écrite en haut du ticket.')],
+      ['tuto:season', step('.fair-season-row', 'Tes trois stands sont ouverts. Continue de construire : quand la barre est pleine, termine la saison pour gagner des étoiles. Tout recommence, en mieux.')],
+      ['tuto:talents', step('.fair-season-row .fair-chip', 'Tes étoiles achètent des talents. Eux restent d’une saison à l’autre.')],
+    ];
   }
 
   /** The row of tickets: golden ones first, the one under way, then one per open stand. */
@@ -301,6 +323,7 @@ class FairGame {
   /** The broom's screen: piles of confettis to sweep into the bucket. */
   private showSweep(): void {
     wakeSound();
+    this.coach.close();
     this.ticketView?.destroy();
     this.ticketView = null;
     this.sceneUpdate = null;
@@ -318,6 +341,7 @@ class FairGame {
     this.body.dataset.view = 'sweep';
     this.body.replaceChildren(this.sweepView.element, count, el('div', { class: 'fair-actions' }, back));
     this.body.scrollTop = 0;
+    this.tutorial([['tuto:sweep', { target: this.sweepView.element, text: 'Pousse les tas de confettis dans le seau avec ton doigt. Un confetti par tas.' }]]);
   }
 
   /** The shop's button, once there is something in it; it lights up when something can be bought. */
@@ -398,12 +422,20 @@ class FairGame {
   }
 
   private openSettings(): void {
-    openSettings(this.state, (imported) => {
-      if (!window.confirm('Remplacer ta partie par celle du fichier ?')) return;
-      this.state = imported;
-      this.save();
-      this.showFair();
-    });
+    openSettings(
+      this.state,
+      (imported) => {
+        if (!window.confirm('Remplacer ta partie par celle du fichier ?')) return;
+        this.state = imported;
+        this.save();
+        this.showFair();
+      },
+      () => {
+        this.state.seen = this.state.seen.filter((key) => !key.startsWith('tuto:'));
+        this.save();
+        this.showFair();
+      },
+    );
   }
 
   /** Development only: move the clock and fill the purse, to try the season without waiting. */
@@ -445,6 +477,7 @@ class FairGame {
     const s = this.state;
     const ticket = s.current;
     if (!ticket) return this.showFair();
+    this.coach.close();
     this.ticketView?.destroy();
     this.sweepView?.destroy();
     this.sweepView = null;
@@ -455,7 +488,9 @@ class FairGame {
     const result = el('p', { class: 'fair-result', 'aria-live': 'polite' }, first ? 'Gratte le ticket avec ton doigt !' : '');
     const back = el('button', { class: 'fair-button is-quiet', type: 'button', text: 'Retour à la fête' });
     back.addEventListener('click', () => this.showFair());
-    const toss = el('button', { class: 'fair-button is-throw', type: 'button', text: 'Jeter' });
+    const binIcon = el('span', { class: 'fair-bin-icon', 'aria-hidden': 'true' });
+    binIcon.innerHTML = BIN_SVG;
+    const toss = el('button', { class: 'fair-button is-throw', type: 'button' }, binIcon, 'Jeter');
     toss.addEventListener('click', () => this.ticketView?.throwAway());
     const again = el('button', { class: 'fair-button', type: 'button' });
     again.hidden = true;
@@ -479,10 +514,6 @@ class FairGame {
         const stolen = springTrap(s);
         this.save();
         this.refreshBalance();
-        if (markSeen(s, 'tip:trap')) {
-          this.save();
-          this.toast('Un pickpocket ! Quand un bout de son chapeau sombre apparaît, jette le ticket avant de le découvrir.', 7000);
-        }
         return stolen;
       },
       onThrow: () => {
@@ -497,10 +528,18 @@ class FairGame {
         toss.hidden = true;
         this.offerNext(again, ticket.stand, ticket.golden);
         if (paid) this.goldenWon(paid.golden);
+        if (s.stats.handTickets === 1) this.tutorial([['tuto:again', { target: again, text: 'Bravo ! Rachète un ticket, ou retourne à la fête.' }]]);
         return paid;
       },
     });
     slot.replaceChildren(this.ticketView.card);
+    const card = this.ticketView.card;
+    this.tutorial([
+      ['tuto:scratch', first ? { target: card, text: 'Gratte avec ton doigt. Trois symboles pareils : tu gagnes leur lot, indiqué en bas du ticket.' } : null],
+      ['tuto:pickpocket', !first && !ticket.golden ? { target: toss, text: 'Méfie-toi de lui : découvert en entier, il vole des confettis. Dès que tu vois son chapeau sombre, jette le ticket à la poubelle.', image: PICKPOCKET_SVG } : null],
+      ['tuto:mult', ticket.stand === 'mult' ? { target: card, text: 'Additionne les six lots : la médaille du bas multiplie le total.' } : null],
+      ['tuto:train', ticket.stand === 'train' ? { target: card, text: 'Gratte les wagons dans l’ordre. Encaisse quand tu veux : un fantôme prend toute la cagnotte.' } : null],
+    ]);
   }
 
   /** After a ticket: the next golden one, or another of the same stand. */

@@ -129,3 +129,10 @@ export const BROOM_SVG =
   '<path d="M13 33l9 4M11 37l9 3" stroke="#b7791f" stroke-width="1.5"/>' +
   '<circle cx="36" cy="38" r="2.5" fill="#ff6b6b"/><circle cx="41" cy="33" r="2" fill="#5ee6c8"/><circle cx="39" cy="43" r="2" fill="#ffd166"/>' +
   '</svg>';
+
+/** The bin of the "Jeter" button. */
+export const BIN_SVG =
+  '<svg viewBox="0 0 48 48" aria-hidden="true">' +
+  '<path d="M12 14h24l-2.5 28h-19z" fill="currentColor" opacity=".25" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>' +
+  '<path d="M9 14h30M19 14V9h10v5M20 21v15M28 21v15" stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"/>' +
+  '</svg>';
