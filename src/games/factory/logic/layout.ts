@@ -1,5 +1,5 @@
 import type { ItemId } from '../data/items';
-import { MACHINES, type MachineId } from '../data/machines';
+import { MACHINES, RECIPES, type MachineId, type Recipe, type RecipeId } from '../data/machines';
 import type { Room } from '../data/rooms';
 
 // What stands in a room, and where it may stand. Pure functions: a layout is a list of pieces that is never
@@ -9,8 +9,11 @@ import type { Room } from '../data/rooms';
 export type Direction = 0 | 1 | 2 | 3;
 export const MOVES: readonly (readonly [number, number])[] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
-/** hatchIn brings an item from the hold into the room, hatchOut stores what reaches it. */
-export type PieceType = 'belt' | 'hatchIn' | 'hatchOut' | MachineId;
+/**
+ * hatchIn brings an item from the hold into the room, hatchOut stores what reaches it. A splitter deals what comes
+ * from behind to its three other sides in turn; two lines go straight through a crossing without mixing.
+ */
+export type PieceType = 'belt' | 'splitter' | 'crossing' | 'hatchIn' | 'hatchOut' | MachineId;
 
 export interface Piece {
   id: number;
@@ -22,6 +25,8 @@ export interface Piece {
   dir: Direction;
   /** hatchIn: the item it takes from the hold. */
   item?: ItemId;
+  /** Machine: what it makes. */
+  recipe?: RecipeId;
 }
 
 export interface Cell {
@@ -33,13 +38,18 @@ export function isMachine(type: PieceType): type is MachineId {
   return type in MACHINES;
 }
 
+/** What a machine makes; null for anything else. */
+export function recipeOf(piece: Piece): Recipe | null {
+  return piece.recipe ? RECIPES[piece.recipe] : null;
+}
+
 export function sizeOf(type: PieceType): number {
   return isMachine(type) ? 2 : 1;
 }
 
 export function pieceName(type: PieceType): string {
   if (isMachine(type)) return MACHINES[type].name;
-  return type === 'belt' ? 'Tapis' : type === 'hatchIn' ? "Sas d'entrée" : 'Sas de sortie';
+  return { belt: 'Tapis', splitter: 'Répartiteur', crossing: 'Croisement', hatchIn: "Sas d'entrée", hatchOut: 'Sas de sortie' }[type];
 }
 
 export function opposite(dir: Direction): Direction {
@@ -71,6 +81,14 @@ export function exitCell(piece: Piece): Cell {
   return { x: piece.x + corner[0] + dx, y: piece.y + corner[1] + dy };
 }
 
+/** Every way items may leave a piece by. */
+export function exitsOf(piece: Piece): { dir: Direction; cell: Cell }[] {
+  if (piece.type === 'hatchOut') return [];
+  if (piece.type !== 'splitter' && piece.type !== 'crossing') return [{ dir: piece.dir, cell: exitCell(piece) }];
+  const back = piece.type === 'splitter' ? opposite(piece.dir) : null;
+  return ([0, 1, 2, 3] as Direction[]).filter((dir) => dir !== back).map((dir) => ({ dir, cell: { x: piece.x + MOVES[dir][0], y: piece.y + MOVES[dir][1] } }));
+}
+
 export function isFloor(room: Room, cell: Cell): boolean {
   return room.shape[cell.y]?.[cell.x] === '#';
 }
@@ -86,8 +104,9 @@ export function pieceAt(pieces: Piece[], cell: Cell): Piece | null {
 /** Whether a piece takes items arriving this way. A machine takes them by every side but the one of its exit. */
 export function takesFrom(piece: Piece, travel: Direction): boolean {
   if (piece.type === 'hatchIn') return false;
-  if (piece.type === 'hatchOut') return true;
-  if (isMachine(piece.type) && Object.keys(MACHINES[piece.type].recipe.inputs).length === 0) return false;
+  if (piece.type === 'hatchOut' || piece.type === 'crossing') return true;
+  if (piece.type === 'splitter') return piece.dir === travel;
+  if (isMachine(piece.type) && Object.keys(recipeOf(piece)?.inputs ?? {}).length === 0) return false;
   return piece.dir !== opposite(travel);
 }
 
@@ -123,7 +142,7 @@ export function refusal(room: Room, others: Piece[], placed: Piece[]): string | 
     if (cells.some((cell) => !isFloor(room, cell))) return 'Ça dépasse de la salle.';
     if (cells.some((cell) => { const under = pieceAt(others, cell); return under !== null && under.type !== 'belt'; })) return 'La place est déjà prise.';
     const needsHull = piece.type === 'hatchIn' || piece.type === 'hatchOut' || (isMachine(piece.type) && MACHINES[piece.type].onHull);
-    if (needsHull && !touchesHull(room, piece)) return `${pieceName(piece.type)} : à poser contre la coque.`;
+    if (needsHull && !touchesHull(room, piece)) return `${pieceName(piece.type)} : à poser contre le bord de la salle.`;
   }
   return null;
 }
@@ -142,6 +161,29 @@ export function withoutPieces(pieces: Piece[], ids: ReadonlySet<number>): Piece[
 
 export function nextId(pieces: Piece[]): number {
   return pieces.reduce((highest, piece) => Math.max(highest, piece.id), 0) + 1;
+}
+
+/** What the machines of a layout take from the reactor. */
+export function powerUsed(pieces: Piece[]): number {
+  return pieces.reduce((sum, piece) => sum + (isMachine(piece.type) ? MACHINES[piece.type].power : 0), 0);
+}
+
+/** Whether what leaves this piece can reach one of this type, by belts, splitters and crossings only. */
+export function leadsTo(pieces: Piece[], from: Piece, type: PieceType): boolean {
+  const seen = new Set<string>();
+  const follow = (piece: Piece, travel: Direction | null): boolean => {
+    const key = `${piece.id},${travel}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    // A crossing is only gone through straight.
+    const exits = exitsOf(piece).filter((exit) => piece.type !== 'crossing' || exit.dir === travel);
+    return exits.some(({ dir, cell }) => {
+      const next = pieceAt(pieces, cell);
+      if (!next || !takesFrom(next, dir)) return false;
+      return next.type === type || (!isMachine(next.type) && follow(next, dir));
+    });
+  };
+  return follow(from, null);
 }
 
 /** Every belt joined to this one, before and after it. */

@@ -1,8 +1,9 @@
-import { STEPS_PER_SECOND } from '../data/machines';
 import type { Room } from '../data/rooms';
-import { MOVES, cellsOf, exitCell, isFloor, isMachine, opposite, sameCell, sizeOf, type Cell, type Direction, type Piece } from '../logic/layout';
+import { cellsOf, exitsOf, isFloor, isMachine, opposite, sameCell, sizeOf, type Cell, type Direction, type Piece } from '../logic/layout';
 import type { RoomSimulation } from '../logic/simulation';
-import { drawBelt, drawCarried, drawHatch, drawMachine, drawRoom, drawStatus, drawWayLabels } from './pieceArt';
+import {
+  drawBelt, drawBeltArrows, drawBeltBody, drawCarried, drawCrossing, drawHatch, drawMachine, drawMachineBody, drawMachineHeart, drawRoom, drawSplitterBase, drawSplitterDome, drawStatus, drawWayLabels,
+} from './pieceArt';
 
 /** Room left around the floor, in cells: the hull, and a margin away from the phone's back gesture. */
 const HULL = 0.38;
@@ -29,10 +30,14 @@ export class RoomView {
   private readonly ctx = this.canvas.getContext('2d')!;
   /** The empty room, drawn once per size. */
   private readonly floor = document.createElement('canvas');
+  /** What does not move, drawn once per layout: the belts under the items, the machines over them. */
+  private readonly under = document.createElement('canvas');
+  private readonly over = document.createElement('canvas');
   private readonly resizeWatch: ResizeObserver;
   /** The belts' ways in, worked out once per layout. */
   private entries = new Map<Piece, Direction[]>();
-  private entriesFor: Piece[] | null = null;
+  private layersFor: Piece[] | null = null;
+  private layersHidden = '';
   private cell = 40;
   private left = 0;
   private top = 0;
@@ -47,7 +52,7 @@ export class RoomView {
 
   destroy(): void {
     this.resizeWatch.disconnect();
-    this.floor.width = this.floor.height = 0;
+    for (const canvas of [this.floor, this.under, this.over]) canvas.width = canvas.height = 0;
   }
 
   /** Size of a cell in CSS pixels. */
@@ -61,30 +66,25 @@ export class RoomView {
     return { x: (clientX - frame.left - this.left) / this.cell, y: (clientY - frame.top - this.top) / this.cell };
   }
 
-  /** `ahead` is the part of the next step already elapsed. */
-  draw(pieces: Piece[], simulation: RoomSimulation, selected: ReadonlySet<number>, preview: Preview | null, stepsDone: number, ahead: number): void {
+  /** `seconds` drives what moves by itself, `ahead` is the part of the next step already elapsed. */
+  draw(pieces: Piece[], simulation: RoomSimulation, selected: ReadonlySet<number>, preview: Preview | null, seconds: number, ahead: number): void {
     const { ctx, room } = this;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    ctx.drawImage(this.floor, 0, 0);
+    this.drawLayers(pieces, preview?.hidden ?? null);
+    ctx.drawImage(this.under, 0, 0);
     const scale = this.cell * this.ratio;
     ctx.setTransform(scale, 0, 0, scale, this.left * this.ratio, this.top * this.ratio);
-    const seconds = (stepsDone + ahead) / STEPS_PER_SECOND;
 
     const shown = preview ? pieces.filter((piece) => !preview.hidden.has(piece.id)) : pieces;
     const belts = shown.filter((piece) => piece.type === 'belt');
-    if (this.entriesFor !== pieces) {
-      this.entriesFor = pieces;
-      this.entries = new Map(pieces.filter((piece) => piece.type === 'belt').map((belt) => [belt, entriesOf(belt, pieces)]));
-    }
-    for (const belt of belts) drawBelt(ctx, belt, this.entries.get(belt) ?? [], seconds);
-    for (const belt of belts) {
-      const carried = simulation.carriedBy(belt.id);
-      if (carried) drawCarried(ctx, belt, carried, ahead);
-    }
+    for (const belt of belts) drawBeltArrows(ctx, belt, this.entries.get(belt) ?? [], seconds);
+    for (const piece of shown) if (piece.type === 'belt' || piece.type === 'crossing') for (const carried of simulation.carriedBy(piece.id)) drawCarried(ctx, piece, carried, ahead);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(this.over, 0, 0);
+    ctx.setTransform(scale, 0, 0, scale, this.left * this.ratio, this.top * this.ratio);
     for (const piece of shown) {
-      if (isMachine(piece.type)) drawMachine(ctx, piece, simulation.statusOf(piece), simulation.progressOf(piece), this.spin(piece, simulation, seconds));
-      else if (piece.type !== 'belt') drawHatch(ctx, room, piece);
+      if (isMachine(piece.type)) drawMachineHeart(ctx, piece, simulation.statusOf(piece), simulation.progressOf(piece), this.spin(piece, simulation, seconds));
     }
     for (const piece of shown) {
       const status = simulation.statusOf(piece);
@@ -94,6 +94,33 @@ export class RoomView {
     }
     if (preview) this.drawPreview(preview);
     else if (selected.size === 1) for (const piece of shown) if (selected.has(piece.id)) drawWayLabels(ctx, room, piece);
+  }
+
+  private drawLayers(pieces: Piece[], hidden: ReadonlySet<number> | null): void {
+    const hiddenKey = hidden ? [...hidden].join() : '';
+    if (this.layersFor === pieces && this.layersHidden === hiddenKey) return;
+    if (this.layersFor !== pieces) this.entries = new Map(pieces.filter((piece) => piece.type === 'belt').map((belt) => [belt, entriesOf(belt, pieces)]));
+    this.layersFor = pieces;
+    this.layersHidden = hiddenKey;
+    const shown = hidden ? pieces.filter((piece) => !hidden.has(piece.id)) : pieces;
+    const scale = this.cell * this.ratio;
+    const [under, over] = [this.under, this.over].map((canvas) => {
+      const layer = canvas.getContext('2d')!;
+      layer.setTransform(1, 0, 0, 1, 0, 0);
+      layer.clearRect(0, 0, canvas.width, canvas.height);
+      return layer;
+    });
+    under.drawImage(this.floor, 0, 0);
+    for (const layer of [under, over]) layer.setTransform(scale, 0, 0, scale, this.left * this.ratio, this.top * this.ratio);
+    for (const piece of shown) {
+      if (piece.type === 'belt') drawBeltBody(under, piece, this.entries.get(piece) ?? []);
+      else if (piece.type === 'crossing') drawCrossing(under, piece, 0.25);
+      else if (piece.type === 'splitter') {
+        drawSplitterBase(under, piece, 0.25);
+        drawSplitterDome(over, piece);
+      } else if (isMachine(piece.type)) drawMachineBody(over, piece);
+      else drawHatch(over, this.room, piece);
+    }
   }
 
   private spin(piece: Piece, simulation: RoomSimulation, seconds: number): number {
@@ -113,7 +140,11 @@ export class RoomView {
     for (const piece of preview.pieces) {
       if (piece.type === 'belt') drawBelt(ctx, piece, entriesOf(piece, preview.pieces), 0.25);
       else if (isMachine(piece.type)) drawMachine(ctx, piece, null, 0, 0);
-      else drawHatch(ctx, room, piece);
+      else if (piece.type === 'crossing') drawCrossing(ctx, piece, 0.25);
+      else if (piece.type === 'splitter') {
+        drawSplitterBase(ctx, piece, 0.25);
+        drawSplitterDome(ctx, piece);
+      } else drawHatch(ctx, room, piece);
     }
     ctx.globalAlpha = 1;
     for (const piece of preview.pieces) {
@@ -158,7 +189,7 @@ export class RoomView {
     // Spare height goes above the room: the thumb stays close to it.
     this.top = HULL * this.cell + (height - (room.height + HULL * 2) * this.cell) * 0.8;
     this.ratio = Math.min(window.devicePixelRatio || 1, 2.5);
-    for (const canvas of [this.canvas, this.floor]) {
+    for (const canvas of [this.canvas, this.floor, this.under, this.over]) {
       canvas.width = Math.round(width * this.ratio);
       canvas.height = Math.round(height * this.ratio);
     }
@@ -166,17 +197,16 @@ export class RoomView {
     const scale = this.cell * this.ratio;
     floor.setTransform(scale, 0, 0, scale, this.left * this.ratio, this.top * this.ratio);
     drawRoom(floor, room);
+    this.layersFor = null;
   }
 }
 
 /** The ways the items come onto a belt from the pieces around it. */
 function entriesOf(belt: Piece, pieces: Piece[]): Direction[] {
   const entries: Direction[] = [];
-  for (const [dx, dy] of MOVES) {
-    const beside = { x: belt.x - dx, y: belt.y - dy };
-    const source = pieces.find((piece) => cellsOf(piece).some((cell) => sameCell(cell, beside)));
-    if (!source || source.type === 'hatchOut' || !sameCell(exitCell(source), belt) || opposite(source.dir) === belt.dir) continue;
-    if (!entries.includes(source.dir)) entries.push(source.dir);
+  for (const source of pieces) {
+    if (Math.abs(source.x - belt.x) > 2 || Math.abs(source.y - belt.y) > 2) continue;
+    for (const { dir, cell } of exitsOf(source)) if (sameCell(cell, belt) && opposite(dir) !== belt.dir && !entries.includes(dir)) entries.push(dir);
   }
   return entries;
 }

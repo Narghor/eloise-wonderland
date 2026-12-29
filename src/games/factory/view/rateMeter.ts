@@ -22,6 +22,11 @@ export class RateMeter {
     if (this.samples.length > WINDOW_SECONDS + 1) this.samples.shift();
   }
 
+  /** The same over a whole minute, or null before it has passed: what a tier is judged on. */
+  wholeMinute(): ItemCounts | null {
+    return this.samples.length > WINDOW_SECONDS ? this.perMinute() : null;
+  }
+
   /** Items per minute, or null while it is too early to tell. */
   perMinute(): ItemCounts | null {
     const seconds = this.samples.length - 1;

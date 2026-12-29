@@ -1,4 +1,4 @@
-import { MACHINES } from '../data/machines';
+import { MACHINES, type RecipeId } from '../data/machines';
 import type { Room } from '../data/rooms';
 import { beltsOf, extendPath, singleBelt, startPath, type BeltPath } from '../logic/beltPath';
 import { History } from '../logic/history';
@@ -16,7 +16,7 @@ export type PlaceableType = Exclude<PieceType, 'belt'>;
 type Gesture =
   | { kind: 'press'; piece: Piece | null }
   /** `nudge` is the way the finger leans while it stays in its first cell. */
-  | { kind: 'trace'; path: BeltPath; aim: Cell; nudge: Direction }
+  | { kind: 'trace'; path: BeltPath; aim: Cell; nudge: Direction; source: Piece | null }
   | { kind: 'move'; originals: Piece[]; placed: Piece[]; problem: string | null; isNew: boolean }
   | { kind: 'area'; from: Cell; to: Cell }
   | { kind: 'erase'; ids: Set<number>; last: Cell };
@@ -27,6 +27,10 @@ export interface EditorHost {
   /** The layout, the tool, the selection or the undo list changed. */
   changed(layoutChanged: boolean): void;
   toast(text: string): void;
+  /** A piece fresh from the palette, with what it makes or carries. */
+  newPiece(type: PlaceableType, id: number): Piece;
+  /** Why no more of this piece may be set, or null. */
+  refusesNew(type: PlaceableType): string | null;
 }
 
 /** Pixels before a touch becomes a drag. */
@@ -43,7 +47,8 @@ const SNAP_TO_HULL = 2.3;
 const NOTHING: ReadonlySet<number> = new Set();
 
 export class RoomEditor {
-  pieces: Piece[] = [];
+  /** Off outside the building mode: touches on the room do nothing here. */
+  enabled = false;
   tool: Tool = 'belt';
   selected: ReadonlySet<number> = NOTHING;
   /** Belts traced above the finger rather than under it: both are being tried out. */
@@ -57,7 +62,7 @@ export class RoomEditor {
   /** Touch hides what is under it, a mouse does not: only touch lifts the preview. */
   private lifts = false;
 
-  constructor(private readonly host: EditorHost) {
+  constructor(private readonly host: EditorHost, public pieces: Piece[]) {
     const { canvas } = host.view;
     canvas.addEventListener('pointerdown', this.onDown);
     canvas.addEventListener('pointermove', this.onMove);
@@ -68,10 +73,15 @@ export class RoomEditor {
   /** A palette button: dragged, its piece follows the finger into the room; touched, it lands on a free spot. */
   addSource(button: HTMLElement, type: PlaceableType): void {
     button.addEventListener('pointerdown', (event) => {
-      if (this.pointerId !== null || this.remaining(type) <= 0) return;
+      if (this.pointerId !== null) return;
+      const refused = this.host.refusesNew(type);
+      if (refused) {
+        this.host.toast(refused);
+        return;
+      }
       this.begin(event, button);
       const at = this.host.view.toCells(event.clientX, event.clientY);
-      const piece: Piece = { id: nextId(this.pieces), type, x: Math.floor(at.x), y: Math.floor(at.y), dir: 1, ...(type === 'hatchIn' ? { item: 'ferrite' as ItemId } : {}) };
+      const piece = this.host.newPiece(type, nextId(this.pieces));
       this.gesture = { kind: 'press', piece };
       this.start = at;
     });
@@ -92,12 +102,6 @@ export class RoomEditor {
     button.addEventListener('pointercancel', this.cancel);
   }
 
-  /** How many more of this piece may be set; hatches are free. */
-  remaining(type: PlaceableType): number {
-    if (!isMachine(type)) return Infinity;
-    return MACHINES[type].owned - this.pieces.filter((piece) => piece.type === type).length;
-  }
-
   get selection(): Piece[] {
     return this.pieces.filter((piece) => this.selected.has(piece.id));
   }
@@ -108,8 +112,8 @@ export class RoomEditor {
     this.select([]);
   }
 
-  clearSelection(): void {
-    this.select([]);
+  choose(piece: Piece): void {
+    this.select([piece.id]);
   }
 
   undo(): void {
@@ -126,7 +130,7 @@ export class RoomEditor {
     const [piece] = this.selection;
     if (!piece) return;
     const next = { ...piece, dir: ((piece.dir + 1) % 4) as Direction };
-    this.commit(withPieces(this.pieces, [piece.type === 'belt' ? next : facingFloor(this.host.room, next)]));
+    this.commit(withPieces(this.pieces, [isMachine(piece.type) || piece.type === 'hatchIn' ? facingFloor(this.host.room, next) : next]));
   }
 
   storeSelected(): void {
@@ -137,6 +141,11 @@ export class RoomEditor {
   storeLine(): void {
     const [piece] = this.selection;
     if (piece) this.commit(withoutPieces(this.pieces, new Set(beltLine(this.pieces, piece).map((belt) => belt.id))));
+  }
+
+  setRecipe(recipe: RecipeId): void {
+    const [piece] = this.selection;
+    if (piece && isMachine(piece.type)) this.commit(withPieces(this.pieces, [{ ...piece, recipe }]));
   }
 
   setHatchItem(item: ItemId): void {
@@ -172,7 +181,7 @@ export class RoomEditor {
       this.cancel();
       return;
     }
-    if (event.button !== 0) return;
+    if (!this.enabled || event.button !== 0) return;
     this.begin(event, this.host.view.canvas);
     this.start = this.host.view.toCells(event.clientX, event.clientY);
     const cell = floorCell(this.start);
@@ -230,20 +239,21 @@ export class RoomEditor {
       return { kind: 'area', from: cell, to: cell };
     }
     if (piece && piece.type !== 'belt') {
-      if (this.selected.has(piece.id) || piece.type === 'hatchOut') return this.moving([piece]);
+      // A crossing or a splitter has several ways out: a belt cannot guess which one is meant.
+      if (this.selected.has(piece.id) || !(isMachine(piece.type) || piece.type === 'hatchIn')) return this.moving([piece]);
       const exit = exitCell(piece);
       const taken = pieceAt(this.pieces, exit);
       if (!isFloor(room, exit) || (taken && taken.type !== 'belt')) {
-        this.host.toast('Sa sortie est bouchée : touche la machine, puis Tourner.');
+        this.host.toast('Pas de place pour un tapis à sa sortie. Pour la changer de côté : touche cette pièce, puis « Tourner ».');
         return null;
       }
       this.select([]);
-      return { kind: 'trace', path: startPath(exit, piece.dir), aim: exit, nudge: piece.dir };
+      return { kind: 'trace', path: startPath(exit, piece.dir), aim: exit, nudge: piece.dir, source: piece };
     }
     const cell = floorCell(this.start);
     if (!isFloor(room, cell)) return null;
     this.select([]);
-    return { kind: 'trace', path: startPath(cell, null), aim: cell, nudge: 1 };
+    return { kind: 'trace', path: startPath(cell, null), aim: cell, nudge: 1, source: null };
   }
 
   private moving(originals: Piece[]): Gesture {
@@ -304,6 +314,11 @@ export class RoomEditor {
     const stays = Math.abs(point.x - aim.x - 0.5) < CELL_HOLD && Math.abs(point.y - aim.y - 0.5) < CELL_HOLD;
     if (stays) return;
     gesture.aim = floorCell(point);
+    if (gesture.source && cellsOf(gesture.source).some((cell) => sameCell(cell, gesture.aim))) {
+      // Still over the machine the line comes out of: never led around back into it.
+      gesture.path = { ...gesture.path, cells: gesture.path.cells.slice(0, 1), end: null };
+      return;
+    }
     const hadEnd = gesture.path.end !== null;
     gesture.path = extendPath(this.host.room, this.pieces, gesture.path, gesture.aim);
     // A tick in the fingertips when the line reaches a machine or a hatch.
@@ -400,7 +415,7 @@ export class RoomEditor {
       }
     }
     if (!best) {
-      this.host.toast('Plus de place libre dans la salle.');
+      this.host.toast('Aucune place libre pour cette pièce.');
       return;
     }
     this.commit(withPieces(this.pieces, [best]));

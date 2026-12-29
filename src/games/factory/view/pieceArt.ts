@@ -1,8 +1,8 @@
 import type { ItemId } from '../data/items';
-import { BELT_STEPS, MACHINES, type MachineId } from '../data/machines';
+import { BELT_STEPS, type MachineId } from '../data/machines';
 import type { Room } from '../data/rooms';
-import { MOVES, exitCell, isFloor, isMachine, opposite, type Direction, type Piece } from '../logic/layout';
-import type { CarriedItem, MachineStatus } from '../logic/simulation';
+import { MOVES, exitCell, isFloor, isMachine, opposite, recipeOf, type Direction, type Piece } from '../logic/layout';
+import type { CarriedItem, PieceStatus } from '../logic/simulation';
 
 // Everything drawn in a room, on a canvas whose unit is one cell. Vector shapes only, no image file.
 
@@ -17,6 +17,9 @@ const WAY_OUT = '#6ee7a0';
 const MACHINE_COLORS: Record<MachineId, { body: string; dark: string; light: string }> = {
   drill: { body: '#d98a3d', dark: '#8f5522', light: '#f3b26b' },
   smelter: { body: '#a8505e', dark: '#69303c', light: '#cf7a86' },
+  press: { body: '#4f7fc4', dark: '#2c4c80', light: '#86aee6' },
+  drawer: { body: '#8761b8', dark: '#513678', light: '#b394dc' },
+  assembler: { body: '#3a9a8d', dark: '#1f5f57', light: '#74cbbf' },
 };
 
 function box(ctx: Ctx, x: number, y: number, w: number, h: number, r: number, fill: string): void {
@@ -64,8 +67,17 @@ export function drawRoom(ctx: Ctx, room: Room): void {
 
 /** `enters` holds the ways the items come in: a belt fed from one side only is drawn as a bend. */
 export function drawBelt(ctx: Ctx, piece: Piece, enters: Direction[], time: number): void {
-  const bend = enters.length === 1 && enters[0] !== piece.dir ? enters[0] : null;
-  const start = bend ?? piece.dir;
+  drawBeltBody(ctx, piece, enters);
+  drawBeltArrows(ctx, piece, enters, time);
+}
+
+/** The way a belt's items mostly come in: another than its own direction makes it a bend. */
+function startOf(piece: Piece, enters: Direction[]): Direction {
+  return enters.length === 1 ? enters[0] : piece.dir;
+}
+
+export function drawBeltBody(ctx: Ctx, piece: Piece, enters: Direction[]): void {
+  const start = startOf(piece, enters);
   const cx = piece.x + 0.5;
   const cy = piece.y + 0.5;
   const ways = new Set<Direction>([piece.dir, opposite(start), ...enters.map(opposite)]);
@@ -80,9 +92,13 @@ export function drawBelt(ctx: Ctx, piece: Piece, enters: Direction[], time: numb
       ctx.lineTo(cx + MOVES[way][0] * 0.5, cy + MOVES[way][1] * 0.5);
     }
     ctx.stroke();
-    if (bend !== null || ways.size > 2) box(ctx, cx - width / 2, cy - width / 2, width, width, 0.1, color);
+    if (start !== piece.dir || ways.size > 2) box(ctx, cx - width / 2, cy - width / 2, width, width, 0.1, color);
   }
-  // Two chevrons run along the belt at the speed of the items.
+}
+
+/** Two chevrons run along the belt at the speed of the items. */
+export function drawBeltArrows(ctx: Ctx, piece: Piece, enters: Direction[], time: number): void {
+  const start = startOf(piece, enters);
   ctx.strokeStyle = '#58c7d6';
   ctx.lineWidth = 0.07;
   ctx.lineCap = 'round';
@@ -107,9 +123,34 @@ function pointOnBelt(piece: Piece, from: Direction, share: number): { x: number;
   return { x: piece.x + 0.5 + dx * (share - 0.5), y: piece.y + 0.5 + dy * (share - 0.5) };
 }
 
+/** Two belts one over the other. */
+export function drawCrossing(ctx: Ctx, piece: Piece, time: number): void {
+  drawBelt(ctx, { ...piece, dir: 2 }, [], time);
+  box(ctx, piece.x, piece.y + 0.06, 1, 0.88, 0, 'rgb(0 0 0 / 0.35)');
+  drawBelt(ctx, { ...piece, dir: 1 }, [], time);
+}
+
+/** The belts of a splitter, drawn under its items; its dome comes after them. */
+export function drawSplitterBase(ctx: Ctx, piece: Piece, time: number): void {
+  const left = ((piece.dir + 3) % 4) as Direction;
+  drawBelt(ctx, piece, [piece.dir, left, opposite(left)], time);
+}
+
+export function drawSplitterDome(ctx: Ctx, piece: Piece): void {
+  const cx = piece.x + 0.5;
+  const cy = piece.y + 0.5;
+  disc(ctx, cx, cy, 0.36, '#0e1526');
+  disc(ctx, cx, cy, 0.31, '#d9b44a');
+  for (const turn of [0, 1, 3]) {
+    turned(ctx, cx, cy, ((piece.dir + turn) % 4) as Direction, () => polygon(ctx, [[0.1, -0.09], [0.25, 0], [0.1, 0.09]], '#3a2c08'));
+  }
+}
+
 /** `ahead` is the part of the next step already elapsed, so items glide between two steps. */
 export function drawCarried(ctx: Ctx, piece: Piece, carried: CarriedItem, ahead: number): void {
-  const at = pointOnBelt(piece, carried.from, Math.min(1, (carried.progress + ahead) / BELT_STEPS));
+  // Straight through a crossing, whatever its own direction.
+  const way = piece.type === 'crossing' ? { ...piece, dir: carried.from } : piece;
+  const at = pointOnBelt(way, carried.from, Math.min(1, (carried.progress + ahead) / BELT_STEPS));
   drawItem(ctx, carried.item, at.x, at.y, 0.46);
 }
 
@@ -120,18 +161,68 @@ export function drawItem(ctx: Ctx, item: ItemId, x: number, y: number, size: num
   ctx.lineJoin = 'round';
   ctx.lineWidth = 0.09;
   ctx.strokeStyle = '#0b1120';
-  if (item === 'ferrite') {
-    polygon(ctx, [[-0.45, 0.1], [-0.28, -0.36], [0.12, -0.45], [0.46, -0.1], [0.36, 0.34], [-0.15, 0.45]], '#b4633f');
-    ctx.stroke();
-    polygon(ctx, [[-0.28, -0.3], [0.1, -0.38], [0.02, -0.02], [-0.36, 0.08]], '#e39a6a');
-    polygon(ctx, [[0.1, 0.05], [0.34, -0.06], [0.28, 0.27]], '#7f3f28');
-  } else {
-    polygon(ctx, [[-0.5, 0.32], [-0.3, -0.3], [0.3, -0.3], [0.5, 0.32]], '#b9c6da');
-    ctx.stroke();
-    polygon(ctx, [[-0.24, -0.22], [0.24, -0.22], [0.3, 0], [-0.3, 0]], '#eef4ff');
-  }
+  ITEM_ART[item](ctx);
   ctx.restore();
 }
+
+function ore(ctx: Ctx, body: string, light: string, dark: string): void {
+  polygon(ctx, [[-0.45, 0.1], [-0.28, -0.36], [0.12, -0.45], [0.46, -0.1], [0.36, 0.34], [-0.15, 0.45]], body);
+  ctx.stroke();
+  polygon(ctx, [[-0.28, -0.3], [0.1, -0.38], [0.02, -0.02], [-0.36, 0.08]], light);
+  polygon(ctx, [[0.1, 0.05], [0.34, -0.06], [0.28, 0.27]], dark);
+}
+
+function ingot(ctx: Ctx, body: string, light: string): void {
+  polygon(ctx, [[-0.5, 0.32], [-0.3, -0.3], [0.3, -0.3], [0.5, 0.32]], body);
+  ctx.stroke();
+  polygon(ctx, [[-0.24, -0.22], [0.24, -0.22], [0.3, 0], [-0.3, 0]], light);
+}
+
+/** Each in a square of side 1 around the origin, the outline colour already set. */
+const ITEM_ART: Record<ItemId, (ctx: Ctx) => void> = {
+  ferrite: (ctx) => ore(ctx, '#b4633f', '#e39a6a', '#7f3f28'),
+  ferriteIngot: (ctx) => ingot(ctx, '#b9c6da', '#eef4ff'),
+  cuprine: (ctx) => ore(ctx, '#2f9e94', '#7fe0cf', '#1b645f'),
+  cuprineIngot: (ctx) => ingot(ctx, '#e08a3c', '#ffc98d'),
+  plate: (ctx) => {
+    box(ctx, -0.42, -0.42, 0.84, 0.84, 0.1, '#8fa3c4');
+    ctx.stroke();
+    polygon(ctx, [[-0.36, -0.36], [0.2, -0.36], [-0.36, 0.2]], '#bccbe3');
+    for (const [x, y] of [[-0.27, -0.27], [0.27, -0.27], [-0.27, 0.27], [0.27, 0.27]]) disc(ctx, x, y, 0.07, '#40506f');
+  },
+  wire: (ctx) => {
+    box(ctx, -0.44, -0.34, 0.88, 0.68, 0.3, '#e08a3c');
+    ctx.stroke();
+    ctx.strokeStyle = '#8f4d17';
+    ctx.lineWidth = 0.08;
+    for (const x of [-0.2, 0, 0.2]) {
+      ctx.beginPath();
+      ctx.moveTo(x - 0.05, -0.3);
+      ctx.lineTo(x + 0.05, 0.3);
+      ctx.stroke();
+    }
+  },
+  rod: (ctx) => {
+    ctx.rotate(-0.7);
+    for (const y of [-0.24, 0.06]) {
+      box(ctx, -0.5, y, 1, 0.2, 0.09, '#cfd9ea');
+      ctx.stroke();
+    }
+  },
+  circuit: (ctx) => {
+    box(ctx, -0.44, -0.36, 0.88, 0.72, 0.08, '#2f9e5b');
+    ctx.stroke();
+    box(ctx, -0.17, -0.16, 0.34, 0.32, 0.04, '#10271a');
+    for (const [x, y] of [[-0.32, -0.23], [-0.32, 0.17], [0.27, -0.23], [0.27, 0.17]]) box(ctx, x, y, 0.08, 0.08, 0.02, '#ffe08a');
+  },
+  motor: (ctx) => {
+    box(ctx, 0.2, -0.09, 0.32, 0.18, 0.03, '#dfe7f5');
+    ctx.stroke();
+    box(ctx, -0.48, -0.35, 0.74, 0.7, 0.12, '#f0c33c');
+    ctx.stroke();
+    for (const x of [-0.32, -0.14, 0.04]) box(ctx, x, -0.25, 0.08, 0.5, 0.03, '#9a7410');
+  },
+};
 
 function polygon(ctx: Ctx, points: [number, number][], fill: string): void {
   ctx.fillStyle = fill;
@@ -142,17 +233,32 @@ function polygon(ctx: Ctx, points: [number, number][], fill: string): void {
 }
 
 /** A machine: `spin` turns while it works, `progress` fills the ring around its heart. */
-export function drawMachine(ctx: Ctx, piece: Piece, status: MachineStatus | null, progress: number, spin: number): void {
+export function drawMachine(ctx: Ctx, piece: Piece, status: PieceStatus | null, progress: number, spin: number): void {
+  drawMachineBody(ctx, piece);
+  drawMachineHeart(ctx, piece, status, progress, spin);
+}
+
+/** All that does not move: the case, the ways in and the way out. */
+export function drawMachineBody(ctx: Ctx, piece: Piece): void {
   if (!isMachine(piece.type)) return;
   const colors = MACHINE_COLORS[piece.type];
   const { x, y } = piece;
   const cx = x + 1;
   const cy = y + 1;
-  const active = status?.kind === 'active';
   box(ctx, x + 0.06, y + 0.1, 1.88, 1.86, 0.26, 'rgb(0 0 0 / 0.4)');
   box(ctx, x + 0.06, y + 0.06, 1.88, 1.84, 0.26, colors.dark);
   box(ctx, x + 0.12, y + 0.1, 1.76, 1.68, 0.22, colors.body);
   disc(ctx, cx, cy, 0.62, colors.dark);
+  if (Object.keys(recipeOf(piece)?.inputs ?? {}).length > 0) drawWaysIn(ctx, piece);
+  drawExit(ctx, piece);
+}
+
+export function drawMachineHeart(ctx: Ctx, piece: Piece, status: PieceStatus | null, progress: number, spin: number): void {
+  if (!isMachine(piece.type)) return;
+  const colors = MACHINE_COLORS[piece.type];
+  const cx = piece.x + 1;
+  const cy = piece.y + 1;
+  const active = status?.kind === 'active';
   if (piece.type === 'drill') {
     disc(ctx, cx, cy, 0.54, '#1b2338');
     ctx.save();
@@ -165,7 +271,7 @@ export function drawMachine(ctx: Ctx, piece: Piece, status: MachineStatus | null
     }
     ctx.restore();
     disc(ctx, cx, cy, 0.15, colors.light);
-  } else {
+  } else if (piece.type === 'smelter') {
     const heat = active ? 0.75 + 0.25 * Math.sin(spin * 1.3) : 0;
     disc(ctx, cx, cy, 0.52, '#24121b');
     ctx.globalAlpha = heat;
@@ -173,7 +279,7 @@ export function drawMachine(ctx: Ctx, piece: Piece, status: MachineStatus | null
     disc(ctx, cx, cy + 0.06, 0.32, '#ffd27a');
     ctx.globalAlpha = 1;
     for (const bar of [-0.22, 0, 0.22]) box(ctx, cx + bar - 0.035, cy - 0.47, 0.07, 0.94, 0.03, '#1c0f17');
-  }
+  } else drawHeart(ctx, piece.type, cx, cy, active ? spin : 0);
   if (progress > 0) {
     ctx.strokeStyle = LIGHTS.active;
     ctx.lineWidth = 0.08;
@@ -182,13 +288,59 @@ export function drawMachine(ctx: Ctx, piece: Piece, status: MachineStatus | null
     ctx.arc(cx, cy, 0.58, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
     ctx.stroke();
   }
-  if (Object.keys(MACHINES[piece.type].recipe.inputs).length > 0) drawWaysIn(ctx, piece);
-  drawExit(ctx, piece);
+}
+
+/** The moving part in the middle of the press, the wire drawer and the assembler. */
+function drawHeart(ctx: Ctx, type: MachineId, cx: number, cy: number, spin: number): void {
+  disc(ctx, cx, cy, 0.54, '#161e33');
+  if (type === 'press') {
+    // Two jaws closing on a plate.
+    const gap = 0.1 + 0.1 * (1 + Math.cos(spin));
+    box(ctx, cx - 0.3, cy - gap - 0.2, 0.6, 0.2, 0.04, '#c5d0e4');
+    box(ctx, cx - 0.3, cy + gap, 0.6, 0.2, 0.04, '#8492b0');
+    box(ctx, cx - 0.24, cy - 0.04, 0.48, 0.08, 0.02, '#ffc857');
+  } else if (type === 'drawer') {
+    // A reel, its thread wound around.
+    disc(ctx, cx, cy, 0.4, '#e08a3c');
+    ctx.strokeStyle = '#8f4d17';
+    ctx.lineWidth = 0.05;
+    for (const radius of [0.32, 0.24]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(spin);
+    box(ctx, -0.38, -0.05, 0.76, 0.1, 0.04, '#e9dcf8');
+    ctx.restore();
+    disc(ctx, cx, cy, 0.14, '#e9dcf8');
+  } else {
+    // Two gears that mesh.
+    for (const [x, y, radius, way] of [[-0.16, 0.1, 0.27, 1], [0.21, -0.16, 0.2, -1.35]]) {
+      ctx.save();
+      ctx.translate(cx + x, cy + y);
+      ctx.rotate(spin * 0.5 * way);
+      for (let tooth = 0; tooth < 4; tooth++) {
+        ctx.rotate(Math.PI / 4);
+        box(ctx, -radius - 0.05, -0.05, radius * 2 + 0.1, 0.1, 0.02, way > 0 ? '#d5f3ee' : '#ffc857');
+      }
+      ctx.restore();
+      disc(ctx, cx + x, cy + y, radius * 0.8, way > 0 ? '#d5f3ee' : '#ffc857');
+      disc(ctx, cx + x, cy + y, radius * 0.35, '#161e33');
+    }
+  }
 }
 
 /** On the heart of a machine that stands idle, what is wrong: the item it lacks, or a bar when its exit is full. */
-export function drawStatus(ctx: Ctx, piece: Piece, status: MachineStatus): void {
+export function drawStatus(ctx: Ctx, piece: Piece, status: PieceStatus): void {
   if (status.kind === 'active') return;
+  if (!isMachine(piece.type)) {
+    // A hatch whose hold is full.
+    disc(ctx, piece.x + 0.8, piece.y + 0.2, 0.22, '#0e1526');
+    disc(ctx, piece.x + 0.8, piece.y + 0.2, 0.17, LIGHTS.blocked);
+    return;
+  }
   const x = piece.x + 1;
   const y = piece.y + 1;
   disc(ctx, x, y, 0.5, '#0e1526');
@@ -214,8 +366,9 @@ function drawWaysIn(ctx: Ctx, piece: Piece): void {
 
 /** Words beside the chosen machine: what goes in at the back, what comes out in front. */
 export function drawWayLabels(ctx: Ctx, room: Room, piece: Piece): void {
-  if (!isMachine(piece.type)) return;
-  const { inputs, output } = MACHINES[piece.type].recipe;
+  const recipe = recipeOf(piece);
+  if (!recipe) return;
+  const { inputs, output } = recipe;
   const [dx, dy] = MOVES[piece.dir];
   const exit = exitCell(piece);
   drawTag(ctx, room, 'Sortie', [output], exit.x + 0.5 + dx * 0.75, exit.y + 0.5 + dy * 0.35, WAY_OUT);
@@ -242,11 +395,14 @@ function drawTag(ctx: Ctx, room: Room, text: string, items: ItemId[], x: number,
 function drawExit(ctx: Ctx, piece: Piece): void {
   const exit = exitCell(piece);
   const [dx, dy] = MOVES[piece.dir];
-  turned(ctx, exit.x + 0.5 - dx * 0.5, exit.y + 0.5 - dy * 0.5, piece.dir, () => {
+  const x = exit.x + 0.5 - dx * 0.5;
+  const y = exit.y + 0.5 - dy * 0.5;
+  turned(ctx, x, y, piece.dir, () => {
     polygon(ctx, [[-0.34, -0.4], [0.04, -0.4], [0.34, 0], [0.04, 0.4], [-0.34, 0.4]], '#0e1526');
     polygon(ctx, [[-0.27, -0.32], [0, -0.32], [0.24, 0], [0, 0.32], [-0.27, 0.32]], WAY_OUT);
-    polygon(ctx, [[-0.14, -0.17], [0.08, 0], [-0.14, 0.17]], '#0e1526');
   });
+  const recipe = recipeOf(piece);
+  if (recipe) drawItem(ctx, recipe.output, x - dx * 0.06, y - dy * 0.06, 0.34);
 }
 
 /** A hatch is a door in the hull: its frame hugs the sides of the room. */
