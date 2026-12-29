@@ -1,14 +1,14 @@
 import { el } from '../../dom';
 import { STANDS, STAND_IDS, type StandId } from './config';
-import { robotCapacity, robotStockValue, type FairState } from './logic/state';
+import type { FairState, RobotWork } from './logic/state';
 import { GHOST_SVG, ROBOT_SVG, symbolSvg } from './symbols';
 
 // -----------------------------------------------
 // THE FAIR SEEN FROM ABOVE: the waste ground filling up with stands
 // -----------------------------------------------
-// One plot per stand: bare ground until the stand opens, then the stand itself. The robot works at its stand with
-// a bubble that shows what it earned: touching the bubble collects it. The golden gauge runs along the bottom once
-// there is a robot to fill it.
+// One plot per stand: bare ground until the stand opens, then the stand itself. The robot works at its stand while
+// the game is played; a bubble pops up with each ticket it scratches. The golden gauge runs along the bottom once
+// the first ticket has been scratched (every ticket fills it).
 
 interface BoothLook {
   roof: string;
@@ -24,16 +24,17 @@ const LOOKS: Record<StandId, BoothLook> = {
 
 export interface SceneParts {
   scene: HTMLElement;
-  /** Updates what moves while the page is open: the robot's bubble and stock, the gauge. */
+  /** Updates the golden gauge. */
   update: (state: FairState) => void;
+  /** The robot's bubble: what its last ticket gave, or that it waits for confettis. */
+  robotSays: (work: RobotWork) => void;
 }
 
-export function fairScene(state: FairState, onCollect: () => void): SceneParts {
+export function fairScene(state: FairState): SceneParts {
   const plots = el('div', { class: 'fair-plots' });
   const robot = state.season.robot;
-  const stockBar = el('span', { class: 'fair-stock-fill' });
-  const bubble = el('button', { class: 'fair-bubble', type: 'button', 'aria-label': 'Encaisser les gains du robot' });
-  bubble.addEventListener('click', onCollect);
+  const bubble = el('span', { class: 'fair-bubble', 'aria-live': 'polite' });
+  bubble.hidden = true;
   for (const id of STAND_IDS) {
     const open = state.season.stands.includes(id);
     const plot = el('div', { class: `fair-plot${open ? ' is-open' : ''}` });
@@ -45,34 +46,46 @@ export function fairScene(state: FairState, onCollect: () => void): SceneParts {
     if (robot && robot.stand === id) {
       const bot = el('div', { class: 'fair-robot', 'aria-hidden': 'true' });
       bot.innerHTML = ROBOT_SVG;
-      plot.append(bot, bubble, el('span', { class: 'fair-stock' }, stockBar));
+      plot.append(bot, bubble);
     }
     plots.append(plot);
   }
   const scene = el('div', { class: 'fair-scene' }, plots);
   const gaugeFill = el('span', { class: 'fair-gauge-fill' });
-  if (robot) {
+  if (state.stats.handTickets > 0 || robot) {
     const ticketMark = el('span', { class: 'fair-gauge-ticket', 'aria-hidden': 'true', text: 'DORÉ' });
     scene.append(el('div', { class: 'fair-gauge', 'aria-label': 'Jauge du prochain ticket doré' }, gaugeFill, ticketMark));
     scene.classList.add('has-gauge');
   }
+  let bubbleTimer = 0;
   const update = (current: FairState): void => {
-    const season = current.season;
-    if (!season.robot) return;
-    const capacity = robotCapacity(current);
-    const share = Math.min(1, season.robot.stock / capacity);
-    stockBar.style.transform = `scaleX(${share})`;
-    const full = share >= 0.999;
-    stockBar.classList.toggle('is-full', full);
-    gaugeFill.style.transform = `scaleX(${season.gauge})`;
-    const tickets = Math.floor(season.robot.stock);
-    const value = robotStockValue(current);
-    bubble.hidden = tickets === 0;
-    bubble.textContent = `+${value.toLocaleString('fr-FR')}`;
-    bubble.classList.toggle('is-full', full);
+    gaugeFill.style.transform = `scaleX(${current.season.gauge})`;
+  };
+  const robotSays = (work: RobotWork): void => {
+    const last = work.tickets[work.tickets.length - 1];
+    if (!last && !work.waiting) return;
+    bubble.hidden = false;
+    bubble.className = 'fair-bubble';
+    if (!last) {
+      bubble.textContent = '…';
+      bubble.classList.add('is-waiting');
+    } else if (last.stolen > 0) {
+      bubble.textContent = `−${last.stolen.toLocaleString('fr-FR')}`;
+      bubble.classList.add('is-bad');
+    } else if (last.thrown) {
+      bubble.textContent = 'jeté';
+    } else {
+      bubble.textContent = last.payout > 0 ? `+${last.payout.toLocaleString('fr-FR')}` : '0';
+      if (last.payout > STANDS[last.stand].ticketPrice) bubble.classList.add('is-good');
+    }
+    // Restart the pop animation for each ticket.
+    void bubble.offsetWidth;
+    bubble.classList.add('is-pop');
+    window.clearTimeout(bubbleTimer);
+    if (!work.waiting) bubbleTimer = window.setTimeout(() => (bubble.hidden = true), 1600);
   };
   update(state);
-  return { scene, update };
+  return { scene, update, robotSays };
 }
 
 export function shortName(id: StandId): string {

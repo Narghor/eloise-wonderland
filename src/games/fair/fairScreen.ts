@@ -4,31 +4,33 @@ import { muteButton } from '../casino/fx';
 import { isPlayerAway } from '../../wakeLock';
 import { CURRENCY, GAME_TITLE, NEW_VISIT_AFTER_MS, SEASON, STANDS, UPGRADE_IDS, type StandId } from './config';
 import {
-  addJournal, advance, buyRobot, buyTalent, buyTicket, buyUpgrade, canEndSeason, cashTrain, collectRobot, discover, endSeason, freeTicketOffered,
-  hasSeen, markSeen, moveRobot, newFair, openStand, payCurrent, scraperRadius, startGolden, starsFor, takeFreeTicket, type FairState, type JournalEntry,
+  addJournal, buyRobot, buyTalent, buyTicket, buyUpgrade, canEndSeason, cashTrain, cheapestTicket, discover, endSeason, hasSeen, markSeen,
+  moveRobot, newFair, openStand, payCurrent, robotWork, scraperRadius, springTrap, startGolden, starsFor, sweepPile, throwCurrent,
+  type FairState, type JournalEntry, type RobotWork,
 } from './logic/state';
+import type { Ticket } from './logic/tickets';
 import { isOver } from './logic/tickets';
 import { loadFair, saveFair } from './save';
 import { fairScene, shortName } from './fairScene';
 import { affordableCount, openSeasonEnd, openSettings, openShop, openTalents } from './fairPanels';
 import { TicketView } from './ticketView';
+import { SweepView } from './sweepView';
 import { Flakes } from './flakes';
-import { playBuy, playCollect, playGolden, stopScratchNoise, wakeSound } from './sound';
+import { BROOM_SVG } from './symbols';
+import { playBuy, playGolden, stopScratchNoise, wakeSound } from './sound';
 
 // -----------------------------------------------
 // THE FAIR, STEP 2: a mini season
 // -----------------------------------------------
-// One screen with two faces: the fair (golden tickets first, then the robot, the stands, the upgrades and the
-// season) and the ticket being scratched. Every action goes through `act`, which saves at once.
+// One screen with three faces: the fair (its stands, the row of tickets, the shop), the ticket being scratched,
+// and the broom. Nothing happens while the game is closed: the robot works only during the time really played.
+// Every action saves at once.
 
 const BULB_COUNT = 13;
 const TICK_MS = 1000;
 
-/** Development only: hours added to the clock by the test buttons (never moves in a published build). */
-let devOffsetMs = 0;
-
 function now(): number {
-  return Date.now() + devOffsetMs;
+  return Date.now();
 }
 
 export function renderFair(root: HTMLElement): () => void {
@@ -45,7 +47,9 @@ class FairGame {
   private readonly settingsButton = el('button', { class: 'fair-icon-button', type: 'button', 'aria-label': 'Réglages', text: '⚙' });
   private readonly flakes: Flakes;
   private ticketView: TicketView | null = null;
+  private sweepView: SweepView | null = null;
   private sceneUpdate: ((state: FairState) => void) | null = null;
+  private robotSays: ((work: RobotWork) => void) | null = null;
   private tickTimer = 0;
   private toastTimer = 0;
   private hiddenAt = 0;
@@ -73,7 +77,6 @@ class FairGame {
     window.addEventListener('pagehide', this.onPageHide);
     window.addEventListener('storage', this.onStorage);
 
-    advance(this.state, time, Math.random);
     this.save();
     if (loaded?.fromBackup) this.toast('Ta partie a été reprise depuis sa copie de secours.');
     if (this.state.current && !isOver(this.state.current)) this.showTicket();
@@ -87,6 +90,7 @@ class FairGame {
     window.clearInterval(this.tickTimer);
     window.clearTimeout(this.toastTimer);
     this.ticketView?.destroy();
+    this.sweepView?.destroy();
     this.flakes.destroy();
     stopScratchNoise();
     window.removeEventListener('resize', this.fitHeight);
@@ -114,29 +118,44 @@ class FairGame {
   /**
    * Adds the time since the last count to this visit's play time, when the page was in view and touched in the
    * last minutes (a phone left on the table does not play). A long gap (timers paused) counts nothing.
+   * Returns the milliseconds counted.
    */
-  private countPlay(): void {
+  private countPlay(): number {
     const time = performance.now();
     const elapsed = time - this.countedAt;
     this.countedAt = time;
-    if (document.hidden || isPlayerAway(time) || elapsed <= 0 || elapsed > 10_000 || !this.visit) return;
+    if (document.hidden || isPlayerAway(time) || elapsed <= 0 || elapsed > 10_000) return 0;
     const ms = Math.round(elapsed);
-    this.visit.playMs = (this.visit.playMs ?? 0) + ms;
+    if (this.visit) this.visit.playMs = (this.visit.playMs ?? 0) + ms;
     this.state.stats.playMs += ms;
+    return ms;
   }
 
+  /** Every second of real play: the robot works, the gauge moves. */
   private tick(): void {
-    this.countPlay();
-    const won = advance(this.state, now(), Math.random);
-    if (won.length > 0) {
-      // A golden ticket is drawn when won: saved at once, so reloading cannot draw it again.
+    const played = this.countPlay();
+    const work = robotWork(this.state, played / 1000, Math.random);
+    if (work.tickets.length > 0) {
       this.save();
-      playGolden();
-      this.toast(won.length > 1 ? `${won.length} tickets dorés !` : 'Un ticket doré !');
-      if (this.body.dataset.view === 'fair') this.showFair();
-      return;
+      this.refreshBalance();
     }
-    this.sceneUpdate?.(this.state);
+    this.robotSays?.(work);
+    if (work.golden.length > 0) this.goldenWon(work.golden);
+    else this.sceneUpdate?.(this.state);
+  }
+
+  /** Golden tickets come from the gauge: drawn at once and saved, so reloading cannot draw them again. */
+  private goldenWon(tickets: Ticket[]): void {
+    if (tickets.length === 0) return;
+    this.save();
+    playGolden();
+    if (markSeen(this.state, 'tip:golden')) {
+      this.save();
+      this.toast('Un ticket doré ! Chaque ticket gratté remplit la jauge. Il paie 4 fois plus, à gratter toi-même.', 6500);
+    } else {
+      this.toast(tickets.length > 1 ? `${tickets.length} tickets dorés !` : 'Un ticket doré !');
+    }
+    if (this.body.dataset.view === 'fair') this.showFair();
   }
 
   private readonly onVisibility = (): void => {
@@ -195,23 +214,27 @@ class FairGame {
     const scroll = this.body.dataset.view === 'fair' ? this.body.scrollTop : 0;
     this.ticketView?.destroy();
     this.ticketView = null;
+    this.sweepView?.destroy();
+    this.sweepView = null;
     // A ticket over but not paid (the page closed during its last fade) is paid now.
     if (s.current && isOver(s.current)) {
-      const paid = payCurrent(s);
+      const paid = payCurrent(s, Math.random);
       if (paid) {
         this.save();
-        this.toast(paid.payout > 0 ? `Ton dernier ticket : +${paid.payout} ${CURRENCY}` : 'Ton dernier ticket était perdant.');
+        this.toast(paid.payout > 0 ? `Ton dernier ticket : +${paid.payout} ${CURRENCY}` : 'Ton dernier ticket n’a rien rapporté.');
       }
     }
     if (discover(s).length > 0) this.save();
     this.refreshBalance();
-    const { scene, update } = fairScene(s, () => this.collect());
+    const { scene, update, robotSays } = fairScene(s);
     this.sceneUpdate = update;
+    this.robotSays = robotSays;
     this.body.dataset.view = 'fair';
     this.body.replaceChildren(
       scene,
       ...this.seasonBar(),
       this.ticketsSection(),
+      ...this.broomButton(),
       ...this.shopButton(),
       ...(import.meta.env.DEV ? [this.devBar()] : []),
     );
@@ -224,24 +247,14 @@ class FairGame {
     const s = this.state;
     if (s.season.robot && markSeen(s, 'tip:robot')) {
       this.save();
-      this.toast('Ton robot gratte des tickets pour toi, même jeu fermé. Touche sa bulle pour encaisser.', 6000);
-    } else if (s.golden.length > 0 && markSeen(s, 'tip:golden')) {
+      this.toast('Ton robot gratte des tickets à côté de toi pendant que tu joues, avec tes confettis.', 6000);
+    } else if (hasSeen(s, 'broom') && markSeen(s, 'tip:broom')) {
       this.save();
-      this.toast('Un ticket doré ! Il paie 4 fois plus, à gratter toi-même.', 6000);
+      this.toast('Plus de quoi acheter un ticket ? Prends le balai.', 5000);
     } else if (hasSeen(s, 'season') && markSeen(s, 'tip:season')) {
       this.save();
       this.toast('Tes trois stands sont ouverts : construis encore, puis termine la saison pour gagner des étoiles.', 7000);
     }
-  }
-
-  private collect(): void {
-    wakeSound();
-    const earned = collectRobot(this.state, Math.random);
-    if (earned <= 0) return;
-    playCollect();
-    this.save();
-    this.toast(`+${earned.toLocaleString('fr-FR')} ${CURRENCY} grattés par ton robot`);
-    this.showFair();
   }
 
   /** The row of tickets: golden ones first, the one under way, then one per open stand. */
@@ -263,27 +276,48 @@ class FairGame {
         }, s.current !== null),
       );
     }
-    const free = freeTicketOffered(s);
     for (const stand of s.season.stands) {
       const price = STANDS[stand].ticketPrice;
-      if (stand === 'trio' && free) {
-        cards.push(
-          ticketCard(stand, 'is-free', 'Offert', () => {
-            wakeSound();
-            if (takeFreeTicket(s, Math.random)) {
-              this.save();
-              this.showTicket();
-            }
-          }),
-        );
-        continue;
-      }
       cards.push(ticketCard(stand, '', price.toLocaleString('fr-FR'), () => this.buyAndScratch(stand), s.current !== null || s.coins < price));
     }
     const first = s.stats.handTickets === 0 && cards.length === 1;
     const title = first ? 'Gratte ton premier ticket !' : 'Choisis ton ticket';
     const row = el('div', { class: `fair-tickets${first ? ' is-first' : ''}` }, ...cards);
     return el('section', { class: 'fair-ticket-row' }, el('h2', { text: title }), row);
+  }
+
+  /** The broom, once the purse has run dry a first time; it lights up when no ticket can be bought. */
+  private broomButton(): HTMLElement[] {
+    const s = this.state;
+    if (!hasSeen(s, 'broom')) return [];
+    const broke = s.coins < cheapestTicket(s) && !s.current && s.golden.length === 0;
+    const icon = el('span', { class: 'fair-broom-icon', 'aria-hidden': 'true' });
+    icon.innerHTML = BROOM_SVG;
+    const button = el('button', { class: `fair-broom-button${broke ? ' is-lit' : ''}`, type: 'button' }, icon, 'Balayer');
+    button.addEventListener('click', () => this.showSweep());
+    return [el('div', { class: 'fair-shop-row' }, button)];
+  }
+
+  /** The broom's screen: piles of confettis to sweep into the bucket. */
+  private showSweep(): void {
+    wakeSound();
+    this.ticketView?.destroy();
+    this.ticketView = null;
+    this.sceneUpdate = null;
+    this.robotSays = null;
+    let swept = 0;
+    const count = el('p', { class: 'fair-result' }, 'Balaie les confettis vers le seau');
+    const back = el('button', { class: 'fair-button is-quiet', type: 'button', text: 'Retour à la fête' });
+    back.addEventListener('click', () => this.showFair());
+    this.sweepView = new SweepView(() => {
+      swept += sweepPile(this.state);
+      this.save();
+      this.refreshBalance();
+      count.replaceChildren(el('b', { text: `+${swept}` }), CURRENCY);
+    });
+    this.body.dataset.view = 'sweep';
+    this.body.replaceChildren(this.sweepView.element, count, el('div', { class: 'fair-actions' }, back));
+    this.body.scrollTop = 0;
   }
 
   /** The shop's button, once there is something in it; it lights up when something can be bought. */
@@ -299,11 +333,7 @@ class FairGame {
       wakeSound();
       openShop(s, {
         buyRobot: () => this.buy(() => buyRobot(s, bestStand(s), now())),
-        moveRobot: (stand) => {
-          const earned = moveRobot(s, stand, Math.random);
-          if (earned > 0) this.toast(`+${earned.toLocaleString('fr-FR')} ${CURRENCY} encaissés avant le départ du robot`);
-          this.buy(() => true);
-        },
+        moveRobot: (stand) => this.buy(() => moveRobot(s, stand)),
         openStand: (stand) => this.buy(() => openStand(s, stand, now())),
         buyUpgrade: (id) => this.buy(() => buyUpgrade(s, id)),
       });
@@ -390,9 +420,9 @@ class FairGame {
       });
       bar.append(b);
     };
-    button('+1 h', () => (devOffsetMs += 3_600_000));
-    button('+8 h', () => (devOffsetMs += 8 * 3_600_000));
     button('+1 000', () => (s.coins += 1000));
+    button('Tout dépenser', () => (s.coins = 0));
+    button('Jauge presque pleine', () => (s.season.gauge = 0.95));
     button('Saison finissable', () => {
       s.season.stands = ['trio', 'mult', 'train'];
       s.season.spent = Math.max(s.season.spent, SEASON.spentToEnd);
@@ -416,17 +446,23 @@ class FairGame {
     const ticket = s.current;
     if (!ticket) return this.showFair();
     this.ticketView?.destroy();
+    this.sweepView?.destroy();
+    this.sweepView = null;
     this.sceneUpdate = null;
+    this.robotSays = null;
     this.refreshBalance();
-    const result = el('p', { class: 'fair-result', 'aria-live': 'polite' }, 'Gratte le ticket avec ton doigt !');
+    const first = s.stats.handTickets === 0;
+    const result = el('p', { class: 'fair-result', 'aria-live': 'polite' }, first ? 'Gratte le ticket avec ton doigt !' : '');
     const back = el('button', { class: 'fair-button is-quiet', type: 'button', text: 'Retour à la fête' });
     back.addEventListener('click', () => this.showFair());
+    const toss = el('button', { class: 'fair-button is-throw', type: 'button', text: 'Jeter' });
+    toss.addEventListener('click', () => this.ticketView?.throwAway());
     const again = el('button', { class: 'fair-button', type: 'button' });
     again.hidden = true;
     const slot = el('div', { class: 'fair-ticket-slot' });
     const stage = el('div', { class: 'fair-stage' }, slot);
     this.body.dataset.view = 'ticket';
-    this.body.replaceChildren(stage, result, el('div', { class: 'fair-actions' }, back, again));
+    this.body.replaceChildren(stage, result, el('div', { class: 'fair-actions' }, back, toss, again));
     this.body.scrollTop = 0;
 
     this.ticketView = new TicketView(ticket, {
@@ -439,11 +475,28 @@ class FairGame {
         cashTrain(s);
         this.save();
       },
-      onOver: () => {
-        const paid = payCurrent(s);
+      onTrap: () => {
+        const stolen = springTrap(s);
         this.save();
         this.refreshBalance();
+        if (markSeen(s, 'tip:trap')) {
+          this.save();
+          this.toast('Un pickpocket ! Quand un bout de son chapeau sombre apparaît, jette le ticket avant de le découvrir.', 7000);
+        }
+        return stolen;
+      },
+      onThrow: () => {
+        throwCurrent(s);
+        this.save();
+      },
+      onDoomed: () => toss.classList.add('is-ready'),
+      onOver: () => {
+        const paid = payCurrent(s, Math.random);
+        this.save();
+        this.refreshBalance();
+        toss.hidden = true;
         this.offerNext(again, ticket.stand, ticket.golden);
+        if (paid) this.goldenWon(paid.golden);
         return paid;
       },
     });

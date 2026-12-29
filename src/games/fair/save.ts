@@ -1,7 +1,8 @@
 import { readGame, writeGame } from '../../save';
-import { SYMBOLS, STAND_IDS, TALENT_IDS, UPGRADE_IDS, type StandId, type SymbolId, type TalentId } from './config';
+import { GAINS_PER_LEVEL, SYMBOLS, STAND_IDS, TALENT_IDS, UPGRADE_IDS, type StandId, type TalentId } from './config';
 import { FAIR_VERSION, type FairState, type JournalEntry, type JournalKind, type Season } from './logic/state';
-import { cellCount, type Ticket, type TicketDraw, type Wagon } from './logic/tickets';
+import { cellCount, ticketAverage, type Lot, type Ticket, type TicketDraw, type Wagon } from './logic/tickets';
+import type { TrioCell } from './logic/trio';
 
 // -----------------------------------------------
 // THE 'fair' BLOCK OF THE SITE SAVE, ITS BACKUP, EXPORT AND IMPORT
@@ -9,6 +10,9 @@ import { cellCount, type Ticket, type TicketDraw, type Wagon } from './logic/tic
 // Read defensively: anything unknown or broken is dropped, never trusted. FAIR_VERSION goes up with each change of
 // shape, with its migration in `readFair`. Every save also writes a backup under its own key: if the site save is
 // lost or unreadable, the game comes back from it.
+//
+// Version 1 to 2: the robot no longer works while the game is closed. Its stock not yet collected is paid at its
+// average (the player keeps what it had earned), the night shift talent becomes the lynx eye, the last tick goes.
 
 const GAME_ID = 'fair';
 const BACKUP_KEY = 'mini-jeux.fair.backup';
@@ -110,14 +114,14 @@ export function readFair(raw: unknown): FairState | null {
   const version = data.version;
   if (!isCount(version) || version < 1 || version > FAIR_VERSION) return null;
   const season = readSeason(data.season);
-  if (!season || typeof data.createdAt !== 'number' || typeof data.lastTick !== 'number') return null;
+  if (!season || typeof data.createdAt !== 'number') return null;
   const stats = asRecord(data.stats);
   const current = readTicket(data.current);
+  const talentIds = asArray(data.talents).map((id) => (version < 2 && id === 'nightShift' ? 'lynx' : id));
   return {
     version: FAIR_VERSION,
     createdAt: data.createdAt,
-    lastTick: data.lastTick,
-    coins: count(data.coins),
+    coins: count(data.coins) + (version < 2 ? robotStockOfVersion1(asRecord(data.season)) : 0),
     season,
     golden: asArray(data.golden).flatMap((t) => {
       const ticket = readTicket(t);
@@ -126,7 +130,7 @@ export function readFair(raw: unknown): FairState | null {
     current,
     stars: count(data.stars),
     starsEarned: count(data.starsEarned),
-    talents: unique(asArray(data.talents).filter((id): id is TalentId => isOneOf(id, TALENT_IDS))),
+    talents: unique(talentIds.filter((id): id is TalentId => isOneOf(id, TALENT_IDS))),
     nextTicketId: Math.max(1, count(data.nextTicketId)),
     journal: asArray(data.journal).flatMap(readJournalEntry),
     stats: { handTickets: count(stats.handTickets), goldenTickets: count(stats.goldenTickets), bestWin: count(stats.bestWin), playMs: count(stats.playMs) },
@@ -143,9 +147,10 @@ function readSeason(raw: unknown): Season | null {
   const upgrades = { scraper: 0, luck: 0, gains: 0, robots: 0 };
   for (const id of UPGRADE_IDS) upgrades[id] = count(savedUpgrades[id]);
   const robotData = asRecord(data.robot);
+  // Version 1 had a stock instead of a progress: the robot stays, its ticket under way starts over.
   const robot =
-    isOneOf(robotData.stand, STAND_IDS) && stands.includes(robotData.stand) && isAmount(robotData.stock)
-      ? { stand: robotData.stand, stock: robotData.stock }
+    isOneOf(robotData.stand, STAND_IDS) && stands.includes(robotData.stand)
+      ? { stand: robotData.stand, progress: isAmount(robotData.progress) ? Math.min(1, robotData.progress) : 0 }
       : null;
   return {
     number: data.number,
@@ -176,10 +181,12 @@ function readTicket(raw: unknown): Ticket | null {
     times: typeof data.times === 'number' && data.times > 0 ? data.times : 1,
     draw,
     sparkAt: isCount(data.sparkAt) && data.sparkAt < cells ? data.sparkAt : null,
-    placed: Array.from({ length: cells }, (_, i) => (isOneOf(placed[i], SYMBOLS) ? placed[i] : null)),
+    placed: Array.from({ length: cells }, (_, i) => (isTrioCell(placed[i]) ? placed[i] : null)),
     opened: Array.from({ length: cells }, (_, i) => opened[i] === true),
     openedCount: 0,
     cashed: data.cashed === true,
+    thrown: data.thrown === true,
+    trapped: data.trapped === true,
   };
   ticket.openedCount = Math.min(cells, Math.max(count(data.openedCount), ticket.opened.filter(Boolean).length));
   return ticket;
@@ -188,13 +195,13 @@ function readTicket(raw: unknown): Ticket | null {
 function readDraw(stand: StandId, raw: unknown): TicketDraw | null {
   const data = asRecord(raw);
   if (stand === 'trio' && data.kind === 'trio') {
-    const symbols = asArray(data.symbols).filter((s): s is SymbolId => isOneOf(s, SYMBOLS));
+    const symbols = asArray(data.symbols).filter(isTrioCell);
     if (symbols.length !== cellCount('trio') || !isCount(data.payout)) return null;
     const winner = isOneOf(data.winner, SYMBOLS) ? data.winner : null;
     return { kind: 'trio', symbols, winner, payout: winner ? data.payout : 0, teases: data.teases === true };
   }
   if (stand === 'mult' && data.kind === 'mult') {
-    const lots = asArray(data.lots).filter(isCount);
+    const lots = asArray(data.lots).filter((lot): lot is Lot => lot === 'trap' || isCount(lot));
     if (lots.length !== cellCount('mult') - 1 || !isCount(data.multiplier) || !isCount(data.payout)) return null;
     return { kind: 'mult', lots, multiplier: data.multiplier, payout: data.payout };
   }
@@ -214,6 +221,20 @@ function readJournalEntry(raw: unknown): JournalEntry[] {
   const entry: JournalEntry = { t: data.t, kind: data.kind, text: data.text };
   if (isCount(data.playMs)) entry.playMs = data.playMs;
   return [entry];
+}
+
+/** Version 1: confettis of the robot's stock not yet collected, at the average of its stand. */
+function robotStockOfVersion1(season: Record<string, unknown>): number {
+  const robot = asRecord(season.robot);
+  if (!isOneOf(robot.stand, STAND_IDS) || !isAmount(robot.stock)) return 0;
+  const upgrades = asRecord(season.upgrades);
+  const luck = count(upgrades.luck);
+  const gainsTimes = 1 + GAINS_PER_LEVEL * count(upgrades.gains);
+  return Math.max(0, Math.round(Math.floor(robot.stock) * ticketAverage(robot.stand, luck).careful * gainsTimes));
+}
+
+function isTrioCell(value: unknown): value is TrioCell {
+  return value === 'trap' || isOneOf(value, SYMBOLS);
 }
 
 function unique<T>(list: T[]): T[] {

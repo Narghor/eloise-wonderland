@@ -103,3 +103,29 @@ export const UPGRADE_ICONS: Record<UpgradeId, string> = {
     '</svg>',
   robots: ROBOT_SVG,
 };
+
+/**
+ * The pickpocket hidden in some tickets: dark and striped on purpose, so that the first bit of him that shows
+ * under the foil stands out among the bright symbols of the fair.
+ */
+export const PICKPOCKET_SVG =
+  '<svg viewBox="0 0 48 48" aria-hidden="true">' +
+  '<path d="M9 44c1-9 7-14 15-14s14 5 15 14z" fill="#2b2238"/>' +
+  '<path d="M19 31l5 7 5-7" fill="#e5484d"/>' +
+  '<circle cx="24" cy="22" r="9.5" fill="#f2c9a0"/>' +
+  '<rect x="13.5" y="18.5" width="21" height="6" rx="3" fill="#1b1424"/>' +
+  '<circle cx="20" cy="21.5" r="1.6" fill="#fff"/><circle cx="28" cy="21.5" r="1.6" fill="#fff"/>' +
+  '<path d="M20 27.5c2.5 1.6 5.5 1.6 8 0" stroke="#7a4a2a" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+  '<rect x="11" y="12" width="26" height="4" rx="2" fill="#1b1424"/>' +
+  '<path d="M15 12V5h18v7z" fill="#1b1424"/>' +
+  '<path d="M15 8h18M15 10.5h18" stroke="#7b4fd0" stroke-width="1.4"/>' +
+  '</svg>';
+
+/** The broom of the chore. */
+export const BROOM_SVG =
+  '<svg viewBox="0 0 48 48" aria-hidden="true">' +
+  '<path d="M33 4L22 27" stroke="#b07a46" stroke-width="3.5" stroke-linecap="round"/>' +
+  '<path d="M14 26l12 5-4 13c-5-1-10-4-13-8z" fill="#f2c94c" stroke="#b7791f" stroke-width="2" stroke-linejoin="round"/>' +
+  '<path d="M13 33l9 4M11 37l9 3" stroke="#b7791f" stroke-width="1.5"/>' +
+  '<circle cx="36" cy="38" r="2.5" fill="#ff6b6b"/><circle cx="41" cy="33" r="2" fill="#5ee6c8"/><circle cx="39" cy="43" r="2" fill="#ffd166"/>' +
+  '</svg>';

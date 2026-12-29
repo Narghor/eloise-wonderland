@@ -2,11 +2,11 @@ import { el } from '../../dom';
 import { burst, countUp, rain, shake } from '../casino/fx';
 import { BIG_WIN_TIMES, CURRENCY, GOLDEN, GOOD_WIN_TIMES, SCRATCH, STANDS, TRIO } from './config';
 import type { PaidTicket } from './logic/state';
-import { isOver, trainState, type Ticket } from './logic/tickets';
+import { isOver, isTrapCell, trainState, visiblyLost, type Ticket } from './logic/tickets';
 import { lastCellDecides, placeSymbol, trioPrize } from './logic/trio';
 import { ScratchCover, type CellRect } from './scratch';
 import type { Flakes } from './flakes';
-import { GHOST_SVG, SYMBOL_NAMES, symbolSvg } from './symbols';
+import { GHOST_SVG, PICKPOCKET_SVG, SYMBOL_NAMES, symbolSvg } from './symbols';
 import { playCellPop, playGhost, playHeartbeat, playNoWin, playSpark, playWin, scratchNoise, stopScratchNoise } from './sound';
 
 // -----------------------------------------------
@@ -26,6 +26,12 @@ export interface TicketHost {
   onChange: () => void;
   /** The ghost train's "Encaisser" button. */
   onCash: () => void;
+  /** A pickpocket was fully uncovered: he steals (the screen takes the confettis and saves); returns what he took. */
+  onTrap: () => number;
+  /** The "Jeter" button was touched: the screen marks the ticket thrown and saves. */
+  onThrow: () => void;
+  /** What shows says the ticket can no longer pay: the screen lights its "Jeter" button. */
+  onDoomed: () => void;
   /** The ticket is over: pay it; null if the screen could not. */
   onOver: () => PaidTicket | null;
 }
@@ -44,6 +50,8 @@ export class TicketView {
   /** Trio: the last cell left decides the ticket. */
   private decisive = false;
   private finished = false;
+  /** What the pickpocket stole, when he was uncovered. */
+  private stolen = 0;
   private readonly timers: number[] = [];
   private stopCount: (() => void) | null = null;
 
@@ -110,6 +118,13 @@ export class TicketView {
     if (isOver(ticket)) this.timers.push(window.setTimeout(() => this.finish(), 300));
   }
 
+  /** The player throws the ticket away: it ends at once, paying nothing and losing nothing more. */
+  throwAway(): void {
+    if (this.finished || isOver(this.ticket)) return;
+    this.host.onThrow();
+    this.finish();
+  }
+
   destroy(): void {
     this.scratch.destroy();
     this.stopCount?.();
@@ -133,12 +148,17 @@ export class TicketView {
     const draw = this.ticket.draw;
     if (draw.kind === 'trio') {
       const symbol = this.ticket.placed[i];
-      if (symbol) {
+      if (symbol === 'trap') {
+        cell.innerHTML = PICKPOCKET_SVG;
+        cell.setAttribute('aria-label', 'pickpocket');
+      } else if (symbol) {
         cell.innerHTML = symbolSvg(symbol);
         cell.setAttribute('aria-label', SYMBOL_NAMES[symbol]);
       }
     } else if (draw.kind === 'mult') {
-      if (i < draw.lots.length) cell.append(el('span', { class: 'fair-lot', text: draw.lots[i].toLocaleString('fr-FR') }));
+      const lot = draw.lots[i];
+      if (lot === 'trap') cell.innerHTML = PICKPOCKET_SVG;
+      else if (i < draw.lots.length) cell.append(el('span', { class: 'fair-lot', text: lot.toLocaleString('fr-FR') }));
       else cell.append(el('span', { class: 'fair-medal', text: `×${draw.multiplier}` }));
     } else {
       const wagon = draw.wagons[i];
@@ -166,6 +186,14 @@ export class TicketView {
     if (untouched < 0) {
       for (const halo of this.halos) halo.classList.remove('is-decisive');
     }
+    this.checkDoomed();
+  }
+
+  /** A ticket that visibly cannot pay any more greys a little, and the screen lights its "Jeter" button. */
+  private checkDoomed(): void {
+    if (this.card.classList.contains('is-doomed') || !visiblyLost(this.ticket)) return;
+    this.card.classList.add('is-doomed');
+    this.host.onDoomed();
   }
 
   private onOpened(cell: number): void {
@@ -180,6 +208,12 @@ export class TicketView {
       playSpark();
     }
     const draw = ticket.draw;
+    if (isTrapCell(ticket, cell)) {
+      this.cells[cell].classList.add('is-ghost');
+      this.stolen = this.host.onTrap();
+      playGhost();
+      navigator.vibrate?.([30, 40, 160]);
+    }
     if (draw.kind === 'train' && draw.wagons[cell] === 'ghost') {
       playGhost();
       this.cells[cell].classList.add(trainState(draw, ticket.opened).chased === cell ? 'is-chased' : 'is-ghost');
@@ -219,6 +253,20 @@ export class TicketView {
     const result = this.host.result;
     const price = STANDS[ticket.stand].ticketPrice * (ticket.golden ? GOLDEN.payoutTimes : 1);
 
+    if (ticket.thrown) {
+      this.card.classList.add('is-lost');
+      this.card.append(el('div', { class: 'fair-stamp is-lost' }, el('span', { text: 'JETÉ' })));
+      result.replaceChildren('Ticket jeté.');
+      return;
+    }
+    if (ticket.trapped) {
+      this.card.classList.add('is-lost');
+      this.card.append(el('div', { class: 'fair-stamp is-robbed' }, el('span', { text: 'VOLÉ !' })));
+      result.replaceChildren(this.stolen > 0 ? `Le pickpocket t’a pris ${this.stolen.toLocaleString('fr-FR')} ${CURRENCY}…` : 'Le pickpocket est reparti les mains vides.');
+      shake(this.card, 2);
+      playNoWin();
+      return;
+    }
     if (paid.payout === 0) {
       const caught = draw.kind === 'train';
       this.card.classList.add('is-lost');
@@ -266,7 +314,10 @@ export class TicketView {
     for (let i = 0; i < this.cells.length; i++) {
       let wins = false;
       if (draw.kind === 'trio') wins = ticket.placed[i] === draw.winner;
-      if (draw.kind === 'mult') wins = i === draw.lots.length || draw.lots[i] > 0;
+      if (draw.kind === 'mult') {
+        const lot = draw.lots[i];
+        wins = i === draw.lots.length || (typeof lot === 'number' && lot > 0);
+      }
       if (draw.kind === 'train') wins = ticket.opened[i] && draw.wagons[i] !== 'ghost';
       if (wins) this.cells[i].classList.add('is-win');
     }

@@ -176,7 +176,7 @@ interface ShopItem {
 function shopItems(state: FairState, actions: ShopActions): ShopItem[] {
   const items: ShopItem[] = [];
   if (hasSeen(state, 'robot') && !state.season.robot) {
-    items.push({ icon: ROBOT_SVG, name: 'Robot', text: 'Gratte des tickets pour toi, même jeu fermé', price: ROBOT.price, buy: actions.buyRobot });
+    items.push({ icon: ROBOT_SVG, name: 'Robot', text: 'Gratte des tickets à côté de toi pendant que tu joues', price: ROBOT.price, buy: actions.buyRobot });
   }
   const next = nextStand(state);
   if (next && hasSeen(state, `stand:${next}`)) {

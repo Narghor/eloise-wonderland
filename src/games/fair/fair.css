@@ -1332,3 +1332,191 @@
     animation: none;
   }
 }
+
+/* ----------------------------------------------- */
+/* PICKPOCKETS, THROWING AWAY, THE BROOM           */
+/* ----------------------------------------------- */
+
+/* The robot's bubble: what its last ticket gave. */
+.fair-bubble {
+  pointer-events: none;
+}
+
+.fair-bubble.is-pop {
+  animation: fair-bubble 1.6s ease-out both;
+}
+
+.fair-bubble.is-good {
+  background: var(--fair-gold);
+}
+
+.fair-bubble.is-good::after {
+  border-top-color: var(--fair-gold);
+}
+
+.fair-bubble.is-bad {
+  background: #3b2a5c;
+  color: #ff9e9e;
+}
+
+.fair-bubble.is-bad::after {
+  border-top-color: #3b2a5c;
+}
+
+.fair-bubble.is-waiting {
+  animation: none;
+  opacity: 0.7;
+}
+
+@keyframes fair-bubble {
+  0% { transform: translateY(6px) scale(0.6); opacity: 0; }
+  15% { transform: translateY(0) scale(1.08); opacity: 1; }
+  25% { transform: scale(1); }
+  80% { opacity: 1; }
+  100% { transform: translateY(-10px); opacity: 0; }
+}
+
+/* A ticket that can no longer win: it dims a little, the "Jeter" button lights up. */
+.fair-ticket.is-doomed .fair-play {
+  filter: saturate(0.6) brightness(0.95);
+  transition: filter 0.4s;
+}
+
+.fair-button.is-throw {
+  background: rgb(255 255 255 / 0.14);
+  box-shadow: none;
+  color: #ffb3b3;
+}
+
+.fair-button.is-throw.is-ready {
+  background: linear-gradient(#ff8a8a, #e5484d);
+  box-shadow: 0 4px 0 #8c2a2e;
+  color: #fff;
+  animation: fair-ready 0.8s ease-in-out infinite alternate;
+}
+
+.fair-stamp.is-robbed span {
+  border-color: #2b2238;
+  background: rgb(43 34 56 / 0.92);
+  color: #ff9e9e;
+}
+
+.fair-broom-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 200px;
+  justify-content: center;
+  padding: 10px 22px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.1);
+  color: var(--fair-ink);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.fair-broom-button.is-lit {
+  background: linear-gradient(#ff9ecb, #e86aa6);
+  box-shadow: 0 4px 0 #8f2f5d, 0 0 16px rgb(255 158 203 / 0.5);
+  color: #3a0a22;
+  animation: fair-ready 0.8s ease-in-out infinite alternate;
+}
+
+.fair-broom-icon {
+  width: 26px;
+  height: 26px;
+}
+
+.fair-broom-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The ground to sweep, the piles and the bucket. */
+.fair-sweep {
+  position: relative;
+  flex: 1;
+  min-height: 300px;
+  margin-top: 6px;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 50% 120%, rgb(90 60 30 / 0.9), transparent 70%),
+    linear-gradient(#3b2618, #2a1a12);
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.06);
+  overflow: hidden;
+  touch-action: none;
+}
+
+.fair-pile {
+  --left: 1;
+  position: absolute;
+  width: 72px;
+  height: 72px;
+  margin: -36px 0 0 -36px;
+  transform: scale(var(--left));
+  transition: transform 0.12s, left 0.35s ease-in, top 0.35s ease-in, opacity 0.35s;
+  pointer-events: none;
+}
+
+.fair-pile i {
+  position: absolute;
+  width: 14px;
+  height: 8px;
+  margin: -4px 0 0 -7px;
+  border-radius: 2px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+}
+
+.fair-pile.is-gone {
+  transform: scale(0.2);
+  opacity: 0;
+}
+
+.fair-bucket {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  width: 70px;
+  height: 62px;
+  margin-left: -35px;
+  border-radius: 6px 6px 18px 18px;
+  background: linear-gradient(90deg, #8a95ab, #c9d3e6 45%, #8a95ab);
+  box-shadow: inset 0 6px 0 #6d7891, 0 6px 14px rgb(0 0 0 / 0.5);
+}
+
+.fair-bucket::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: -16px;
+  height: 22px;
+  border: 3px solid #6d7891;
+  border-bottom: 0;
+  border-radius: 30px 30px 0 0;
+}
+
+.fair-bucket.is-filled {
+  animation: fair-bucket 0.25s ease-out;
+}
+
+@keyframes fair-bucket {
+  50% { transform: scale(1.08, 0.94); }
+}
+
+.fair-body[data-view='sweep'] {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fair-bubble.is-pop,
+  .fair-button.is-throw.is-ready,
+  .fair-broom-button.is-lit {
+    animation: none;
+  }
+}

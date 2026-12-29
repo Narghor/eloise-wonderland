@@ -1,7 +1,8 @@
 // -----------------------------------------------
 // ALL THE GAME'S NUMBERS
 // -----------------------------------------------
-// Step 2 (mini season): 3 stands, 1 robot, golden tickets, a season meant to last about a day, 5 talents.
+// Step 2 (mini season): 3 stands, 1 robot that works only while the game is played, golden tickets, pickpockets
+// hidden in some tickets, the broom when the purse is empty, a short season, 5 talents.
 // Every value of the game lives here; the logic and the screens only read them.
 
 export const GAME_TITLE = 'Gratte-Manège';
@@ -61,21 +62,25 @@ export interface TrioPrize {
 export const TRIO = {
   cols: 3,
   rows: 3,
-  /** Share of the tickets that win; each Chance level adds `winChancePerLuck`. */
-  winChance: 0.3,
-  winChancePerLuck: 0.015,
+  /** Share of the tickets that win (about 2 in 3, many of them small lots); each Chance level adds `winChancePerLuck`. */
+  winChance: 0.7,
+  winChancePerLuck: 0.02,
+  /** Share of the ordinary tickets with a pickpocket in one cell. */
+  trapChance: 0.06,
   /**
-   * Share of the losing tickets whose last cell is announced as decisive too (heartbeat, halo). Every winning
-   * ticket is announced: announcing every loser as well would make the heartbeat mean nothing.
+   * The last cell is announced as decisive (heartbeat, halo, slow fade) only for a big prize, three symbols paying
+   * at least `teaseFromPays`, and for `teaseChance` of the losing tickets: announced on most tickets, it would mean
+   * nothing.
    */
-  teaseChance: 0.35,
+  teaseFromPays: 30,
+  teaseChance: 0.08,
   prizes: [
-    { symbol: 'balloon', pays: 6, weight: 40 },
-    { symbol: 'lollipop', pays: 11, weight: 25 },
-    { symbol: 'lantern', pays: 22, weight: 15 },
-    { symbol: 'tent', pays: 55, weight: 10 },
-    { symbol: 'crown', pays: 110, weight: 7 },
-    { symbol: 'star', pays: 550, weight: 3 },
+    { symbol: 'balloon', pays: 5, weight: 44 },
+    { symbol: 'lollipop', pays: 8, weight: 26 },
+    { symbol: 'lantern', pays: 14, weight: 14 },
+    { symbol: 'tent', pays: 32, weight: 9 },
+    { symbol: 'crown', pays: 75, weight: 5 },
+    { symbol: 'star', pays: 300, weight: 2 },
   ] as TrioPrize[],
 };
 
@@ -85,11 +90,13 @@ export const MULT = {
   lots: [
     { value: 0, weight: 30 },
     { value: 2, weight: 25 },
-    { value: 4, weight: 20 },
-    { value: 7, weight: 12 },
-    { value: 10, weight: 9 },
-    { value: 22, weight: 4 },
+    { value: 5, weight: 20 },
+    { value: 8, weight: 12 },
+    { value: 11, weight: 9 },
+    { value: 25, weight: 4 },
   ],
+  /** Share of the ordinary tickets with a pickpocket in place of one lot. */
+  trapChance: 0.06,
   multipliers: [
     { value: 1, weight: 50 },
     { value: 2, weight: 30 },
@@ -111,6 +118,13 @@ export const TRAIN = {
   robotStop: 4,
 };
 
+/**
+ * The pickpocket: fully uncovered, he steals this many times the ticket's price (never more than the purse holds)
+ * and the ticket ends. A bit of him shows while scratching: throwing the ticket away then costs nothing more.
+ * Golden tickets never hold one.
+ */
+export const TRAP = { stealTimes: 2 };
+
 /** A payout of this many times the ticket's price gets the big staging. */
 export const BIG_WIN_TIMES = 10;
 /** A payout of this many times the ticket's price gets more than a small burst. */
@@ -127,24 +141,40 @@ export const GOLDEN = {
   extraLuck: 3,
   /** Golden tickets waiting at most; the gauge stops when the tray is full. */
   trayMax: 8,
+  /** What one ordinary ticket fills of the golden gauge: scratched by hand, or by the robot. */
+  handFill: 1 / 8,
+  robotFill: 1 / 16,
 };
 
 // -----------------------------------------------
 // THE ROBOT
 // -----------------------------------------------
 
+/**
+ * The robot works only while the game is played (page in view, touched in the last minutes): it buys a ticket of
+ * its stand with the player's confettis and scratches it, then the next one. It does not see the pickpockets
+ * (the lynx eye talent teaches it), and it cashes the ghost train after `TRAIN.robotStop` wagons.
+ */
 export const ROBOT = {
   price: 40,
-  /** Tickets it scratches an hour, at Robots level 0; each level adds `speedPerLevel` of that. */
-  ticketsPerHour: 6,
+  /** Seconds a ticket takes it, at Robots level 0; each level makes it `speedPerLevel` faster. */
+  secondsPerTicket: 8,
   speedPerLevel: 0.25,
-  /** Hours of work its stock holds; then it waits to be collected. The night shift talent makes it longer. */
-  stockHours: 2,
-  nightShiftHours: 8,
-  /** Tickets scratched by the robot that fill the golden gauge once: 2 golden tickets per full stock at level 0. */
-  ticketsPerGolden: 6,
-  /** Spread of a collected stock around its average, as a share of the average for one ticket (shrinks with more tickets). */
-  spread: 0.5,
+};
+
+// -----------------------------------------------
+// THE BROOM: what is left when the purse is empty
+// -----------------------------------------------
+
+/** Confettis lie on the ground in piles; swept with a finger into the bucket, each pays `coinsPerPile`. About 10 in 15 s. */
+export const SWEEP = {
+  coinsPerPile: 1,
+  /** Distance the finger must travel over a pile, in CSS pixels, to sweep it. */
+  sweepPx: 130,
+  pileRadius: 36,
+  maxPiles: 7,
+  /** A new pile falls this often while there is room. */
+  spawnMs: 600,
 };
 
 // -----------------------------------------------
@@ -181,14 +211,14 @@ export const GAINS_PER_LEVEL = 0.15;
 export const SEASON = {
   /** The season may end once this many stands are open and this much was spent building. */
   standsToEnd: 3,
-  spentToEnd: 8000,
+  spentToEnd: 40000,
   /** Stars earned: the square root of (confettis spent / starPrice), rounded down. */
-  starPrice: 1600,
+  starPrice: 8000,
 };
 
 export type TalentBranch = 'hand' | 'machines' | 'luck';
-export type TalentId = 'nightShift' | 'hotStreak' | 'secondChance' | 'spark' | 'earlyRobot';
-export const TALENT_IDS: TalentId[] = ['nightShift', 'earlyRobot', 'hotStreak', 'spark', 'secondChance'];
+export type TalentId = 'lynx' | 'hotStreak' | 'secondChance' | 'spark' | 'earlyRobot';
+export const TALENT_IDS: TalentId[] = ['earlyRobot', 'lynx', 'hotStreak', 'spark', 'secondChance'];
 
 export interface TalentConfig {
   branch: TalentBranch;
@@ -200,7 +230,7 @@ export interface TalentConfig {
 export const BRANCH_NAMES: Record<TalentBranch, string> = { hand: 'Main', machines: 'Machines', luck: 'Chance' };
 
 export const TALENTS: Record<TalentId, TalentConfig> = {
-  nightShift: { branch: 'machines', name: 'Veilleur de nuit', text: 'Le stock du robot tient 8 h au lieu de 2 h : il travaille toute la nuit.', cost: 1 },
+  lynx: { branch: 'machines', name: 'Œil de lynx', text: 'Ton robot repère les pickpockets et jette ces tickets avant qu’ils ne volent.', cost: 2 },
   earlyRobot: { branch: 'machines', name: 'Robot fidèle', text: 'Chaque saison commence avec le robot déjà installé au Trio.', cost: 1 },
   hotStreak: { branch: 'hand', name: 'Série chaude', text: 'Chaque ticket gagnant gratté à la main d’affilée paie 20 % de plus au suivant, jusqu’à +100 %. Un ticket perdant remet la série à zéro.', cost: 2 },
   spark: { branch: 'hand', name: 'Étincelle', text: 'Parfois, une case s’illumine en s’ouvrant : le ticket paie double.', cost: 1 },
