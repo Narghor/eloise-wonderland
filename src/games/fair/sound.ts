@@ -104,3 +104,30 @@ export function playNoWin(): void {
   tone(392, 0, 0.18, 'sine', 0.12);
   tone(311, 0.16, 0.3, 'sine', 0.1);
 }
+
+/** A ghost in the train: a wobbly falling whistle. */
+export function playGhost(): void {
+  tone(880, 0, 0.5, 'sine', 0.12, 220);
+  tone(660, 0.08, 0.5, 'triangle', 0.06, 180);
+}
+
+/** The spark talent: a bright twinkle. */
+export function playSpark(): void {
+  for (let i = 0; i < 4; i++) tone(1568 + i * 220, i * 0.05, 0.12, 'triangle', 0.1);
+}
+
+/** The robot's stock collected: coins pouring. */
+export function playCollect(): void {
+  for (let i = 0; i < 6; i++) tone(1200 + (i % 3) * 180, i * 0.06, 0.07, 'square', 0.05);
+}
+
+/** Something bought. */
+export function playBuy(): void {
+  tone(660, 0, 0.07, 'triangle', 0.12);
+  tone(990, 0.07, 0.12, 'triangle', 0.12);
+}
+
+/** A golden ticket won. */
+export function playGolden(): void {
+  for (const [i, freq] of [784, 988, 1175, 1568].entries()) tone(freq, i * 0.07, 0.25, 'sine', 0.12);
+}

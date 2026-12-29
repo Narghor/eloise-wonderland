@@ -5,10 +5,12 @@
 
 .fair {
   --fair-ink: #fff3d6;
+  --fair-muted: #c9b8e6;
   --fair-gold: #ffd166;
   --fair-red: #e5484d;
   --fair-card: #fff4dc;
   --fair-card-ink: #3d2f4a;
+  --fair-panel: rgb(255 255 255 / 0.07);
   --fair-height: 100dvh;
 
   position: fixed;
@@ -16,8 +18,7 @@
   height: var(--fair-height);
   display: flex;
   flex-direction: column;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: hidden;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background:
     radial-gradient(ellipse 120% 60% at 50% 0%, #4a2a7a 0%, transparent 70%),
@@ -31,6 +32,7 @@
   flex: none;
   position: relative;
   z-index: 2;
+  padding-bottom: 6px;
 }
 
 .fair .back-link {
@@ -47,12 +49,31 @@
   color: inherit;
 }
 
+.fair-top-right {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.fair-icon-button {
+  border: 0;
+  background: transparent;
+  color: var(--fair-ink);
+  font-size: 1.3rem;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+
+.fair-icon-button.is-warning {
+  color: #ff8a8a;
+}
+
 /* ---- the garland ---- */
 
 .fair-garland {
   flex: none;
   position: relative;
-  height: 30px;
+  height: 24px;
   margin: -6px 8px 0;
   display: flex;
   justify-content: space-between;
@@ -87,14 +108,58 @@
   to { opacity: 0.55; }
 }
 
-/* ---- the stage and the ticket ---- */
+/* ---- balance, body, toast ---- */
 
-.fair-stage {
-  flex: 1 0 auto;
-  position: relative;
-  display: grid;
-  place-items: center;
-  padding: 10px 12px 0;
+.fair-balance {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  padding: 4px 16px 6px;
+  font-weight: 800;
+}
+
+.fair-coins b {
+  color: var(--fair-gold);
+  font-size: 1.15rem;
+}
+
+.fair-body {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 12px 16px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.fair-body[data-view='ticket'] {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 8px;
+}
+
+.fair-toast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  z-index: 6;
+  max-width: 88%;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: #fff4dc;
+  color: var(--fair-card-ink);
+  font-weight: 800;
+  text-align: center;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+  opacity: 0;
+  transform: translate(-50%, 20px);
+  transition: opacity 0.25s, transform 0.25s;
+  pointer-events: none;
+}
+
+.fair-toast.is-shown {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }
 
 .fair-flakes {
@@ -103,13 +168,355 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
-  z-index: 3;
+  z-index: 5;
+}
+
+/* ---- the scene ---- */
+
+.fair-scene {
+  position: relative;
+  margin: 2px 0 10px;
+  padding: 10px 8px 34px;
+  border-radius: 16px;
+  background:
+    linear-gradient(transparent 62%, #2a1a12 62%, #3b2618),
+    linear-gradient(#2c1852, #1c0f36);
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.06);
+}
+
+.fair-plots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.fair-plot {
+  position: relative;
+  aspect-ratio: 1 / 1.05;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed rgb(255 255 255 / 0.22);
+  border-radius: 12px;
+  color: var(--fair-muted);
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+.fair-plot.is-open {
+  border-color: transparent;
+  justify-content: flex-end;
+}
+
+.fair-booth {
+  width: 100%;
+  animation: fair-pop 0.5s cubic-bezier(0.2, 1.5, 0.5, 1) both;
+}
+
+.fair-booth svg {
+  display: block;
+  width: 100%;
+}
+
+@keyframes fair-pop {
+  from { transform: scale(0.6); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+.fair-plot-name {
+  margin-top: 2px;
+  color: var(--fair-ink);
+  font-weight: 800;
+  font-size: 0.7rem;
+  line-height: 1.1;
+}
+
+.fair-plot-empty {
+  font-weight: 700;
+}
+
+.fair-plot-price {
+  margin-top: 2px;
+  color: var(--fair-gold);
+  font-weight: 800;
+}
+
+.fair-robot {
+  position: absolute;
+  left: -4px;
+  bottom: 10px;
+  width: 34px;
+  animation: fair-robot 1.2s ease-in-out infinite alternate;
+}
+
+.fair-robot svg {
+  display: block;
+  width: 100%;
+}
+
+@keyframes fair-robot {
+  from { transform: translateY(0) rotate(-4deg); }
+  to { transform: translateY(-3px) rotate(4deg); }
+}
+
+.fair-stock {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -10px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgb(0 0 0 / 0.45);
+  overflow: hidden;
+}
+
+.fair-stock-fill {
+  display: block;
+  height: 100%;
+  background: #5ee6c8;
+  transform-origin: left;
+}
+
+.fair-stock-fill.is-full {
+  background: var(--fair-gold);
+}
+
+.fair-gauge {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
+  height: 18px;
+  border-radius: 9px;
+  background: rgb(0 0 0 / 0.5);
+  overflow: hidden;
+}
+
+.fair-gauge-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #f0a81e, #ffd166, #fff1a8);
+  transform-origin: left;
+}
+
+.fair-gauge-text {
+  position: relative;
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.8);
+}
+
+/* ---- sections, cards, buttons ---- */
+
+.fair-section {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--fair-panel);
+}
+
+.fair-section h2 {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+  color: var(--fair-gold);
+}
+
+.fair-hint {
+  margin: 0 0 8px;
+  color: var(--fair-muted);
+  font-size: 0.85rem;
+}
+
+.fair-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+}
+
+.fair-card:first-of-type {
+  border-top: 0;
+}
+
+.fair-card > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fair-card span {
+  color: var(--fair-muted);
+  font-size: 0.78rem;
+}
+
+.fair-card.has-icon > div {
+  flex: 1;
+}
+
+.fair-card-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+}
+
+.fair-card-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.fair-card.is-locked strong {
+  color: var(--fair-muted);
+}
+
+.fair-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.fair-buy,
+.fair-chip,
+.fair-button {
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  border: 0;
+}
+
+.fair-buy {
+  flex: none;
+  min-width: 92px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: linear-gradient(#ffd166, #f0a81e);
+  box-shadow: 0 3px 0 #a8650a;
+  color: #3d1f0a;
+}
+
+.fair-chip {
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.12);
+  color: var(--fair-ink);
+}
+
+.fair-buy:disabled,
+.fair-chip:disabled,
+.fair-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.fair-button {
+  min-width: 150px;
+  padding: 13px 22px;
+  border-radius: 999px;
+  background: linear-gradient(#ffd166, #f0a81e);
+  box-shadow: 0 4px 0 #a8650a;
+  color: #3d1f0a;
+  font-size: 1rem;
+}
+
+.fair-button.is-wide {
+  display: block;
+  width: 100%;
+}
+
+.fair-button.is-quiet {
+  background: rgb(255 255 255 / 0.14);
+  box-shadow: none;
+  color: var(--fair-ink);
+}
+
+.fair-button:not(:disabled):active,
+.fair-buy:not(:disabled):active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #a8650a;
+}
+
+.fair-button.is-ready {
+  animation: fair-ready 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes fair-ready {
+  from { transform: scale(1); }
+  to { transform: scale(1.04); }
+}
+
+.fair-golden-tray {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+}
+
+.fair-golden-ticket {
+  flex: none;
+  width: 92px;
+  height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #fff1a8, #f0a81e 55%, #ffd166);
+  box-shadow: 0 0 14px rgb(255 209 102 / 0.55), inset 0 0 0 2px #fff4dc;
+  color: #5a2e00;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  animation: fair-shine 1.6s ease-in-out infinite alternate;
+}
+
+.fair-golden-ticket b {
+  letter-spacing: 0.12em;
+  font-size: 0.85rem;
+}
+
+.fair-golden-ticket:disabled {
+  opacity: 0.5;
+  animation: none;
+}
+
+@keyframes fair-shine {
+  from { transform: rotate(-2deg); }
+  to { transform: rotate(2deg) translateY(-2px); }
+}
+
+.fair-dev {
+  border: 2px dashed #ff8a8a;
+}
+
+.fair-dev .fair-chip {
+  margin: 0 6px 6px 0;
+}
+
+/* ---- the ticket ---- */
+
+.fair-stage {
+  flex: 1 0 auto;
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding-top: 4px;
 }
 
 .fair-ticket {
   position: relative;
-  /* The ticket is about its width plus 120 px tall; the rest of the screen needs about 230 px. */
-  width: min(92vw, 370px, calc(var(--fair-height) - 350px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  /* About its width plus 120 px tall; the rest of the screen needs about 300 px. */
+  width: min(92vw, 370px, calc(var(--fair-height) - 410px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
   min-width: 250px;
   padding: 12px 14px 10px;
   border-radius: 14px;
@@ -130,6 +537,16 @@
   animation: fair-deal 0.35s cubic-bezier(0.2, 1.3, 0.5, 1) both;
 }
 
+.fair-ticket.is-golden {
+  background: linear-gradient(160deg, #fff7d6, #ffe9a3);
+  box-shadow:
+    inset 0 0 0 3px #d69a12,
+    inset 0 0 0 6px #fff4dc,
+    inset 0 0 0 7px #d69a12,
+    0 0 26px rgb(255 209 102 / 0.55),
+    0 12px 30px rgb(0 0 0 / 0.5);
+}
+
 @keyframes fair-deal {
   from { transform: translateY(40px) rotate(-4deg); opacity: 0; }
   to { transform: none; opacity: 1; }
@@ -138,10 +555,14 @@
 .fair-ticket-title {
   text-align: center;
   font-weight: 900;
-  font-size: 1.1rem;
-  letter-spacing: 0.05em;
+  font-size: 1.02rem;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #b8323a;
+}
+
+.fair-ticket.is-golden .fair-ticket-title {
+  color: #9a5b00;
 }
 
 .fair-ticket-rule {
@@ -156,38 +577,114 @@
   aspect-ratio: 1;
 }
 
-.fair-cells,
-.fair-halos {
+.fair-play.is-train {
+  aspect-ratio: 2 / 1;
+}
+
+.fair-cell,
+.fair-halo {
   position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 1fr);
 }
 
 .fair-cell {
-  margin: 4px;
   display: grid;
   place-items: center;
+  isolation: isolate;
+}
+
+/* The cell's face sits a little inside its place, so the places show apart. */
+.fair-cell::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  z-index: -1;
   border-radius: 10px;
   background: #fde9c4;
   box-shadow: inset 0 0 0 2px #f2d29a;
 }
 
 .fair-cell svg {
-  width: 74%;
-  height: 74%;
+  width: 72%;
+  height: 72%;
+}
+
+.fair-play.is-train .fair-cell svg {
+  width: 62%;
+  height: 80%;
+}
+
+.fair-cell.is-win::before {
+  background: #fff1a8;
+  box-shadow: inset 0 0 0 3px #ffc83d, 0 0 14px rgb(255 200 61 / 0.9);
 }
 
 .fair-cell.is-win {
-  background: #fff1a8;
-  box-shadow: inset 0 0 0 3px #ffc83d, 0 0 14px rgb(255 200 61 / 0.9);
   animation: fair-win 0.55s ease-in-out infinite alternate;
 }
 
 @keyframes fair-win {
   from { transform: scale(1); }
-  to { transform: scale(1.07); }
+  to { transform: scale(1.06); }
+}
+
+.fair-lot {
+  font-size: 1.7rem;
+  font-weight: 900;
+  color: #3d2f4a;
+}
+
+.fair-medal {
+  padding: 2px 18px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #fff6c2, #f2c230 55%, #b8820c);
+  box-shadow: inset 0 0 0 3px #a8730a;
+  font-size: 2rem;
+  font-weight: 900;
+  color: #5a2e00;
+}
+
+.fair-wagon {
+  font-size: 1.2rem;
+  font-weight: 900;
+  color: #3d2f4a;
+}
+
+.fair-play.is-train .fair-cell::before {
+  background: #e7dcff;
+  box-shadow: inset 0 0 0 2px #b9a6e8;
+}
+
+.fair-cell.is-ghost::before {
+  background: #3b2a5c;
+}
+
+.fair-cell.is-chased {
+  opacity: 0.55;
+}
+
+.fair-cell.is-chased::after {
+  content: 'chassé !';
+  position: absolute;
+  bottom: 6px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: #2fb39f;
+}
+
+.fair-cell.is-spark::before {
+  box-shadow: inset 0 0 0 3px #ff7eb6, 0 0 16px rgb(255 126 182 / 0.9);
+}
+
+.fair-spark-badge {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: #ff7eb6;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 900;
 }
 
 .fair-cover {
@@ -202,19 +699,37 @@
 }
 
 .fair-halos {
+  position: absolute;
+  inset: 0;
   z-index: 2;
   pointer-events: none;
 }
 
 .fair-halo {
-  margin: 2px;
   border-radius: 12px;
-  opacity: 0;
 }
 
 .fair-halo.is-decisive {
-  box-shadow: 0 0 0 3px #ffc83d, 0 0 20px 5px rgb(255 200 61 / 0.85);
+  box-shadow: inset 0 0 0 3px #ffc83d, 0 0 20px 5px rgb(255 200 61 / 0.85);
   animation: fair-halo 0.7s ease-in-out infinite alternate;
+}
+
+.fair-halo.is-next {
+  box-shadow: inset 0 0 0 3px #5ee6c8;
+  animation: fair-halo 0.9s ease-in-out infinite alternate;
+}
+
+.fair-halo.is-locked {
+  background: rgb(30 18 54 / 0.45);
+  border-radius: 10px;
+}
+
+.fair-halo.is-locked::after {
+  content: '🔒';
+  position: absolute;
+  right: 8px;
+  top: 6px;
+  font-size: 0.8rem;
 }
 
 @keyframes fair-halo {
@@ -244,6 +759,53 @@
   height: 24px;
 }
 
+.fair-train-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 2px dashed #e7c98f;
+}
+
+.fair-pot {
+  font-weight: 900;
+}
+
+.fair-cash {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(#5ee6c8, #2fb39f);
+  box-shadow: 0 3px 0 #1d7a6b;
+  color: #0f3a33;
+  font: inherit;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.fair-cash:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* A losing ticket: its cells go grey and a dull stamp says so. */
+.fair-ticket.is-lost .fair-play,
+.fair-ticket.is-lost .fair-paytable {
+  filter: grayscale(1) brightness(0.92);
+  opacity: 0.6;
+  transition: filter 0.4s, opacity 0.4s;
+}
+
+.fair-ticket.is-lost .fair-ticket-title {
+  color: #7d7486;
+}
+
+.fair-ticket.is-small .fair-play {
+  filter: saturate(0.5);
+}
+
 .fair-stamp {
   position: absolute;
   inset: 0;
@@ -265,17 +827,27 @@
   animation: fair-stamp 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
 }
 
+.fair-stamp.is-lost span {
+  border-color: #5b5466;
+  color: #5b5466;
+  background: rgb(235 232 240 / 0.95);
+}
+
+.fair-stamp.is-small span {
+  border-color: #8a6a50;
+  color: #8a6a50;
+  font-size: 1.6rem;
+}
+
 @keyframes fair-stamp {
   from { transform: scale(2.4) rotate(-14deg); opacity: 0; }
   to { transform: scale(1) rotate(-8deg); opacity: 1; }
 }
 
-/* ---- result and button ---- */
-
 .fair-result {
   flex: none;
   min-height: 3.4em;
-  margin: 12px 16px 0;
+  margin: 10px 16px 0;
   text-align: center;
   font-weight: 800;
   font-size: 1rem;
@@ -289,45 +861,184 @@
   text-shadow: 0 0 14px rgb(255 209 102 / 0.6);
 }
 
+.fair-result small {
+  display: block;
+  color: #ff9ecb;
+  font-size: 0.85rem;
+}
+
 .fair-actions {
   flex: none;
   display: flex;
   justify-content: center;
-  padding: 6px 16px 16px;
+  gap: 10px;
+  padding: 6px 4px 8px;
 }
 
-.fair-button {
-  min-width: 220px;
-  padding: 14px 28px;
+.fair-actions .fair-button {
+  min-width: 0;
+  flex: 1;
+  max-width: 200px;
+  padding: 13px 12px;
+}
+
+/* ---- dialogs ---- */
+
+.fair-sheet {
+  width: min(94vw, 460px);
+  max-height: 86vh;
+  padding: 16px 16px 0;
   border: 0;
-  border-radius: 999px;
-  background: linear-gradient(#ffd166, #f0a81e);
-  box-shadow: 0 4px 0 #a8650a;
-  color: #3d1f0a;
+  border-radius: 18px;
+  background: #24123f;
+  color: #fff3d6;
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.6), inset 0 0 0 2px rgb(255 209 102 / 0.35);
+  overflow-y: auto;
+}
+
+.fair-sheet::backdrop {
+  background: rgb(10 4 20 / 0.7);
+}
+
+.fair-sheet h2 {
+  margin: 0 0 10px;
+  color: #ffd166;
+  font-size: 1.15rem;
+}
+
+.fair-sheet h3 {
+  margin: 12px 0 6px;
+  color: #ffd166;
+  font-size: 0.95rem;
+}
+
+.fair-sheet p {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.fair-sheet-big {
+  font-size: 2rem !important;
+  font-weight: 900;
+  text-align: center;
+  color: #ffd166;
+}
+
+.fair-sheet-footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin: 12px -16px 0;
+  padding: 12px 16px;
+  background: #24123f;
+  border-top: 1px solid rgb(255 255 255 / 0.1);
+}
+
+.fair-sheet-button {
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.14);
+  color: #fff3d6;
   font: inherit;
-  font-size: 1.05rem;
   font-weight: 800;
   cursor: pointer;
 }
 
-.fair-button:active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 #a8650a;
+.fair-sheet-button.is-primary {
+  background: linear-gradient(#ffd166, #f0a81e);
+  color: #3d1f0a;
 }
 
-.fair-button.is-ready {
-  animation: fair-ready 0.8s ease-in-out infinite alternate;
+.fair-sheet-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 8px;
 }
 
-@keyframes fair-ready {
-  from { transform: scale(1); }
-  to { transform: scale(1.05); }
+.fair-sheet-message {
+  color: #5ee6c8;
+}
+
+.fair-file {
+  display: none;
+}
+
+.fair-journal {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.8rem;
+  color: #c9b8e6;
+}
+
+.fair-journal time {
+  color: #ffd166;
+}
+
+.fair-talents {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fair-talent-branch h3 {
+  margin: 4px 0 6px;
+}
+
+.fair-talent {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.07);
+}
+
+.fair-talent span {
+  font-size: 0.82rem;
+  color: #c9b8e6;
+}
+
+.fair-talent.is-owned {
+  box-shadow: inset 0 0 0 2px #5ee6c8;
+}
+
+.fair-talent em {
+  color: #5ee6c8;
+  font-style: normal;
+  font-weight: 800;
+  font-size: 0.8rem;
+}
+
+.fair-talent-buy {
+  align-self: flex-start;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(#ffd166, #f0a81e);
+  color: #3d1f0a;
+  font: inherit;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.fair-talent-buy:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .fair-bulb,
+  .fair-robot,
   .fair-cell.is-win,
   .fair-halo.is-decisive,
+  .fair-halo.is-next,
+  .fair-golden-ticket,
   .fair-button.is-ready {
     animation: none;
   }

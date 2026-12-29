@@ -1,21 +1,35 @@
 // -----------------------------------------------
-// THE SCRAPER: a foil canvas over a grid of cells
+// THE SCRAPER: a foil canvas over the cells of a ticket
 // -----------------------------------------------
 // The foil is painted once, then every stroke erases it ("destination-out"). How much of each cell is scratched
-// is counted on a logical grid of SUB x SUB squares per cell, never read back from the pixels. A cell scratched
-// past `revealShare` loses the rest of its foil by itself.
+// is counted on a logical grid of GRID x GRID squares over the canvas, never read back from the pixels. A cell
+// scratched past `revealShare` loses the rest of its foil by itself. A cell that may not be scratched yet (the
+// ghost train's wagons, in order) keeps its foil: strokes are clipped to the cells allowed.
 
-/** Logical squares per side of one cell. */
-const SUB = 10;
+/** Logical squares per side of the canvas. */
+const GRID = 40;
+
+/** A cell, as fractions (0 to 1) of the canvas. */
+export interface CellRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 export interface ScratchSetup {
   canvas: HTMLCanvasElement;
-  cols: number;
-  rows: number;
+  cells: CellRect[];
   revealShare: number;
   brushRadius: number;
+  /** Cells already open (a ticket taken up again): no foil, no event. */
+  opened: boolean[];
+  /** Cells already touched: no `onCellTouched` for them. */
+  touched: boolean[];
   /** Paints the foil, in CSS pixels, before any stroke. */
   paintFoil: (ctx: CanvasRenderingContext2D, width: number, height: number) => void;
+  /** Whether the scraper may work on this cell now. */
+  canScratch: (cell: number) => boolean;
   /** The scraper reaches a cell for the first time: the cell must show its content now. */
   onCellTouched: (cell: number) => void;
   /** A cell is scratched enough: its foil starts to fade. */
@@ -42,7 +56,10 @@ export class ScratchCover {
   private readonly ctx: CanvasRenderingContext2D | null;
   private width = 0;
   private height = 0;
-  private readonly scratched: Uint8Array;
+  /** The cell each logical square belongs to, or -1 between cells. */
+  private readonly squareCell = new Int16Array(GRID * GRID);
+  private readonly scratched = new Uint8Array(GRID * GRID);
+  private readonly squaresPerCell: number[];
   private readonly scratchedPerCell: number[];
   private readonly touched: boolean[];
   private readonly opened: boolean[];
@@ -56,11 +73,19 @@ export class ScratchCover {
   constructor(setup: ScratchSetup) {
     this.setup = setup;
     this.ctx = setup.canvas.getContext('2d');
-    const cellCount = setup.cols * setup.rows;
-    this.scratched = new Uint8Array(cellCount * SUB * SUB);
+    const cellCount = setup.cells.length;
+    this.squaresPerCell = new Array(cellCount).fill(0);
     this.scratchedPerCell = new Array(cellCount).fill(0);
-    this.touched = new Array(cellCount).fill(false);
-    this.opened = new Array(cellCount).fill(false);
+    this.touched = [...setup.touched];
+    this.opened = [...setup.opened];
+    this.squareCell.fill(-1);
+    for (let gy = 0; gy < GRID; gy++) {
+      for (let gx = 0; gx < GRID; gx++) {
+        const cell = this.cellAt((gx + 0.5) / GRID, (gy + 0.5) / GRID);
+        this.squareCell[gy * GRID + gx] = cell;
+        if (cell >= 0) this.squaresPerCell[cell]++;
+      }
+    }
     const canvas = setup.canvas;
     canvas.addEventListener('pointerdown', this.onDown);
     canvas.addEventListener('pointermove', this.onMove);
@@ -78,6 +103,22 @@ export class ScratchCover {
     canvas.removeEventListener('pointermove', this.onMove);
     canvas.removeEventListener('pointerup', this.onUp);
     canvas.removeEventListener('pointercancel', this.onUp);
+  }
+
+  /** Clears a cell's foil at once, without any event (the robot of a later step, a test). */
+  openNow(cell: number): void {
+    this.opened[cell] = true;
+    this.eraseCell(cell, 1);
+  }
+
+  /** The cell under a point given in fractions of the canvas, or -1. */
+  private cellAt(fx: number, fy: number): number {
+    const cells = this.setup.cells;
+    for (let i = 0; i < cells.length; i++) {
+      const c = cells[i];
+      if (fx >= c.x && fx < c.x + c.w && fy >= c.y && fy < c.y + c.h) return i;
+    }
+    return -1;
   }
 
   /**
@@ -110,14 +151,11 @@ export class ScratchCover {
   private eraseScratchedSquares(): void {
     const ctx = this.ctx;
     if (!ctx) return;
-    const across = this.setup.cols * SUB;
-    const squareW = this.width / across;
-    const squareH = this.height / (this.setup.rows * SUB);
+    const squareW = this.width / GRID;
+    const squareH = this.height / GRID;
     for (let index = 0; index < this.scratched.length; index++) {
       if (this.scratched[index] === 0) continue;
-      const x = (index % across) * squareW;
-      const y = Math.floor(index / across) * squareH;
-      ctx.fillRect(x - 1, y - 1, squareW + 2, squareH + 2);
+      ctx.fillRect((index % GRID) * squareW - 1, Math.floor(index / GRID) * squareH - 1, squareW + 2, squareH + 2);
     }
     for (let cell = 0; cell < this.opened.length; cell++) {
       if (this.opened[cell]) this.eraseCell(cell, 1);
@@ -164,12 +202,14 @@ export class ScratchCover {
     if (!ctx || this.width === 0) return;
     const radius = this.setup.brushRadius;
     const length = Math.hypot(to.x - from.x, to.y - from.y);
-    // The cells about to be uncovered get their content first, before the foil leaves them.
     const samples = Math.max(1, Math.ceil(length / (radius / 2)));
+    // The cells about to be uncovered get their content first, before the foil leaves them.
     for (let i = 0; i <= samples; i++) {
       const t = i / samples;
       this.touchAround(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
     }
+    ctx.save();
+    this.clipToAllowedCells(ctx);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.lineWidth = radius * 2;
@@ -177,6 +217,7 @@ export class ScratchCover {
     ctx.moveTo(from.x, from.y);
     ctx.lineTo(to.x === from.x && to.y === from.y ? to.x + 0.01 : to.x, to.y);
     ctx.stroke();
+    ctx.restore();
     for (let i = 0; i <= samples; i++) {
       const t = i / samples;
       this.markAround(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
@@ -184,47 +225,59 @@ export class ScratchCover {
     this.setup.onStroke(clientX, clientY, length);
   }
 
-  /** Every cell the scraper's disc overlaps, even by a corner, is touched. */
+  /** Strokes erase only the cells the scraper may work on; nothing to clip when every cell is allowed. */
+  private clipToAllowedCells(ctx: CanvasRenderingContext2D): void {
+    const cells = this.setup.cells;
+    let allAllowed = true;
+    for (let i = 0; i < cells.length; i++) {
+      if (!this.setup.canScratch(i)) allAllowed = false;
+    }
+    if (allAllowed) return;
+    ctx.beginPath();
+    for (let i = 0; i < cells.length; i++) {
+      if (!this.setup.canScratch(i)) continue;
+      const c = cells[i];
+      ctx.rect(c.x * this.width, c.y * this.height, c.w * this.width, c.h * this.height);
+    }
+    ctx.clip();
+  }
+
+  /** Every allowed cell the scraper's disc overlaps, even by a corner, is touched. */
   private touchAround(x: number, y: number): void {
     const radius = this.setup.brushRadius;
-    const cellW = this.width / this.setup.cols;
-    const cellH = this.height / this.setup.rows;
-    const firstCol = clamp(Math.floor((x - radius) / cellW), 0, this.setup.cols - 1);
-    const lastCol = clamp(Math.floor((x + radius) / cellW), 0, this.setup.cols - 1);
-    const firstRow = clamp(Math.floor((y - radius) / cellH), 0, this.setup.rows - 1);
-    const lastRow = clamp(Math.floor((y + radius) / cellH), 0, this.setup.rows - 1);
-    for (let row = firstRow; row <= lastRow; row++) {
-      for (let col = firstCol; col <= lastCol; col++) {
-        const cell = row * this.setup.cols + col;
-        if (this.touched[cell]) continue;
-        this.touched[cell] = true;
-        this.setup.onCellTouched(cell);
-      }
+    const cells = this.setup.cells;
+    for (let i = 0; i < cells.length; i++) {
+      if (this.touched[i] || !this.setup.canScratch(i)) continue;
+      const c = cells[i];
+      const left = c.x * this.width;
+      const top = c.y * this.height;
+      const overlaps = x + radius > left && x - radius < left + c.w * this.width && y + radius > top && y - radius < top + c.h * this.height;
+      if (!overlaps) continue;
+      this.touched[i] = true;
+      this.setup.onCellTouched(i);
     }
   }
 
-  /** Marks the logical squares whose centre lies under the scraper's disc. */
+  /** Marks the logical squares whose centre lies under the scraper's disc, in the cells allowed. */
   private markAround(x: number, y: number): void {
     const radius = this.setup.brushRadius;
-    const across = this.setup.cols * SUB;
-    const down = this.setup.rows * SUB;
-    const squareW = this.width / across;
-    const squareH = this.height / down;
-    const firstX = clamp(Math.floor((x - radius) / squareW), 0, across - 1);
-    const lastX = clamp(Math.floor((x + radius) / squareW), 0, across - 1);
-    const firstY = clamp(Math.floor((y - radius) / squareH), 0, down - 1);
-    const lastY = clamp(Math.floor((y + radius) / squareH), 0, down - 1);
+    const squareW = this.width / GRID;
+    const squareH = this.height / GRID;
+    const firstX = clamp(Math.floor((x - radius) / squareW), 0, GRID - 1);
+    const lastX = clamp(Math.floor((x + radius) / squareW), 0, GRID - 1);
+    const firstY = clamp(Math.floor((y - radius) / squareH), 0, GRID - 1);
+    const lastY = clamp(Math.floor((y + radius) / squareH), 0, GRID - 1);
     for (let gy = firstY; gy <= lastY; gy++) {
       for (let gx = firstX; gx <= lastX; gx++) {
         const dx = (gx + 0.5) * squareW - x;
         const dy = (gy + 0.5) * squareH - y;
         if (dx * dx + dy * dy > radius * radius) continue;
-        const index = gy * across + gx;
-        if (this.scratched[index] === 1) continue;
+        const index = gy * GRID + gx;
+        const cell = this.squareCell[index];
+        if (this.scratched[index] === 1 || cell < 0 || !this.setup.canScratch(cell)) continue;
         this.scratched[index] = 1;
-        const cell = Math.floor(gy / SUB) * this.setup.cols + Math.floor(gx / SUB);
         this.scratchedPerCell[cell]++;
-        if (!this.opened[cell] && this.scratchedPerCell[cell] >= this.setup.revealShare * SUB * SUB) this.open(cell);
+        if (!this.opened[cell] && this.scratchedPerCell[cell] >= this.setup.revealShare * this.squaresPerCell[cell]) this.open(cell);
       }
     }
   }
@@ -248,13 +301,10 @@ export class ScratchCover {
 
   private eraseCell(cell: number, alpha: number): void {
     const ctx = this.ctx;
-    if (!ctx) return;
-    const cellW = this.width / this.setup.cols;
-    const cellH = this.height / this.setup.rows;
-    const col = cell % this.setup.cols;
-    const row = Math.floor(cell / this.setup.cols);
+    if (!ctx || this.width === 0) return;
+    const c = this.setup.cells[cell];
     ctx.globalAlpha = alpha;
-    ctx.fillRect(col * cellW - 0.5, row * cellH - 0.5, cellW + 1, cellH + 1);
+    ctx.fillRect(c.x * this.width - 0.5, c.y * this.height - 0.5, c.w * this.width + 1, c.h * this.height + 1);
     ctx.globalAlpha = 1;
   }
 }

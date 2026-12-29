@@ -84,7 +84,7 @@ const routes: Record<string, Screen> = {
   ruche: renderHive,
   duo: renderDuo,
   // Being tried out: no tile on the home page yet, reached by its address only.
-  fete: renderFair,
+  scratch: renderFair,
 };
 
 const root = document.querySelector<HTMLElement>('#app')!;

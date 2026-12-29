@@ -1,0 +1,151 @@
+{
+ "version": 1,
+ "createdAt": 1798531200000,
+ "lastTick": 1798538400000,
+ "coins": 1234,
+ "season": {
+  "number": 1,
+  "startedAt": 1798531200000,
+  "stands": [
+   "trio",
+   "mult"
+  ],
+  "upgrades": {
+   "scraper": 0,
+   "luck": 0,
+   "gains": 0,
+   "robots": 0
+  },
+  "robot": {
+   "stand": "trio",
+   "stock": 12
+  },
+  "gauge": 0,
+  "spent": 195,
+  "earned": 0,
+  "streak": 0
+ },
+ "golden": [
+  {
+   "id": 1,
+   "stand": "trio",
+   "golden": true,
+   "times": 4,
+   "draw": {
+    "kind": "trio",
+    "symbols": [
+     "lantern",
+     "star",
+     "star",
+     "balloon",
+     "crown",
+     "tent",
+     "crown",
+     "lantern",
+     "lollipop"
+    ],
+    "winner": null,
+    "payout": 0,
+    "teases": false
+   },
+   "sparkAt": null,
+   "placed": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "opened": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "openedCount": 0,
+   "cashed": false
+  }
+ ],
+ "current": {
+  "id": 3,
+  "stand": "mult",
+  "golden": false,
+  "times": 1,
+  "draw": {
+   "kind": "mult",
+   "lots": [
+    12,
+    8,
+    0,
+    0,
+    2,
+    0
+   ],
+   "multiplier": 2,
+   "payout": 44
+  },
+  "sparkAt": null,
+  "placed": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "opened": [
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "openedCount": 1,
+  "cashed": false
+ },
+ "stars": 0,
+ "starsEarned": 0,
+ "talents": [
+  "nightShift"
+ ],
+ "nextTicketId": 4,
+ "journal": [
+  {
+   "t": 1798531200000,
+   "kind": "visit",
+   "text": "Première visite"
+  },
+  {
+   "t": 1798531200000,
+   "kind": "robot",
+   "text": "Saison 1 : premier robot"
+  },
+  {
+   "t": 1798531260000,
+   "kind": "stand",
+   "text": "Saison 1 : La Roue des Multiplicateurs ouvert"
+  },
+  {
+   "t": 1798531320000,
+   "kind": "talent",
+   "text": "Talent : Veilleur de nuit"
+  }
+ ],
+ "stats": {
+  "handTickets": 0,
+  "goldenTickets": 0,
+  "bestWin": 0
+ }
+}

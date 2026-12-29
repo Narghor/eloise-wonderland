@@ -1,4 +1,4 @@
-import type { SymbolId } from './config';
+import type { SymbolId, UpgradeId } from './config';
 
 // -----------------------------------------------
 // THE TICKET SYMBOLS (trusted inline SVG, 48 x 48)
@@ -57,4 +57,49 @@ export const SYMBOL_NAMES: Record<SymbolId, string> = {
   tent: 'chapiteau',
   crown: 'couronne',
   star: 'étoile',
+};
+
+/** The ghost of the ghost train. */
+export const GHOST_SVG =
+  '<svg viewBox="0 0 48 48" aria-hidden="true">' +
+  '<path d="M10 42V21a14 14 0 0 1 28 0v21l-4.7-3.5L28.7 42 24 38.5 19.3 42l-4.6-3.5z" fill="#f4f1ff" stroke="#7b6aa8" stroke-width="2" stroke-linejoin="round"/>' +
+  '<ellipse cx="19" cy="22" rx="2.6" ry="3.6" fill="#2d1b4e"/><ellipse cx="29" cy="22" rx="2.6" ry="3.6" fill="#2d1b4e"/>' +
+  '<ellipse cx="24" cy="30" rx="3.4" ry="2.6" fill="#2d1b4e"/>' +
+  '</svg>';
+
+/** A little robot, for the fair and the shop. */
+export const ROBOT_SVG =
+  '<svg viewBox="0 0 48 48" aria-hidden="true">' +
+  '<path d="M24 4v6" stroke="#9aa3b5" stroke-width="2"/><circle cx="24" cy="4" r="2.5" fill="#ff6b6b"/>' +
+  '<rect x="11" y="10" width="26" height="18" rx="6" fill="#c9d3e6" stroke="#6d7891" stroke-width="2"/>' +
+  '<circle cx="19" cy="19" r="3.2" fill="#5ee6c8"/><circle cx="29" cy="19" r="3.2" fill="#5ee6c8"/>' +
+  '<rect x="14" y="30" width="20" height="12" rx="4" fill="#9aa3b5" stroke="#6d7891" stroke-width="2"/>' +
+  '<path d="M14 34l-6 4M34 34l6-4" stroke="#6d7891" stroke-width="3" stroke-linecap="round"/>' +
+  '<rect x="20" y="33" width="8" height="5" rx="1.5" fill="#ffd166"/>' +
+  '</svg>';
+
+/** One small drawing per season upgrade, for the shop (48 x 48). */
+export const UPGRADE_ICONS: Record<UpgradeId, string> = {
+  scraper:
+    '<svg viewBox="0 0 48 48" aria-hidden="true">' +
+    '<circle cx="24" cy="24" r="17" fill="#ffd166" stroke="#b7791f" stroke-width="3"/>' +
+    '<circle cx="24" cy="24" r="11" fill="none" stroke="#e0a82e" stroke-width="2" stroke-dasharray="3 3"/>' +
+    '<path d="M8 40l9-9" stroke="#c9d3e6" stroke-width="5" stroke-linecap="round"/>' +
+    '<path d="M30 12l6 2-2 6" stroke="#fff3c4" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+    '</svg>',
+  luck:
+    '<svg viewBox="0 0 48 48" aria-hidden="true">' +
+    '<circle cx="17" cy="17" r="8" fill="#5ecf7a"/><circle cx="31" cy="17" r="8" fill="#5ecf7a"/>' +
+    '<circle cx="17" cy="31" r="8" fill="#5ecf7a"/><circle cx="31" cy="31" r="8" fill="#5ecf7a"/>' +
+    '<circle cx="24" cy="24" r="4" fill="#2f9e52"/>' +
+    '<path d="M27 27c4 6 8 9 13 10" stroke="#2f9e52" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+    '</svg>',
+  gains:
+    '<svg viewBox="0 0 48 48" aria-hidden="true">' +
+    '<ellipse cx="18" cy="38" rx="11" ry="4" fill="#e0a82e"/><rect x="7" y="30" width="22" height="8" fill="#e0a82e"/>' +
+    '<ellipse cx="18" cy="30" rx="11" ry="4" fill="#ffd166" stroke="#b7791f" stroke-width="1.5"/>' +
+    '<ellipse cx="18" cy="24" rx="11" ry="4" fill="#ffd166" stroke="#b7791f" stroke-width="1.5"/>' +
+    '<path d="M36 34V10M29 17l7-7 7 7" stroke="#5ee6c8" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '</svg>',
+  robots: ROBOT_SVG,
 };
