@@ -1,12 +1,12 @@
 import { ITEM_IDS } from '../data/items';
 import { STEPS_PER_SECOND } from '../data/machines';
-import { noItems, type ItemCounts, type RoomSimulation } from '../logic/simulation';
+import { noItems, type ItemCounts } from '../logic/simulation';
 
 const WINDOW_SECONDS = 60;
 /** Below this, a rate per minute would jump around too much to mean anything. */
 const SHORTEST_SECONDS = 15;
 
-/** What the room brings to the hold per minute, measured over the last minute since the last change. */
+/** What a room, or the whole ship, brings to the hold per minute, measured over the last minute since the last change. */
 export class RateMeter {
   private samples: ItemCounts[] = [];
 
@@ -15,10 +15,10 @@ export class RateMeter {
     this.samples = [];
   }
 
-  /** To call at every step. */
-  afterStep(simulation: RoomSimulation, stepsDone: number): void {
+  /** To call at every step, with what was stored so far. */
+  afterStep(stored: () => ItemCounts, stepsDone: number): void {
     if (stepsDone % STEPS_PER_SECOND !== 0) return;
-    this.samples.push({ ...simulation.stored });
+    this.samples.push({ ...stored() });
     if (this.samples.length > WINDOW_SECONDS + 1) this.samples.shift();
   }
 

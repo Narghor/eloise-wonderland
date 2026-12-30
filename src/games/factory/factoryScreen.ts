@@ -4,23 +4,27 @@ import { addCoins } from '../../companion/companionSave';
 import { todayKey } from '../../daily/daily';
 import { helpSlot, openHelpOnFirstVisit } from '../../help';
 import { ITEMS, ITEM_IDS, type ItemId } from './data/items';
-import { MACHINES, RECIPES, STEPS_PER_SECOND } from './data/machines';
-import { JUNCTION_LEVEL } from './data/progress';
-import { FIRST_ROOM } from './data/rooms';
+import { STEPS_PER_SECOND } from './data/machines';
+import type { RoomId } from './data/rooms';
 import { FACTORY_HELP } from './factoryHelp';
+import { renderFactoryTest } from './factoryTest';
 import { loadFactory, saveFactory } from './factorySave';
-import { exitCell, isMachine, leadsTo, pieceAt, pieceName, powerUsed, takesFrom, type Piece } from './logic/layout';
-import { STEP_MS, playSteps, stepsDue } from './logic/offline';
-import { canDeliver, capacityAt, completeTiers, deliver, levelOf, levelProgress, reactorPower, recipesFor, replaceContract, type FactoryState } from './logic/progress';
-import { RoomSimulation, noItems, type ItemCounts } from './logic/simulation';
-import { ContractBoard } from './view/contractBoard';
-import { credits, itemIcon, number, pieceIcon, setText } from './view/icons';
-import { closePanel, openAbsence, openHold, openLevel, openTier, openWorkshop } from './view/panels';
+import { History } from './logic/history';
+import { isMachine } from './logic/layout';
+import { CatchUp as CatchingUp, STEP_MS, playSteps, stepsDue } from './logic/offline';
+import type { Project } from './data/projects';
+import { completeTiers, deliver, reactorPower, replaceContract, roomName, shipPowerUsed, type FactoryState, type Granted, type OwnedRoom } from './logic/progress';
+import { ShipSimulation } from './logic/ship';
+import { noItems, type ItemCounts } from './logic/simulation';
+import { ContractsPage } from './view/contractBoard';
+import { credits, setText } from './view/icons';
+import { HoldPage, ProjectsPage, closePanel, openAbsence, openProjectDone, openTier, type PanelHost } from './view/panels';
 import { RateMeter } from './view/rateMeter';
-import { RoomEditor, type PlaceableType, type Tool } from './view/roomEditor';
-import { RoomView } from './view/roomView';
+import { RoomScreen, type RoomHost } from './view/roomScreen';
+import { ShipPage, type ShipHost } from './view/shipPage';
 
-// L'Usine Filante, step 2: one room to play in. The bottom of the screen shows the contracts, or the building tools.
+// L'Usine Filante. The ship seen from above is the main screen; a room opens alone to be built; contracts, projects
+// and the hold each have a tab of their own.
 
 const PANEL_REFRESH_MS = 250;
 const SAVE_DELAY_MS = 1500;
@@ -32,14 +36,16 @@ const AWAY_STEPS = 10 * STEPS_PER_SECOND;
 /** A shorter absence is caught up without a word. */
 const SUMMARY_AFTER_MS = 2 * 60_000;
 
-const PALETTE: PlaceableType[] = ['drill', 'smelter', 'press', 'drawer', 'assembler', 'hatchIn', 'hatchOut', 'splitter', 'crossing'];
-const TOOLS: { id: Tool; label: string; icon: string }[] = [
-  { id: 'belt', label: 'Tapis', icon: 'M4 12h14M13 6l6 6-6 6' },
-  { id: 'select', label: 'Sélection', icon: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4' },
-  { id: 'erase', label: 'Gomme', icon: 'M9 19l-5-5 9-9 6 6-8 8zM9 19h11' },
+type Tab = 'ship' | 'contracts' | 'projects' | 'hold';
+const TABS: { id: Tab; label: string; icon: string }[] = [
+  { id: 'ship', label: 'Vaisseau', icon: 'M12 2c3 2.4 4.6 6 4.6 10.4L15 17H9l-1.6-4.6C7.4 8 9 4.4 12 2zM9 17l-3 4M15 17l3 4M12 17v4M12 8.5v.01' },
+  { id: 'contracts', label: 'Contrats', icon: 'M9 3h6v3H9zM7 4.5H5V21h14V4.5h-2M8 11h8M8 15h5' },
+  { id: 'projects', label: 'Projets', icon: 'M12 3l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z' },
+  { id: 'hold', label: 'Soute', icon: 'M3 7.5l9-4.5 9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9' },
 ];
 
-export function renderFactory(root: HTMLElement): () => void {
+export function renderFactory(root: HTMLElement, params: string[] = []): () => void {
+  if (params[0] === 'test') return renderFactoryTest(root);
   const loaded = loadFactory(Date.now());
   if ('problem' in loaded) {
     // Never written over: a newer version of the site, or a repair, may still read it.
@@ -57,33 +63,30 @@ interface CatchUp {
   capped: boolean;
   storedBefore: ItemCounts;
   computeMs: number;
+  run: CatchingUp;
 }
 
-class FactoryScreen {
-  readonly room = FIRST_ROOM;
-  readonly view: RoomView;
+class FactoryScreen implements ShipHost, RoomHost, PanelHost {
+  readonly ship: ShipSimulation;
   private readonly screen: HTMLElement;
-  private readonly simulation: RoomSimulation;
-  private readonly editor: RoomEditor;
-  private readonly rates = new RateMeter();
-  private readonly board: ContractBoard;
+  private readonly pages: HTMLElement;
+  private readonly tabBar = el('nav', { class: 'factory-tabs' });
+  private readonly tabButtons = new Map<Tab, HTMLButtonElement>();
+  private readonly shipPage: ShipPage;
+  private readonly contractsPage: ContractsPage;
+  private readonly projectsPage: ProjectsPage;
+  private readonly holdPage = new HoldPage();
   private readonly creditsText = el('strong', { class: 'factory-credits' });
   private readonly powerText = el('span', { class: 'factory-power' });
-  private readonly levelText = el('span');
-  private readonly levelBar = el('span');
-  private readonly rateBar = el('div', { class: 'factory-rates' });
-  private readonly hint = el('p', { class: 'factory-hint' });
-  private readonly hintBand = el('div', { class: 'factory-hint-band' }, this.hint);
   private readonly busy = el('div', { class: 'factory-busy' }, el('span', { text: 'Le vaisseau rattrape le temps…' }));
-  private readonly barText = el('p', { class: 'factory-bar-text' });
-  private readonly barButtons = el('div', { class: 'factory-bar-buttons' });
   private readonly toastBox = el('div', { class: 'factory-toast', role: 'status' });
-  private readonly palette = el('div', { class: 'factory-palette' });
-  private readonly toolButtons = new Map<Tool, HTMLButtonElement>();
-  private readonly undoButton = toolButton('Annuler', 'M9 6L4 11l5 5M4 11h10a5 5 0 0 1 0 10h-3');
-  private readonly redoButton = toolButton('Rétablir', 'M15 6l5 5-5 5M20 11H10a5 5 0 0 0 0 10h3');
-  private paletteKey = '';
-  private ratesKey = '';
+  /** What each room brings to the hold, and the whole ship. */
+  private readonly meters = new Map<RoomId, RateMeter>();
+  private readonly shipMeter = new RateMeter();
+  /** Undo lists, kept while the game is open even when going from room to room. */
+  private readonly histories = new Map<RoomId, History>();
+  private tab: Tab = 'ship';
+  private roomScreen: RoomScreen | null = null;
   private frame = 0;
   private stepsDone = 0;
   private catchUp: CatchUp | null = null;
@@ -95,51 +98,29 @@ class FactoryScreen {
   private backGuarded = false;
 
   constructor(root: HTMLElement, readonly state: FactoryState) {
-    this.simulation = new RoomSimulation(state.hold, capacityAt(levelOf(state)));
-    this.simulation.restore(state.pieces, state.contents);
-    this.board = new ContractBoard((id) => this.deliver(id), (id) => {
+    this.ship = new ShipSimulation(state);
+    for (const room of state.rooms) this.meters.set(room.id, new RateMeter());
+    this.shipPage = new ShipPage(this);
+    this.contractsPage = new ContractsPage((id) => this.deliver(id), (id) => {
       replaceContract(this.state, id, Math.random);
-      this.acted();
+      this.spent();
     });
+    this.projectsPage = new ProjectsPage(this);
 
-    const holder = el('div', { class: 'factory-room-holder' }, this.busy);
-    const status = el('div', { class: 'factory-status' }, this.creditsText, this.powerText, el('span', { class: 'factory-level' }, this.levelText, el('span', { class: 'factory-gauge' }, this.levelBar)));
-    const holdButton = chip('Soute', () => openHold(this.state, this.rates.perMinute()));
-    const workshopButton = chip('Atelier', () => openWorkshop(this));
-    const buildButton = chip('Aménager', () => this.setBuilding(true));
-    buildButton.classList.add('factory-main');
-    const playPanel = el('div', { class: 'factory-play' }, this.board.element, el('div', { class: 'factory-play-buttons' }, holdButton, workshopButton, buildButton));
-    const tools = el('div', { class: 'factory-tools' });
-    const buildPanel = el('div', { class: 'factory-build' }, el('div', { class: 'factory-bar' }, this.barText, this.barButtons), this.palette, tools);
-    this.screen = el('div', { class: 'factory' }, topBar("L'Usine Filante", helpSlot(FACTORY_HELP)), status, this.rateBar, this.hintBand, holder, this.toastBox, playPanel, buildPanel);
-    root.append(this.screen);
-    this.view = new RoomView(this.room, holder);
-    this.editor = new RoomEditor(this, state.pieces);
-
-    for (const { id, label, icon } of TOOLS) {
-      const button = toolButton(label, icon);
-      button.addEventListener('click', () => this.editor.setTool(id));
-      this.toolButtons.set(id, button);
-      tools.append(button);
+    for (const { id, label, icon } of TABS) {
+      const button = el('button', { class: 'factory-tab', type: 'button' });
+      button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg><span>${label}</span><i class="factory-tab-dot" hidden></i>`;
+      button.addEventListener('click', () => this.openTab(id));
+      this.tabButtons.set(id, button);
+      this.tabBar.append(button);
     }
-    this.undoButton.addEventListener('click', () => this.editor.undo());
-    this.redoButton.addEventListener('click', () => this.editor.redo());
-    const done = toolButton('Terminé', 'M5 13l5 5L20 7');
-    done.classList.add('factory-main');
-    done.addEventListener('click', () => this.setBuilding(false));
-    tools.append(this.undoButton, this.redoButton, done);
-    // Outside the building mode, touching the room opens it, on the piece touched.
-    this.view.canvas.addEventListener('click', (event) => {
-      if (this.editor.enabled || this.catchUp) return;
-      const at = this.view.toCells(event.clientX, event.clientY);
-      const piece = pieceAt(this.editor.pieces, { x: Math.floor(at.x), y: Math.floor(at.y) });
-      if (!piece) return;
-      this.setBuilding(true);
-      this.editor.choose(piece);
-    });
+    const status = el('div', { class: 'factory-status' }, this.creditsText, this.powerText);
+    this.pages = el('div', { class: 'factory-pages' }, this.shipPage.element, this.contractsPage.element, this.projectsPage.element, this.holdPage.element);
+    this.screen = el('div', { class: 'factory' }, topBar("L'Usine Filante", helpSlot(FACTORY_HELP)), status, this.pages, this.tabBar, this.busy, this.toastBox);
+    root.append(this.screen);
 
+    this.openTab('ship');
     this.fitHeight();
-    this.changed(false);
     window.addEventListener('resize', this.fitHeight);
     window.addEventListener('popstate', this.onBack);
     window.addEventListener('pagehide', this.saveNow);
@@ -158,44 +139,104 @@ class FactoryScreen {
     window.removeEventListener('popstate', this.onBack);
     window.removeEventListener('pagehide', this.saveNow);
     document.removeEventListener('visibilitychange', this.onVisibility);
-    this.view.destroy();
+    this.roomScreen?.destroy();
     freeCanvas(...this.screen.querySelectorAll('canvas'));
   }
 
-  // What the editor and the windows call.
+  // Going around.
 
-  changed(layoutChanged: boolean): void {
-    if (layoutChanged) {
-      this.state.pieces = this.editor.pieces;
-      this.simulation.setPieces(this.editor.pieces);
-      this.rates.restart();
-      this.saveSoon();
-    }
-    for (const [id, button] of this.toolButtons) button.setAttribute('aria-pressed', String(this.editor.tool === id));
-    this.undoButton.disabled = !this.editor.history.canUndo;
-    this.redoButton.disabled = !this.editor.history.canRedo;
-    this.fillPalette();
-    this.fillBarButtons();
-    this.refreshPanel();
+  private openTab(tab: Tab): void {
+    if (!this.roomScreen && this.tab === 'ship') this.shipPage.hide();
+    this.leaveRoomScreen();
+    this.tab = tab;
+    for (const [id, button] of this.tabButtons) button.setAttribute('aria-current', String(id === tab));
+    const shown = { ship: this.shipPage.element, contracts: this.contractsPage.element, projects: this.projectsPage.element, hold: this.holdPage.element }[tab];
+    for (const page of this.pages.children as HTMLCollectionOf<HTMLElement>) page.hidden = page !== shown;
+    if (tab === 'ship') this.shipPage.show();
+    else shown.scrollTop = 0;
+    this.refresh();
+  }
+
+  openRoom(id: RoomId): void {
+    if (this.catchUp) return;
+    const owned = this.state.rooms.find((room) => room.id === id);
+    if (!owned) return;
+    if (!this.roomScreen && this.tab === 'ship') this.shipPage.hide();
+    this.leaveRoomScreen();
+    if (!this.histories.has(id)) this.histories.set(id, new History());
+    this.roomScreen = new RoomScreen(this, owned, this.histories.get(id)!);
+    this.screen.classList.add('is-in-room');
+    this.pages.append(this.roomScreen.element);
+    for (const page of this.pages.children as HTMLCollectionOf<HTMLElement>) page.hidden = page !== this.roomScreen.element;
+  }
+
+  leaveRoom(): void {
+    this.openTab('ship');
+  }
+
+  showProject(id: string): void {
+    this.openTab('projects');
+    this.projectsPage.show(id);
+  }
+
+  showHold(): void {
+    this.openTab('hold');
+  }
+
+  private leaveRoomScreen(): void {
+    if (!this.roomScreen) return;
+    this.roomScreen.destroy();
+    freeCanvas(...this.roomScreen.element.querySelectorAll('canvas'));
+    this.roomScreen.element.remove();
+    this.roomScreen = null;
+    this.screen.classList.remove('is-in-room');
+  }
+
+  // What the pages call.
+
+  roomRates(room: OwnedRoom): ItemCounts | null {
+    return this.meters.get(room.id)?.perMinute() ?? null;
+  }
+
+  shipRates(): ItemCounts | null {
+    return this.shipMeter.perMinute();
+  }
+
+  layoutChanged(room: OwnedRoom): void {
+    this.meters.get(room.id)?.restart();
+    this.shipMeter.restart();
+    this.saveSoon();
   }
 
   spent(): void {
-    this.acted();
+    this.saveSoon();
+    this.refresh();
   }
 
-  newPiece(type: PlaceableType, id: number): Piece {
-    const piece: Piece = { id, type, x: 0, y: 0, dir: 1 };
-    if (type === 'hatchIn') piece.item = ITEM_IDS.find((item) => this.state.hold[item] > 0) ?? 'ferriteIngot';
-    if (isMachine(type)) piece.recipe = recipesFor(this.state, type)[0];
-    return piece;
+  finished(project: Project, granted: Granted): void {
+    this.ship.refreshLimits();
+    const { unlock } = project;
+    if (unlock.kind === 'grow') {
+      // The room took its new floor: undo would bring back pieces that no longer touch the hull.
+      this.ship.relayout(unlock.room);
+      this.histories.delete(unlock.room);
+      this.meters.get(unlock.room)?.restart();
+      this.shipMeter.restart();
+    }
+    if (unlock.kind === 'room') {
+      this.ship.sync();
+      this.meters.set(unlock.room, new RateMeter());
+      this.shipPage.sync();
+    }
+    if (unlock.kind === 'speed') this.toast(project.name);
+    else openProjectDone(project, this.state, granted);
+    this.saveNow();
+    this.refresh();
   }
 
-  refusesNew(type: PlaceableType): string | null {
-    if (!isMachine(type)) return null;
-    const { name, power } = MACHINES[type];
-    if (this.leftToPlace(type) <= 0) return `${name} : elles sont toutes posées. L’atelier en vend.`;
-    const free = reactorPower(this.state) - powerUsed(this.editor.pieces);
-    return power > free ? `${name} : il faut ${power} ⚡, il en reste ${Math.max(0, free)}. Retire une machine de la salle ou agrandis le réacteur.` : null;
+  renamed(): void {
+    this.shipPage.sync();
+    this.saveSoon();
   }
 
   toast(text: string): void {
@@ -210,27 +251,13 @@ class FactoryScreen {
     }, 3000);
   }
 
-  private leftToPlace(type: PlaceableType): number {
-    if (!isMachine(type)) return Infinity;
-    return this.state.owned[type] - this.editor.pieces.filter((piece) => piece.type === type).length;
-  }
-
-  // Contracts and purchases.
-
   private deliver(id: number): void {
     const delivery = deliver(this.state, id, Date.now(), todayKey(), Math.random);
     if (!delivery) return;
-    this.simulation.capacity = capacityAt(levelOf(this.state));
     // The game first: coins without the contract gone could be earned twice.
     if (this.saveNow()) addCoins(delivery.coins);
     this.toast(`+${credits(delivery.credits)}${delivery.coins > 0 ? ` et ${delivery.coins} pièces du site` : ''}`);
-    if (delivery.newLevel) openLevel(delivery.newLevel);
-    this.changed(false);
-  }
-
-  private acted(): void {
-    this.saveSoon();
-    this.changed(false);
+    this.refresh();
   }
 
   // Saving: grouped after a change, at once when the page goes away. Never at each step.
@@ -242,7 +269,7 @@ class FactoryScreen {
 
   private readonly saveNow = (): boolean => {
     window.clearTimeout(this.saveTimer);
-    this.state.contents = this.simulation.contents();
+    this.ship.keep();
     try {
       saveFactory(this.state);
       return true;
@@ -265,195 +292,87 @@ class FactoryScreen {
     const awayMs = now - this.state.playedUntil;
     let due = stepsDue(this.state, now);
     if (!this.catchUp && due > AWAY_STEPS) {
-      this.catchUp = { awayMs, capped: now - this.state.playedUntil < awayMs - 1000, storedBefore: { ...this.simulation.stored }, computeMs: 0 };
+      this.catchUp = { awayMs, capped: now - this.state.playedUntil < awayMs - 1000, storedBefore: this.ship.stored(), computeMs: 0, run: new CatchingUp(this.state, this.ship, due) };
       this.busy.classList.add('is-shown');
+      if (this.roomScreen) this.roomScreen.frozen = true;
     }
     if (this.catchUp) {
       const start = performance.now();
-      while (due > 0 && performance.now() - start < CATCH_UP_SLICE_MS) {
-        const batch = Math.min(due, CATCH_UP_BATCH);
-        playSteps(this.state, this.simulation, batch);
-        due -= batch;
-      }
+      const { run } = this.catchUp;
+      while (!run.done && performance.now() - start < CATCH_UP_SLICE_MS) run.advance(CATCH_UP_BATCH);
       this.catchUp.computeMs += performance.now() - start;
-      if (due === 0) this.caughtUp(this.catchUp);
+      if (run.done) this.caughtUp(this.catchUp);
     } else {
       for (; due > 0; due--) {
-        playSteps(this.state, this.simulation, 1);
+        playSteps(this.state, this.ship, 1);
         this.stepsDone++;
-        this.rates.afterStep(this.simulation, this.stepsDone);
+        for (const [id, meter] of this.meters) meter.afterStep(() => this.ship.room(id).stored, this.stepsDone);
+        this.shipMeter.afterStep(() => this.ship.stored(), this.stepsDone);
       }
     }
     const ahead = Math.min(1, Math.max(0, (now - this.state.playedUntil) / STEP_MS));
-    this.view.draw(this.editor.pieces, this.simulation, this.editor.selected, this.editor.preview(), (now % 3_600_000) / 1000, ahead);
+    const seconds = (now % 3_600_000) / 1000;
+    this.roomScreen?.draw(seconds, ahead);
     if (time - this.panelAt < PANEL_REFRESH_MS) return;
     this.panelAt = time;
-    this.refreshPanel();
+    this.refresh();
     this.checkTiers();
   };
 
   private caughtUp(catchUp: CatchUp): void {
     this.catchUp = null;
     this.busy.classList.remove('is-shown');
-    this.rates.restart();
+    if (this.roomScreen) this.roomScreen.frozen = false;
+    for (const meter of this.meters.values()) meter.restart();
+    this.shipMeter.restart();
     this.saveNow();
-    if (catchUp.awayMs < SUMMARY_AFTER_MS || this.editor.pieces.length === 0) return;
+    const built = this.state.rooms.some((room) => room.pieces.length > 0);
+    if (catchUp.awayMs < SUMMARY_AFTER_MS || !built) return;
+    const stored = this.ship.stored();
     const gained = noItems();
-    for (const item of ITEM_IDS) gained[item] = this.simulation.stored[item] - catchUp.storedBefore[item];
+    for (const item of ITEM_IDS) gained[item] = stored[item] - catchUp.storedBefore[item];
     const waiting = new Set<ItemId>();
     const full = new Set<ItemId>();
     let blocked = 0;
-    for (const piece of this.editor.pieces) {
-      const status = this.simulation.statusOf(piece);
-      const fullItem = piece.type === 'hatchOut' ? this.simulation.fullItemAt(piece) : null;
-      if (fullItem) full.add(fullItem);
-      // A machine that waits a moment is no news in a room that works: only told when nothing came in.
-      if (ITEM_IDS.some((item) => gained[item] > 0)) continue;
-      if (status?.kind === 'blocked' && isMachine(piece.type)) blocked++;
-      if (status?.kind === 'waiting') waiting.add(status.missing);
+    for (const room of this.state.rooms) {
+      const simulation = this.ship.room(room.id);
+      for (const piece of room.pieces) {
+        const status = simulation.statusOf(piece);
+        const fullItem = piece.type === 'hatchOut' ? simulation.fullItemAt(piece) : null;
+        if (fullItem && !ITEMS[fullItem].unstored) full.add(fullItem);
+        // A machine that waits a moment is no news in a ship that works: only told when nothing came in.
+        if (ITEM_IDS.some((item) => gained[item] > 0)) continue;
+        if (status?.kind === 'blocked' && isMachine(piece.type)) blocked++;
+        if (status?.kind === 'waiting') waiting.add(status.missing);
+      }
     }
     openAbsence({ awayMs: catchUp.awayMs, gained, full: [...full], waiting: [...waiting], blocked, computeMs: catchUp.computeMs, capped: catchUp.capped });
   }
 
   private checkTiers(): void {
-    const rates = this.rates.wholeMinute();
+    const rates = this.shipMeter.wholeMinute();
     if (!rates) return;
     const [done] = completeTiers(this.state, rates, Date.now());
     if (!done) return;
     openTier(done);
-    this.acted();
+    this.spent();
   }
 
-  // The panels.
-
-  private setBuilding(building: boolean): void {
-    if (this.catchUp) return;
-    this.editor.setTool('belt');
-    this.editor.enabled = building;
-    this.screen.classList.toggle('is-building', building);
-    this.changed(false);
-  }
-
-  private refreshPanel(): void {
+  /** The numbers on screen, a few times a second. */
+  private refresh(): void {
     const { state } = this;
-    const level = levelOf(state);
     setText(this.creditsText, credits(state.credits));
-    setText(this.powerText, `⚡ ${powerUsed(this.editor.pieces)}/${reactorPower(state)}`);
-    setText(this.levelText, `Niv. ${level}`);
-    this.levelBar.style.width = `${levelProgress(state) * 100}%`;
-    this.board.refresh(state);
-    this.refreshRates();
-    setText(this.hint, this.hintText());
-    this.hint.hidden = this.hint.textContent === '';
-    this.hintBand.hidden = level > 1;
-    setText(this.barText, this.barMessage());
-  }
-
-  private refreshRates(): void {
-    const rates = this.rates.perMinute();
-    const shown = rates ? ITEM_IDS.filter((item) => rates[item] !== 0) : [];
-    const idle = this.editor.pieces.length === 0 ? 'Salle vide' : rates ? 'Rien n’entre en soute' : 'Mesure du débit…';
-    const key = shown.length > 0 ? shown.map((item) => `${item}${rates![item]}`).join() : idle;
-    if (key === this.ratesKey) return;
-    this.ratesKey = key;
-    this.rateBar.replaceChildren(...(shown.length === 0
-      ? [el('span', { class: 'factory-rate', text: idle })]
-      : shown.map((item) => el('span', { class: `factory-rate${rates![item] < 0 ? ' is-down' : ''}`, title: ITEMS[item].name }, itemIcon(item, 18), `${rates![item] > 0 ? '+' : ''}${rates![item]}/min`))));
-  }
-
-  /** A word for the first minutes only. */
-  private hintText(): string {
-    if (levelOf(this.state) > 1 || this.catchUp) return '';
-    const has = (type: Piece['type']): boolean => this.editor.pieces.some((piece) => piece.type === type);
-    if (!this.editor.enabled) {
-      if (this.state.contracts.some((contract) => canDeliver(this.state, contract))) return 'Un contrat est prêt : livre-le !';
-      return has('hatchOut') ? '' : 'Touche « Aménager » pour monter ta première chaîne.';
+    setText(this.powerText, `⚡ ${shipPowerUsed(state)}/${reactorPower(state)}`);
+    this.tabButtons.get('contracts')!.querySelector('i')!.hidden = !ContractsPage.anyReady(state);
+    this.tabButtons.get('projects')!.querySelector('i')!.hidden = !ProjectsPage.anyReady(state);
+    if (this.roomScreen) {
+      this.roomScreen.refresh();
+      return;
     }
-    const linked = (from: Piece['type'], to: Piece['type']): boolean => this.editor.pieces.some((piece) => piece.type === from && leadsTo(this.editor.pieces, piece, to));
-    if (!has('drill')) return 'Fais glisser la foreuse du bas de l’écran jusqu’au bord de la salle.';
-    if (!has('smelter')) return 'Fais glisser la fonderie dans la salle, un peu plus loin.';
-    if (!linked('drill', 'smelter')) return 'Relie-les : avec l’outil Tapis, glisse le doigt de la foreuse à la fonderie.';
-    if (!has('hatchOut')) return 'Fais glisser un sas de sortie jusqu’au bord : il mène à la soute.';
-    if (!linked('smelter', 'hatchOut')) return 'Glisse le doigt de la fonderie au sas de sortie.';
-    return this.simulation.stored.ferriteIngot > 0 ? 'Ça tourne ! Touche « Terminé ».' : 'Tout est relié : le premier lingot arrive.';
-  }
-
-  private barMessage(): string {
-    const { selection, tool } = this.editor;
-    if (selection.length > 1) return `${selection.length} pièces choisies : fais glisser l’une d’elles pour tout déplacer.`;
-    if (selection.length === 1) return this.describe(selection[0]);
-    if (tool === 'select') return 'Glisse le doigt en diagonale pour encadrer les pièces à choisir.';
-    if (tool === 'erase') return 'Passe le doigt sur ce que tu veux retirer. Les machines restent à toi.';
-    return 'Glisse pour tracer un tapis, touche une case vide pour en poser un seul.';
-  }
-
-  private describe(piece: Piece): string {
-    const name = pieceName(piece.type);
-    const status = this.simulation.statusOf(piece);
-    if (piece.type === 'hatchOut') {
-      const full = this.simulation.fullItemAt(piece);
-      return full ? `${name} : la soute est pleine de ${ITEMS[full].plural}.` : `${name} : envoie dans la soute ce qu’il reçoit.`;
-    }
-    if (status?.kind === 'active') return `${name} : au travail.`;
-    if (status?.kind === 'waiting') return `${name} en attente : il manque ${ITEMS[status.missing].some}.`;
-    if (status?.kind === 'blocked') return leadsNowhere(this.editor.pieces, piece) ? `${name} arrêtée : rien ne prend ses objets au bout de sa flèche verte.` : `${name} arrêtée : la suite est pleine.`;
-    if (piece.type === 'hatchIn' && piece.item) return `${name} : sort ${ITEMS[piece.item].some} de la soute (reste ${number(this.state.hold[piece.item])}).`;
-    if (piece.type === 'splitter') return `${name} : partage ce qui arrive entre ses sorties reliées.`;
-    if (piece.type === 'crossing') return `${name} : deux lignes se croisent sans se mélanger.`;
-    return this.editor.tool === 'belt' ? `${name} : touche-le encore pour le tourner.` : `${name} : « Tourner » change son sens.`;
-  }
-
-  private fillBarButtons(): void {
-    const { editor, state } = this;
-    const { selection } = editor;
-    const buttons: HTMLElement[] = [];
-    if (selection.length === 1) {
-      const [piece] = selection;
-      const choice = (item: ItemId, isChosen: boolean, choose: () => void): void => {
-        const button = chip('', choose);
-        button.append(itemIcon(item));
-        button.setAttribute('aria-label', ITEMS[item].name);
-        button.setAttribute('aria-pressed', String(isChosen));
-        buttons.push(button);
-      };
-      if (piece.type === 'hatchIn') {
-        for (const item of ITEM_IDS) if (state.hold[item] > 0 || piece.item === item) choice(item, piece.item === item, () => editor.setHatchItem(item));
-      }
-      if (isMachine(piece.type)) {
-        const recipes = recipesFor(state, piece.type);
-        if (recipes.length > 1) for (const recipe of recipes) choice(RECIPES[recipe].output, piece.recipe === recipe, () => editor.setRecipe(recipe));
-      }
-      if (piece.type !== 'hatchOut' && piece.type !== 'crossing') buttons.push(chip('Tourner', () => editor.turnSelected()));
-      if (piece.type === 'belt') buttons.push(chip('Retirer la ligne', () => editor.storeLine()));
-    }
-    if (selection.length > 0) buttons.push(chip('Retirer', () => editor.storeSelected()));
-    else if (editor.tool === 'belt') {
-      buttons.push(chip(editor.liftBelts ? 'Tracé : au-dessus du doigt' : 'Tracé : sous le doigt', () => {
-        editor.liftBelts = !editor.liftBelts;
-        this.changed(false);
-      }));
-    }
-    this.barButtons.replaceChildren(...buttons);
-  }
-
-  /** Machines owned, hatches, and the junctions once unlocked. */
-  private fillPalette(): void {
-    const types = PALETTE.filter((type) => (isMachine(type) ? this.state.owned[type] > 0 : type.startsWith('hatch') || levelOf(this.state) >= JUNCTION_LEVEL));
-    const key = types.join();
-    if (key !== this.paletteKey) {
-      this.paletteKey = key;
-      this.palette.replaceChildren(...types.map((type) => {
-        const button = el('button', { class: 'factory-palette-button', type: 'button', 'data-piece': type }, pieceIcon(this.newPiece(type, 0)), el('span', { text: pieceName(type) }), el('span', { class: 'factory-palette-count' }));
-        this.editor.addSource(button, type);
-        return button;
-      }));
-    }
-    for (const button of this.palette.children as HTMLCollectionOf<HTMLElement>) {
-      const type = button.dataset.piece as PlaceableType;
-      const left = this.leftToPlace(type);
-      button.lastElementChild!.textContent = left === Infinity ? '' : `×${left}`;
-      button.classList.toggle('is-empty', this.refusesNew(type) !== null);
-    }
+    if (this.tab === 'ship') this.shipPage.refresh();
+    else if (this.tab === 'contracts') this.contractsPage.refresh(state);
+    else if (this.tab === 'projects') this.projectsPage.refresh();
+    else this.holdPage.refresh(state, this.shipMeter.perMinute(), state.rooms.map((room) => ({ name: roomName(room), rates: this.roomRates(room) })));
   }
 
   /** The phone's real inner height: 100dvh is not trusted in an installed app. */
@@ -468,31 +387,13 @@ class FactoryScreen {
     this.backGuarded = true;
   };
 
-  /** Back closes the window, the selection, then the building mode, and asks once more before leaving the game. */
+  /** Back closes the window, then leaves the room or the tab for the ship, and asks once more before leaving the game. */
   private readonly onBack = (): void => {
     if (!this.backGuarded) return;
     this.backGuarded = false;
     if (closePanel()) return;
-    if (this.editor.selected.size > 0 || this.editor.tool !== 'belt') this.editor.setTool('belt');
-    else if (this.editor.enabled) this.setBuilding(false);
+    if (this.roomScreen) this.roomScreen.back();
+    else if (this.tab !== 'ship') this.openTab('ship');
     else this.toast('Encore un retour pour quitter le jeu.');
   };
-}
-
-/** Nothing stands at the exit, or something that takes nothing from this side. */
-function leadsNowhere(pieces: Piece[], piece: Piece): boolean {
-  const next = pieceAt(pieces, exitCell(piece));
-  return !next || !takesFrom(next, piece.dir);
-}
-
-function chip(label: string, action: () => void): HTMLButtonElement {
-  const button = el('button', { class: 'factory-chip', type: 'button' }, label);
-  button.addEventListener('click', action);
-  return button;
-}
-
-function toolButton(label: string, path: string): HTMLButtonElement {
-  const button = el('button', { class: 'factory-tool', type: 'button' });
-  button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><span>${label}</span>`;
-  return button;
 }

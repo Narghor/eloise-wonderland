@@ -47,13 +47,12 @@ const SNAP_TO_HULL = 2.3;
 const NOTHING: ReadonlySet<number> = new Set();
 
 export class RoomEditor {
-  /** Off outside the building mode: touches on the room do nothing here. */
-  enabled = false;
+  /** Off while the ship catches up with the time away: touches on the room do nothing then. */
+  enabled = true;
   tool: Tool = 'belt';
   selected: ReadonlySet<number> = NOTHING;
   /** Belts traced above the finger rather than under it: both are being tried out. */
   liftBelts = false;
-  readonly history = new History();
   private gesture: Gesture | null = null;
   private pointerId: number | null = null;
   /** Where the finger came down, in page pixels then in cells. */
@@ -62,7 +61,7 @@ export class RoomEditor {
   /** Touch hides what is under it, a mouse does not: only touch lifts the preview. */
   private lifts = false;
 
-  constructor(private readonly host: EditorHost, public pieces: Piece[]) {
+  constructor(private readonly host: EditorHost, public pieces: Piece[], readonly history = new History()) {
     const { canvas } = host.view;
     canvas.addEventListener('pointerdown', this.onDown);
     canvas.addEventListener('pointermove', this.onMove);

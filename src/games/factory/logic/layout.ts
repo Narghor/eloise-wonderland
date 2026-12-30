@@ -1,4 +1,4 @@
-import type { ItemId } from '../data/items';
+import { MELTS, type ItemId } from '../data/items';
 import { MACHINES, RECIPES, type MachineId, type Recipe, type RecipeId } from '../data/machines';
 import type { Room } from '../data/rooms';
 
@@ -10,7 +10,7 @@ export type Direction = 0 | 1 | 2 | 3;
 export const MOVES: readonly (readonly [number, number])[] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
 /**
- * hatchIn brings an item from the hold into the room, hatchOut stores what reaches it. A splitter deals what comes
+ * hatchIn (the arrival dock) brings an item from the hold into the room, hatchOut (the shipping dock) stores what reaches it. A splitter deals what comes
  * from behind to its three other sides in turn; two lines go straight through a crossing without mixing.
  */
 export type PieceType = 'belt' | 'splitter' | 'crossing' | 'hatchIn' | 'hatchOut' | MachineId;
@@ -49,7 +49,7 @@ export function sizeOf(type: PieceType): number {
 
 export function pieceName(type: PieceType): string {
   if (isMachine(type)) return MACHINES[type].name;
-  return { belt: 'Tapis', splitter: 'Répartiteur', crossing: 'Croisement', hatchIn: "Sas d'entrée", hatchOut: 'Sas de sortie' }[type];
+  return { belt: 'Tapis', splitter: 'Répartiteur', crossing: 'Croisement', hatchIn: 'Quai d’arrivée', hatchOut: 'Quai d’envoi' }[type];
 }
 
 export function opposite(dir: Direction): Direction {
@@ -141,10 +141,53 @@ export function refusal(room: Room, others: Piece[], placed: Piece[]): string | 
     const cells = cellsOf(piece);
     if (cells.some((cell) => !isFloor(room, cell))) return 'Ça dépasse de la salle.';
     if (cells.some((cell) => { const under = pieceAt(others, cell); return under !== null && under.type !== 'belt'; })) return 'La place est déjà prise.';
-    const needsHull = piece.type === 'hatchIn' || piece.type === 'hatchOut' || (isMachine(piece.type) && MACHINES[piece.type].onHull);
-    if (needsHull && !touchesHull(room, piece)) return `${pieceName(piece.type)} : à poser contre le bord de la salle.`;
+    if (needsHull(piece) && !touchesHull(room, piece)) return `${pieceName(piece.type)} : à poser contre le bord de la salle.`;
   }
   return null;
+}
+
+/** Docks and drills stand against the hull. */
+export function needsHull(piece: Piece): boolean {
+  return piece.type === 'hatchIn' || piece.type === 'hatchOut' || (isMachine(piece.type) && MACHINES[piece.type].onHull);
+}
+
+/** Where pieces that must touch the hull may go when the room grows: the edge they stood on moved right or down. */
+const GROW_MOVES: readonly (readonly [number, number])[] = [[1, 0], [0, 1], [1, 1]];
+
+/**
+ * The layout of a room that grew. Pieces stay where they are, but those that must touch the hull and no longer do
+ * follow the edge that moved; a belt fills the gap they leave between them and the piece they were joined to. A
+ * piece that finds no place is taken away (it goes back to the stock of machines, ready to be set again).
+ */
+export function grownLayout(room: Room, pieces: Piece[]): { pieces: Piece[]; moved: number; removed: Piece[] } {
+  let layout = pieces.filter((piece) => !needsHull(piece) || touchesHull(room, piece));
+  const lost = pieces.filter((piece) => !layout.includes(piece));
+  const removed: Piece[] = [];
+  const vacated: Cell[] = [];
+  for (const piece of lost) {
+    const place = GROW_MOVES.map(([dx, dy]) => ({ ...piece, x: piece.x + dx, y: piece.y + dy })).find((candidate) => refusal(room, layout, [candidate]) === null);
+    if (!place) {
+      removed.push(piece);
+      continue;
+    }
+    layout = withPieces(layout, [place]);
+    vacated.push(...cellsOf(piece));
+  }
+  // A belt in every freed cell that something sends to and whose next cell takes from it.
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const cell of vacated) {
+      if (pieceAt(layout, cell)) continue;
+      const sender = layout.flatMap((piece) => exitsOf(piece).filter((exit) => sameCell(exit.cell, cell))).find(({ dir }) => {
+        const next = pieceAt(layout, { x: cell.x + MOVES[dir][0], y: cell.y + MOVES[dir][1] });
+        return next !== null && takesFrom(next, dir);
+      });
+      if (!sender) continue;
+      layout = [...layout, { id: nextId(layout), type: 'belt', x: cell.x, y: cell.y, dir: sender.dir }];
+      grew = true;
+    }
+  }
+  return { pieces: layout, moved: lost.length - removed.length, removed };
 }
 
 /** The layout with these pieces set in it: they replace their former selves and the belts under them. */
@@ -184,6 +227,39 @@ export function leadsTo(pieces: Piece[], from: Piece, type: PieceType): boolean 
     });
   };
   return follow(from, null);
+}
+
+/**
+ * Belts, splitters and crossings that an item which melts reaches only after too long a way: it melts before
+ * getting there. Counted along the shortest way from where it comes into the room, as the engine does.
+ */
+export function meltingPieces(pieces: Piece[]): Set<number> {
+  const shortest = new Map<number, number>();
+  const seen = new Set<string>();
+  const limits = new Map<number, number>();
+  let wave: { piece: Piece; travel: Direction | null; cells: number; melts: number }[] = [];
+  for (const piece of pieces) {
+    const item = piece.type === 'hatchIn' ? piece.item : recipeOf(piece)?.output;
+    const melts = item ? MELTS[item] : undefined;
+    if (melts !== undefined) wave.push({ piece, travel: null, cells: 0, melts });
+  }
+  while (wave.length > 0) {
+    const next: typeof wave = [];
+    for (const { piece, travel, cells, melts } of wave) {
+      for (const { dir, cell } of exitsOf(piece).filter((exit) => piece.type !== 'crossing' || exit.dir === travel)) {
+        const target = pieceAt(pieces, cell);
+        if (!target || !takesFrom(target, dir) || (target.type !== 'belt' && target.type !== 'splitter' && target.type !== 'crossing')) continue;
+        const key = `${target.id},${target.type === 'crossing' ? dir : ''}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        shortest.set(target.id, Math.min(shortest.get(target.id) ?? Infinity, cells + 1));
+        limits.set(target.id, Math.max(limits.get(target.id) ?? 0, melts));
+        next.push({ piece: target, travel: dir, cells: cells + 1, melts });
+      }
+    }
+    wave = next;
+  }
+  return new Set([...shortest].filter(([id, cells]) => cells > limits.get(id)!).map(([id]) => id));
 }
 
 /** Every belt joined to this one, before and after it. */

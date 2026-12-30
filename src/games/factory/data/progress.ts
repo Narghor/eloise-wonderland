@@ -1,39 +1,15 @@
 import type { ItemId } from './items';
 
-// The pace of the game: levels, reactor, hold, contracts, tiers. First values, set with the simulator at step 3.
+// The pace of the game outside the projects: contracts, coins, automation goals. Set with tools/factory-sim.mjs.
 
-/** Experience to reach each level, from level 1. A contract gives as much as its items are worth. */
-export const LEVEL_XP = [0, 60, 900, 4500, 80_000];
-/** Told when the level is reached. */
-export const LEVEL_NEWS: Record<number, string> = {
-  2: 'La presse est en vente à l’Atelier. Le répartiteur et le croisement de tapis sont offerts : ils t’attendent dans « Aménager ».',
-  3: 'Nouveau minerai : la cuprine. Touche une foreuse, puis l’image du minerai bleu-vert. Sur la fonderie qui le reçoit, touche l’image du lingot orange. La tréfileuse est en vente à l’Atelier.',
-  4: 'L’assembleuse est en vente à l’Atelier : elle fabrique des circuits avec des plaques et des fils.',
-  5: 'Nouvelles fabrications : touche une tréfileuse puis l’image des tiges, ou une assembleuse puis l’image du moteur.',
-};
-export const JUNCTION_LEVEL = 2;
-
-export interface ReactorStage {
-  power: number;
-  /** What the works to reach this stage ask for. */
-  credits: number;
-  items: Partial<Record<ItemId, number>>;
-}
-
-export const REACTOR: ReactorStage[] = [
-  { power: 10, credits: 0, items: {} },
-  { power: 22, credits: 500, items: { plate: 250 } },
-  { power: 40, credits: 30_000, items: { circuit: 5000, plate: 4000 } },
-];
-
-/** Minutes of one line's production the hold keeps of each item, by level: nine hours from level 4 on. */
-export const HOLD_MINUTES = [120, 240, 420, 540, 660];
-
-/** Minutes of one line's production a contract asks for, by level. */
-export const CONTRACT_MINUTES: [number, number][] = [[2, 4], [8, 20], [15, 40], [30, 90], [40, 120]];
+/**
+ * Minutes of one line's production a contract asks for, by stage: the number of projects done that brought a new
+ * machine, recipe or room. The last entry holds for every stage beyond.
+ */
+export const CONTRACT_MINUTES: [number, number][] = [[2, 4], [6, 15], [10, 25], [15, 40], [20, 60], [30, 90], [40, 120], [50, 150]];
 /** Contracts pay this much over the value of their items. */
 export const CONTRACT_BONUS = 1.2;
-/** Share of contracts that ask for two items, from level 3. */
+/** Share of contracts that ask for two items, once three kinds can be asked. */
 export const DOUBLE_SHARE = 0.35;
 /** The very first contracts, so the first minutes are the same for everyone. */
 export const FIRST_CONTRACTS = [15, 30, 45];
@@ -42,22 +18,31 @@ export const FIRST_CONTRACTS = [15, 30, 45];
 export const COINS_PER_CONTRACT = 3;
 export const DAILY_COINS = 40;
 
-/** A tier is done once its item comes in by itself at this pace, without drawing anything from the hold. */
+/** A goal is reached once its item comes in by itself at this pace, without drawing anything from the hold. */
 export interface Tier {
   id: string;
   name: string;
   item: ItemId;
   perMinute: number;
-  level: number;
   credits: number;
 }
 
 export const TIERS: Tier[] = [
-  { id: 'ingot', name: 'Premiers lingots', item: 'ferriteIngot', perMinute: 14, level: 1, credits: 40 },
-  { id: 'plate', name: 'Ferrite automatisée', item: 'plate', perMinute: 7, level: 2, credits: 150 },
-  { id: 'wire', name: 'Cuprine automatisée', item: 'wire', perMinute: 14, level: 3, credits: 500 },
-  { id: 'circuit', name: 'Circuits automatisés', item: 'circuit', perMinute: 7, level: 4, credits: 4000 },
-  { id: 'motor', name: 'Moteurs automatisés', item: 'motor', perMinute: 7, level: 5, credits: 12_000 },
+  { id: 'ingot', name: 'Premiers lingots', item: 'ferriteIngot', perMinute: 14, credits: 40 },
+  { id: 'plate', name: 'Plaques en continu', item: 'plate', perMinute: 7, credits: 150 },
+  { id: 'wire', name: 'Fils en continu', item: 'wire', perMinute: 14, credits: 500 },
+  { id: 'circuit', name: 'Circuits en continu', item: 'circuit', perMinute: 7, credits: 4000 },
+  { id: 'motor', name: 'Moteurs en continu', item: 'motor', perMinute: 7, credits: 12_000 },
+  { id: 'coldCell', name: 'Cartouches en continu', item: 'coldCell', perMinute: 7, credits: 15_000 },
+  { id: 'plate30', name: 'Pluie de plaques', item: 'plate', perMinute: 30, credits: 20_000 },
+  { id: 'crystal', name: 'Cristaux en continu', item: 'crystal', perMinute: 7, credits: 20_000 },
+  { id: 'circuit20', name: 'Circuits à la chaîne', item: 'circuit', perMinute: 20, credits: 50_000 },
+  { id: 'battery', name: 'Batteries en continu', item: 'battery', perMinute: 7, credits: 50_000 },
+  { id: 'motor15', name: 'Moteurs à la chaîne', item: 'motor', perMinute: 15, credits: 80_000 },
+  { id: 'processor', name: 'Processeurs en continu', item: 'processor', perMinute: 5, credits: 100_000 },
+  { id: 'battery15', name: 'Batteries à la chaîne', item: 'battery', perMinute: 15, credits: 200_000 },
+  { id: 'thruster', name: 'Propulseurs en continu', item: 'thruster', perMinute: 3, credits: 300_000 },
+  { id: 'thruster8', name: 'Propulseurs à la chaîne', item: 'thruster', perMinute: 8, credits: 1_000_000 },
 ];
 
 export const OFFLINE_HOURS = 10;

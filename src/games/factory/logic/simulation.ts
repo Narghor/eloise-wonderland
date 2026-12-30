@@ -1,5 +1,5 @@
-import { ITEM_IDS, type ItemId } from '../data/items';
-import { BELT_STEPS, type Recipe } from '../data/machines';
+import { ITEM_IDS, MELTS, UNSTABLE, UNSTORED, type ItemId } from '../data/items';
+import { BASE_WORK, BELT_STEPS, SPEED_STEP, type MachineId, type Recipe } from '../data/machines';
 import { exitsOf, pieceAt, recipeOf, takesFrom, type Direction, type Piece } from './layout';
 
 // The factory's engine: fixed steps, no clock, no randomness, no display. The same steps give the same result
@@ -11,6 +11,8 @@ export interface CarriedItem {
   from: Direction;
   /** Steps done on this belt; at BELT_STEPS it waits for room ahead. */
   progress: number;
+  /** For an item that melts: cells of belt gone over, this one included. */
+  cells?: number;
 }
 
 /** What a piece holds, as stored in the save. */
@@ -21,8 +23,8 @@ export interface Contents {
   inputs: Partial<Record<ItemId, number>>;
   /** Finished items waiting to leave. */
   ready: number;
-  /** Steps left before the item being made is done; 0 when nothing is being made. */
-  stepsLeft: number;
+  /** Work left before the item being made is done, BASE_WORK a step at the base speed; 0 when nothing is being made. */
+  workLeft: number;
   /** Which source goes first next time: two lines that meet take turns. */
   turn: number;
   /** Splitter: which exit goes first next time. */
@@ -35,6 +37,8 @@ interface PieceState extends Contents {
   /** Those that send their items here, and the way these arrive. */
   sources: { state: PieceState; dir: Direction }[];
   exits: { state: PieceState; dir: Direction }[];
+  /** Belts, splitters and crossings beside it, for an unstable item it carries; a crossing is its own neighbour. */
+  near: PieceState[];
 }
 
 export type PieceStatus = { kind: 'active' } | { kind: 'waiting'; missing: ItemId } | { kind: 'blocked' };
@@ -57,8 +61,11 @@ export class RoomSimulation {
   private states: PieceState[] = [];
   private byId = new Map<number, PieceState>();
 
-  /** The hold is the ship's own; `capacity` is how much of each item the hatches may fill it to. */
-  constructor(readonly hold: ItemCounts, public capacity: ItemCounts) {}
+  /**
+   * The hold is the ship's own; `capacity` is how much of each item the hatches may fill it to; `speeds` holds the
+   * speed level of each kind of machine, read at every step.
+   */
+  constructor(readonly hold: ItemCounts, public capacity: ItemCounts, readonly speeds: Readonly<Record<MachineId, number>>) {}
 
   /** Changes the layout. A piece that is moved, turned or taken away gives its items back to the hold. */
   setPieces(pieces: Piece[]): void {
@@ -71,6 +78,7 @@ export class RoomSimulation {
       const state = kept ?? emptyState(piece);
       state.sources = [];
       state.exits = [];
+      state.near = [];
       this.byId.set(piece.id, state);
       return state;
     });
@@ -84,6 +92,14 @@ export class RoomSimulation {
         state.exits.push({ state: next, dir });
         next.sources.push({ state, dir });
       }
+    }
+    const carriers = new Map<string, PieceState>();
+    for (const state of states) if (state.slots.length > 0) carriers.set(`${state.piece.x},${state.piece.y}`, state);
+    for (const state of states) {
+      if (state.slots.length === 0) continue;
+      const { x, y } = state.piece;
+      state.near = [[0, -1], [1, 0], [0, 1], [-1, 0]].flatMap(([dx, dy]) => carriers.get(`${x + dx},${y + dy}`) ?? []);
+      if (state.piece.type === 'crossing') state.near.push(state);
     }
     for (const state of states) {
       if (state.turn >= state.sources.length) state.turn = 0;
@@ -101,15 +117,15 @@ export class RoomSimulation {
       state.slots = state.slots.map((_, i) => (saved.slots[i] ? { ...saved.slots[i] } : null));
       state.inputs = { ...saved.inputs };
       state.ready = saved.ready;
-      state.stepsLeft = saved.stepsLeft;
+      state.workLeft = saved.workLeft;
       state.turn = Math.min(saved.turn, Math.max(0, state.sources.length - 1));
       state.exitTurn = Math.min(saved.exitTurn, Math.max(0, state.exits.length - 1));
     }
   }
 
   contents(): Contents[] {
-    return this.states.map(({ id, slots, inputs, ready, stepsLeft, turn, exitTurn }) => ({
-      id, slots: slots.map((slot) => (slot ? { ...slot } : null)), inputs: { ...inputs }, ready, stepsLeft, turn, exitTurn,
+    return this.states.map(({ id, slots, inputs, ready, workLeft, turn, exitTurn }) => ({
+      id, slots: slots.map((slot) => (slot ? { ...slot } : null)), inputs: { ...inputs }, ready, workLeft, turn, exitTurn,
     }));
   }
 
@@ -117,7 +133,7 @@ export class RoomSimulation {
     for (const state of this.states) {
       for (let i = 0; i < state.slots.length; i++) {
         const slot = state.slots[i];
-        if (slot !== null && slot.progress < BELT_STEPS) slot.progress++;
+        if (slot !== null && slot.progress < BELT_STEPS && !(UNSTABLE[slot.item] && stalledBy(state, slot))) slot.progress++;
       }
       if (state.recipe) this.work(state, state.recipe);
     }
@@ -129,10 +145,23 @@ export class RoomSimulation {
     return this.byId.get(id)?.slots.filter((slot) => slot !== null) ?? [];
   }
 
+  /** Unstable items stopped on a belt, and the belt beside that stops each. */
+  stalls(): { piece: Piece; by: Piece }[] {
+    const stalls: { piece: Piece; by: Piece }[] = [];
+    for (const state of this.states) {
+      for (const slot of state.slots) {
+        const by = slot && UNSTABLE[slot.item] ? stalledBy(state, slot) : null;
+        if (by && by !== state) stalls.push({ piece: state.piece, by: by.piece });
+        else if (by) stalls.push({ piece: state.piece, by: state.piece });
+      }
+    }
+    return stalls;
+  }
+
   /** Share of the current item already made, 0 when idle. */
   progressOf(piece: Piece): number {
     const state = this.byId.get(piece.id);
-    return state?.recipe && state.stepsLeft > 0 ? 1 - state.stepsLeft / state.recipe.steps : 0;
+    return state?.recipe && state.workLeft > 0 ? 1 - state.workLeft / (state.recipe.steps * BASE_WORK) : 0;
   }
 
   /** For a machine, and for a hatchOut whose hold is full; null for the rest. */
@@ -141,13 +170,13 @@ export class RoomSimulation {
     if (!state) return null;
     if (piece.type === 'hatchOut') return this.refusedBy(state) ? { kind: 'blocked' } : null;
     if (!state.recipe) return null;
-    if (state.stepsLeft > 0) return { kind: 'active' };
+    if (state.workLeft > 0) return { kind: 'active' };
     if (isFull(state, state.recipe)) return { kind: 'blocked' };
     const missing = missingInput(state, state.recipe);
     return missing ? { kind: 'waiting', missing } : { kind: 'active' };
   }
 
-  /** The item a hatchOut cannot store because the hold is full of it. */
+  /** The item a hatchOut cannot store: the hold is full of it, or it is never stored. */
   fullItemAt(piece: Piece): ItemId | null {
     const state = this.byId.get(piece.id);
     return state ? this.refusedBy(state) : null;
@@ -169,9 +198,9 @@ export class RoomSimulation {
   }
 
   private work(state: PieceState, recipe: Recipe): void {
-    if (state.stepsLeft > 0) {
-      state.stepsLeft--;
-      if (state.stepsLeft > 0) return;
+    if (state.workLeft > 0) {
+      state.workLeft = Math.max(0, state.workLeft - BASE_WORK - SPEED_STEP * this.speeds[recipe.machine]);
+      if (state.workLeft > 0) return;
       state.ready += recipe.outputCount;
       this.made[recipe.output] += recipe.outputCount;
     }
@@ -181,7 +210,7 @@ export class RoomSimulation {
       state.inputs[item as ItemId]! -= count;
       this.used[item as ItemId] += count;
     }
-    state.stepsLeft = recipe.steps;
+    state.workLeft = recipe.steps * BASE_WORK;
   }
 
   /** Takes what the sources offer: one item per free place for a belt, one from each source for a machine or a hatch. */
@@ -195,8 +224,8 @@ export class RoomSimulation {
       const { state: source, dir } = sources[index];
       const item = this.offered(source, dir);
       if (item === null || !this.accepts(state, item, dir)) continue;
-      this.takeFrom(source, item, dir);
-      this.putInto(state, item, dir);
+      const cells = this.takeFrom(source, item, dir);
+      this.putInto(state, item, dir, cells);
       state.turn = (index + 1) % sources.length;
     }
   }
@@ -206,7 +235,7 @@ export class RoomSimulation {
     if (piece.type === 'hatchIn') return piece.item && this.hold[piece.item] > 0 ? piece.item : null;
     if (state.recipe) return state.ready > 0 ? state.recipe.output : null;
     const slot = state.slots[piece.type === 'crossing' ? dir % 2 : 0];
-    if (!slot || slot.progress < BELT_STEPS) return null;
+    if (!slot || slot.progress < BELT_STEPS || (UNSTABLE[slot.item] && stalledBy(state, slot))) return null;
     if (piece.type === 'crossing') return slot.from === dir ? slot.item : null;
     if (piece.type !== 'splitter') return slot.item;
     // An exit gets the item only when none of those before it in the turn can take it.
@@ -219,34 +248,47 @@ export class RoomSimulation {
   }
 
   private accepts(state: PieceState, item: ItemId, dir: Direction): boolean {
-    if (state.piece.type === 'hatchOut') return this.hold[item] < this.capacity[item];
+    if (state.piece.type === 'hatchOut') return !UNSTORED[item] && this.hold[item] < this.capacity[item];
     if (!state.recipe) return state.slots[state.piece.type === 'crossing' ? dir % 2 : 0] === null;
     const needed = state.recipe.inputs[item];
     return needed !== undefined && (state.inputs[item] ?? 0) < needed * RESERVE;
   }
 
-  private takeFrom(state: PieceState, item: ItemId, dir: Direction): void {
+  /** Returns the cells of belt the item has gone over so far. */
+  private takeFrom(state: PieceState, item: ItemId, dir: Direction): number {
     if (state.piece.type === 'hatchIn') {
       this.hold[item]--;
       this.stored[item]--;
-    } else if (state.recipe) state.ready--;
-    else {
-      state.slots[state.piece.type === 'crossing' ? dir % 2 : 0] = null;
-      if (state.piece.type === 'splitter') state.exitTurn = (state.exits.findIndex((exit) => exit.dir === dir) + 1) % state.exits.length;
+      return 0;
     }
+    if (state.recipe) {
+      state.ready--;
+      return 0;
+    }
+    const place = state.piece.type === 'crossing' ? dir % 2 : 0;
+    const cells = state.slots[place]!.cells ?? 0;
+    state.slots[place] = null;
+    if (state.piece.type === 'splitter') state.exitTurn = (state.exits.findIndex((exit) => exit.dir === dir) + 1) % state.exits.length;
+    return cells;
   }
 
-  private putInto(state: PieceState, item: ItemId, dir: Direction): void {
+  private putInto(state: PieceState, item: ItemId, dir: Direction, cells: number): void {
     if (state.piece.type === 'hatchOut') {
       this.hold[item]++;
       this.stored[item]++;
     } else if (state.recipe) state.inputs[item] = (state.inputs[item] ?? 0) + 1;
-    else state.slots[state.piece.type === 'crossing' ? dir % 2 : 0] = { item, from: dir, progress: 0 };
+    else {
+      const melts = MELTS[item];
+      if (melts === undefined) state.slots[state.piece.type === 'crossing' ? dir % 2 : 0] = { item, from: dir, progress: 0 };
+      // Gone too far: it melts as it comes onto this belt, and is used up.
+      else if (cells >= melts) this.used[item]++;
+      else state.slots[state.piece.type === 'crossing' ? dir % 2 : 0] = { item, from: dir, progress: 0, cells: cells + 1 };
+    }
   }
 
   private giveBack(state: PieceState): void {
     for (const [item, count] of contentsOf(state)) this.hold[item] += count;
-    if (state.stepsLeft === 0 || !state.recipe) return;
+    if (state.workLeft === 0 || !state.recipe) return;
     // The recipe being made is undone: its inputs were not used after all.
     for (const [item, count] of entries(state.recipe.inputs)) {
       this.hold[item] += count;
@@ -257,11 +299,17 @@ export class RoomSimulation {
 
 function emptyState(piece: Piece): PieceState {
   const places = piece.type === 'belt' || piece.type === 'splitter' ? 1 : piece.type === 'crossing' ? 2 : 0;
-  return { id: piece.id, piece, recipe: recipeOf(piece), slots: new Array(places).fill(null), inputs: {}, ready: 0, stepsLeft: 0, turn: 0, exitTurn: 0, sources: [], exits: [] };
+  return { id: piece.id, piece, recipe: recipeOf(piece), slots: new Array(places).fill(null), inputs: {}, ready: 0, workLeft: 0, turn: 0, exitTurn: 0, sources: [], exits: [], near: [] };
 }
 
 function entries(counts: Partial<Record<ItemId, number>>): [ItemId, number][] {
   return Object.entries(counts) as [ItemId, number][];
+}
+
+/** The belt beside that stops an unstable item: it carries another item. */
+function stalledBy(state: PieceState, slot: CarriedItem): PieceState | null {
+  for (const other of state.near) for (const near of other.slots) if (near !== null && near.item !== slot.item) return other;
+  return null;
 }
 
 function isSamePiece(a: Piece, b: Piece): boolean {

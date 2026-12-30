@@ -56,13 +56,6 @@
   font-weight: 700;
 }
 
-.factory-level {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 700;
-}
-
 .factory-gauge {
   display: block;
   width: 64px;
@@ -133,7 +126,7 @@
   flex-direction: column;
   justify-content: center;
   gap: 3px;
-  height: 74px;
+  height: 96px;
   padding: 0 12px;
   text-align: center;
 }
@@ -258,6 +251,7 @@
   left: 50%;
   top: 104px;
   z-index: 3;
+  width: max-content;
   max-width: calc(100% - 32px);
   padding: 9px 16px;
   border-radius: 12px;
@@ -275,99 +269,6 @@
 .factory-toast.is-shown {
   opacity: 1;
   transform: translate(-50%, 0);
-}
-
-/* The bottom of the screen: contracts, or tools. Same height, so the room never moves. */
-
-.factory-play,
-.factory-build {
-  flex: none;
-  flex-direction: column;
-  height: 216px;
-}
-
-.factory-play {
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 8px 10px 10px;
-  background: var(--factory-panel);
-}
-
-.factory-build,
-.factory.is-building .factory-play {
-  display: none;
-}
-
-.factory.is-building .factory-build {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.factory-contracts {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.factory-contract {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.factory-contract-items {
-  flex: 1;
-  display: flex;
-  gap: 10px;
-  min-width: 0;
-}
-
-.factory-contract-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.82rem;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.factory-count.is-ready {
-  color: var(--factory-accent);
-  font-weight: 800;
-}
-
-.factory-deliver {
-  flex-direction: column;
-  justify-content: center;
-  min-width: 92px;
-  padding: 0 8px;
-  line-height: 1.15;
-}
-
-.factory-deliver:not(:disabled),
-.factory-chip.factory-main,
-.factory-tool.factory-main {
-  border-color: #48b978;
-  background: #237a4b;
-}
-
-.factory-replace {
-  justify-content: center;
-  width: 42px;
-  padding: 0;
-  font-size: 1.1rem;
-}
-
-.factory-play-buttons {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1.4fr;
-  gap: 8px;
-}
-
-.factory-play-buttons .factory-chip {
-  justify-content: center;
-  min-height: 46px;
 }
 
 /* Above the room, never over it. Its place is kept while level 1 lasts, so the room does not jump. */
@@ -554,4 +455,800 @@
 
 .factory-big-icon {
   margin: 6px 0;
+}
+
+.factory-deliver:not(:disabled),
+.factory-chip.factory-main {
+  border-color: #48b978;
+  background: #237a4b;
+}
+
+/* Main screen: the pages above, the tabs below. In a room, only the room. */
+
+.factory-pages {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.factory-page {
+  flex: 1;
+  min-height: 0;
+}
+
+.factory-page[hidden],
+.factory-room-screen[hidden] {
+  display: none;
+}
+
+.factory-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 14px 18px;
+  touch-action: pan-y;
+  scrollbar-width: none;
+}
+
+.factory-scroll h2 {
+  margin: 10px 0 4px;
+  font-size: 1.15rem;
+}
+
+.factory-scroll h3 {
+  margin: 18px 0 2px;
+  font-size: 1rem;
+  color: #cfdcff;
+}
+
+.factory-page-intro {
+  margin: 0 0 6px;
+  color: var(--factory-muted);
+  font-size: 0.84rem;
+  line-height: 1.35;
+}
+
+.factory-scroll .factory-purse {
+  margin: 2px 0;
+}
+
+.factory-scroll .factory-card p {
+  margin: 4px 0;
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+
+.factory.is-in-room > .top-bar,
+.factory.is-in-room > .factory-status,
+.factory.is-in-room > .factory-tabs {
+  display: none;
+}
+
+.factory-tabs {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 6px 8px 8px;
+  border-top: 1px solid #26314f;
+  background: var(--factory-panel);
+}
+
+.factory-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 50px;
+  padding: 4px 0;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  color: var(--factory-muted);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.factory-tab svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.factory-tab[aria-current='true'] {
+  background: #223056;
+  color: var(--factory-accent);
+}
+
+.factory-tab-dot {
+  position: absolute;
+  top: 5px;
+  left: calc(50% + 9px);
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--factory-panel);
+  border-radius: 50%;
+  background: #ffb347;
+}
+
+.factory-tab-dot[hidden] {
+  display: none;
+}
+
+/* The ship: a hull around a column of rooms, two by two, that scrolls and grows upwards. */
+
+.factory-ship-page {
+  display: flex;
+  flex-direction: column;
+}
+
+.factory-ship-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.factory-ship-scroll {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 14px 4px;
+  touch-action: pan-y;
+  scrollbar-width: none;
+}
+
+.factory-ship {
+  position: relative;
+  flex: none;
+  width: 100%;
+  max-width: 420px;
+  margin: auto auto 0;
+}
+
+.factory-hull {
+  padding: 0 12px 12px;
+  border: 2px solid #9aabd0;
+  border-top: none;
+  border-radius: 0 0 26px 26px;
+  background: linear-gradient(90deg, #2a344f, #48577c 50%, #2a344f);
+}
+
+.factory-hull-nose {
+  position: relative;
+  height: 84px;
+  border: 2px solid #9aabd0;
+  border-bottom: none;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  background: linear-gradient(90deg, #2a344f, #48577c 50%, #2a344f);
+}
+
+.factory-hull-glass {
+  position: absolute;
+  left: 50%;
+  top: 26px;
+  width: 76px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(#bff1ff, #3a7fb8);
+  transform: translateX(-50%);
+}
+
+.factory-decks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 16px;
+  background: #1b2440;
+}
+
+.factory-hull-engines {
+  display: flex;
+  justify-content: space-evenly;
+  pointer-events: none;
+}
+
+.factory-hull-engines span {
+  width: 44px;
+  height: 30px;
+  border-radius: 0 0 50% 50%;
+  background: linear-gradient(#56607c 0 30%, rgb(140 220 255 / 0.85) 30%, rgb(90 140 255 / 0));
+}
+
+.factory-deck {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  min-height: 104px;
+  padding: 10px 10px 9px;
+  border: 1px solid #3a4a74;
+  border-radius: 14px;
+  background: #26324e;
+  color: var(--factory-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.factory-deck.is-flashed {
+  animation: factory-flash 1.2s ease-out 2;
+}
+
+@keyframes factory-flash {
+  0% { border-color: #ffb347; transform: scale(1.04); }
+  100% { border-color: #3a4a74; transform: scale(1); }
+}
+
+.factory-deck-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+}
+
+.factory-deck-head strong {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.95rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.factory-deck-power {
+  flex: none;
+  color: var(--factory-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.factory-deck-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #c3cfee;
+  font-size: 0.78rem;
+  line-height: 1.2;
+}
+
+.factory-deck-made {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: auto;
+  color: #bfeccf;
+  font-size: 0.86rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.factory-deck-rate {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.factory-deck.is-closed {
+  align-items: center;
+  justify-content: center;
+  border-style: dashed;
+  background: #151d34;
+  color: #c3cfee;
+  text-align: center;
+}
+
+.factory-deck.is-closed small {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #223056;
+  color: #ffd98a;
+  font-weight: 700;
+}
+
+.factory-deck.is-closed:disabled {
+  cursor: default;
+}
+
+.factory-deck.is-closed:disabled small {
+  color: var(--factory-muted);
+}
+
+.factory-dot {
+  flex: none;
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #6c7a9c;
+}
+
+.factory-dot.is-ok {
+  background: #6ee7a0;
+}
+
+.factory-dot.is-warn {
+  background: #ffb347;
+}
+
+.factory-dot.is-bad {
+  background: #ff6b6b;
+}
+
+/* A padlock drawn in CSS: a shackle over a body. */
+.factory-padlock {
+  position: relative;
+  flex: none;
+  width: 18px;
+  height: 22px;
+}
+
+.factory-padlock::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 0;
+  width: 12px;
+  height: 13px;
+  box-sizing: border-box;
+  border: 3px solid #c3cfee;
+  border-bottom: none;
+  border-radius: 7px 7px 0 0;
+}
+
+.factory-padlock::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 18px;
+  height: 12px;
+  border-radius: 3px;
+  background: #c3cfee;
+}
+
+.factory-alerts {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  z-index: 2;
+  min-height: 36px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: #ffb347;
+  color: #2b2208;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 800;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.4);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.factory-alerts[hidden] {
+  display: none;
+}
+
+.factory-production {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 10px 8px;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid #2f3d63;
+  border-radius: 14px;
+  background: var(--factory-panel);
+  color: var(--factory-ink);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.factory-production-title {
+  flex: none;
+  color: var(--factory-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.factory-production-items {
+  flex: 1;
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, #000 85%, transparent);
+}
+
+.factory-production-item {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #bfeccf;
+  font-size: 0.9rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.factory-production-item.is-down {
+  color: #ffc2a8;
+}
+
+.factory-production-idle {
+  color: var(--factory-muted);
+  font-size: 0.86rem;
+}
+
+.factory-production-more {
+  flex: none;
+  color: var(--factory-accent);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+/* A room alone. */
+
+.factory-room-screen {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.factory-room-head {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 2px;
+}
+
+.factory-room-head h1 {
+  margin: 0;
+  font-size: 1.1rem;
+  text-align: center;
+}
+
+.factory-room-head .top-bar-right {
+  justify-self: end;
+}
+
+.factory-room-back {
+  justify-self: start;
+  white-space: nowrap;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid #3a4a74;
+  border-radius: 12px;
+  background: #223056;
+  color: var(--factory-ink);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.factory-room-info {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 0 4px;
+}
+
+.factory-room-power {
+  padding: 0 14px;
+  color: var(--factory-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.factory-build {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Contracts. */
+
+.factory-contract-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.factory-contract {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.factory-contract-items {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.factory-contract-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+
+.factory-contract-item .factory-gauge {
+  width: 100%;
+}
+
+.factory-count {
+  color: #a9b8da;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.factory-count.is-ready {
+  color: var(--factory-accent);
+  font-weight: 800;
+}
+
+.factory-contract-actions {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+
+.factory-deliver {
+  flex-direction: column;
+  justify-content: center;
+  min-width: 92px;
+  min-height: 46px;
+  line-height: 1.15;
+}
+
+.factory-replace {
+  justify-content: center;
+  width: 46px;
+  min-height: 46px;
+  padding: 0;
+  font-size: 1.1rem;
+}
+
+/* The room's name: a button that renames it. */
+.factory-room-title {
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 6px;
+  border: none;
+  background: none;
+  color: var(--factory-ink);
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.factory-room-title > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.factory-room-pen {
+  color: var(--factory-muted);
+  font-size: 0.9rem;
+}
+
+/* Over the piece chosen. */
+.factory-piece-actions {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 14px;
+  background: rgb(10 15 30 / 0.9);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.45);
+}
+
+.factory-piece-actions[hidden] {
+  display: none;
+}
+
+.factory-action {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 0 11px;
+  border: 1px solid #3a4a74;
+  border-radius: 10px;
+  background: #223056;
+  color: var(--factory-ink);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.factory-action svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.factory-bar-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.factory-bar-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.factory-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #c3cfee;
+}
+
+.factory-state.is-warn {
+  color: #ffd2a0;
+}
+
+.factory-state.is-bad {
+  color: #ffb3b3;
+}
+
+.factory-recipe {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 700;
+}
+
+.factory-recipe-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.factory-recipe-arrow {
+  color: var(--factory-muted);
+}
+
+.factory-palette-button .factory-recipe,
+.factory-palette-about {
+  color: var(--factory-muted);
+  font-size: 0.62rem;
+}
+
+.factory-input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 46px;
+  margin: 4px 0 10px;
+  padding: 0 12px;
+  border: 1px solid #3a4a74;
+  border-radius: 12px;
+  background: #1c2747;
+  color: var(--factory-ink);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.factory-dialog-body > .factory-chip {
+  justify-content: center;
+  width: 100%;
+  min-height: 46px;
+}
+
+.factory-later {
+  padding: 6px 4px;
+  opacity: 0.7;
+}
+
+.factory-hold-rooms {
+  color: var(--factory-muted);
+}
+
+.factory-hold-rooms:empty {
+  display: none;
+}
+
+/* The voyage: its stops and their story. */
+.factory-route {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+.factory-route .is-done {
+  color: #6ee7a0;
+}
+.factory-route .is-next {
+  font-weight: 700;
+  color: #ffc857;
+}
+.factory-story {
+  margin: 6px 0;
+  font-style: italic;
+  color: #cfe0ff;
+}
+.factory-recipe-name {
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.12);
+  font-size: 0.8em;
+}
+
+.factory-ship-route {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  max-width: 80%;
+  padding: 3px 10px;
+  border: 1px solid #ffc857;
+  border-radius: 12px;
+  background: #1b2338;
+  color: #ffc857;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The page for trying the game out (#/usine/test). */
+.factory-test-look {
+  margin: 6px 0 10px;
+  padding-left: 18px;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+.factory-test-look li + li {
+  margin-top: 4px;
 }

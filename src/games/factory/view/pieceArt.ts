@@ -20,6 +20,7 @@ const MACHINE_COLORS: Record<MachineId, { body: string; dark: string; light: str
   press: { body: '#4f7fc4', dark: '#2c4c80', light: '#86aee6' },
   drawer: { body: '#8761b8', dark: '#513678', light: '#b394dc' },
   assembler: { body: '#3a9a8d', dark: '#1f5f57', light: '#74cbbf' },
+  stabilizer: { body: '#b8a03a', dark: '#6f5f1c', light: '#e3cf72' },
 };
 
 function box(ctx: Ctx, x: number, y: number, w: number, h: number, r: number, fill: string): void {
@@ -123,6 +124,39 @@ function pointOnBelt(piece: Piece, from: Direction, share: number): { x: number;
   return { x: piece.x + 0.5 + dx * (share - 0.5), y: piece.y + 0.5 + dy * (share - 0.5) };
 }
 
+/** A belt where an item that melts would arrive too late: red, with a drop. */
+export function drawMelting(ctx: Ctx, piece: Piece): void {
+  box(ctx, piece.x + 0.06, piece.y + 0.06, 0.88, 0.88, 0.14, 'rgb(255 70 70 / 0.38)');
+  const x = piece.x + 0.78;
+  const y = piece.y + 0.24;
+  ctx.fillStyle = '#9fd8ff';
+  ctx.beginPath();
+  ctx.moveTo(x, y - 0.13);
+  ctx.quadraticCurveTo(x + 0.1, y + 0.02, x, y + 0.08);
+  ctx.quadraticCurveTo(x - 0.1, y + 0.02, x, y - 0.13);
+  ctx.fill();
+}
+
+/** An unstable item stopped on a belt: a red line to the belt beside that stops it. */
+export function drawStall(ctx: Ctx, piece: Piece, by: Piece): void {
+  const x = piece.x + 0.5;
+  const y = piece.y + 0.5;
+  ctx.strokeStyle = LIGHTS.blocked;
+  ctx.lineWidth = 0.08;
+  ctx.beginPath();
+  ctx.roundRect(piece.x + 0.06, piece.y + 0.06, 0.88, 0.88, 0.16);
+  ctx.stroke();
+  ctx.lineWidth = 0.1;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  if (by !== piece) {
+    ctx.moveTo(x, y);
+    ctx.lineTo(by.x + 0.5, by.y + 0.5);
+  }
+  ctx.stroke();
+  disc(ctx, by.x + 0.5, by.y + 0.5, 0.1, LIGHTS.blocked);
+}
+
 /** Two belts one over the other. */
 export function drawCrossing(ctx: Ctx, piece: Piece, time: number): void {
   drawBelt(ctx, { ...piece, dir: 2 }, [], time);
@@ -222,6 +256,55 @@ const ITEM_ART: Record<ItemId, (ctx: Ctx) => void> = {
     ctx.stroke();
     for (const x of [-0.32, -0.14, 0.04]) box(ctx, x, -0.25, 0.08, 0.5, 0.03, '#9a7410');
   },
+  ice: (ctx) => {
+    polygon(ctx, [[-0.42, -0.2], [-0.1, -0.44], [0.4, -0.3], [0.44, 0.2], [0.1, 0.44], [-0.38, 0.3]], '#a9e4ff');
+    ctx.stroke();
+    polygon(ctx, [[-0.3, -0.16], [-0.08, -0.32], [0.2, -0.24], [-0.04, -0.04]], '#ffffff');
+    polygon(ctx, [[0.08, 0.06], [0.34, -0.06], [0.32, 0.18], [0.08, 0.32]], '#6cc3ec');
+  },
+  voltite: (ctx) => {
+    ore(ctx, '#6d48c4', '#ab8cf5', '#41267f');
+    polygon(ctx, [[0.02, -0.32], [-0.14, 0.04], [0.02, 0.04], [-0.06, 0.32], [0.18, -0.06], [0.02, -0.06], [0.1, -0.32]], '#ffe14d');
+  },
+  crystal: (ctx) => {
+    polygon(ctx, [[0, -0.5], [0.3, -0.12], [0.18, 0.46], [-0.18, 0.46], [-0.3, -0.12]], '#c77dff');
+    ctx.stroke();
+    polygon(ctx, [[0, -0.42], [0.12, -0.1], [0, 0.4], [-0.12, -0.1]], '#f0d4ff');
+    polygon(ctx, [[0.12, -0.1], [0.24, -0.1], [0.14, 0.38], [0, 0.4]], '#8e44c9');
+  },
+  coldCell: (ctx) => {
+    box(ctx, -0.22, -0.48, 0.44, 0.12, 0.03, '#dfe7f5');
+    ctx.stroke();
+    box(ctx, -0.3, -0.38, 0.6, 0.86, 0.12, '#3f8fd8');
+    ctx.stroke();
+    box(ctx, -0.3, -0.06, 0.6, 0.2, 0, '#c9efff');
+    box(ctx, -0.2, -0.3, 0.1, 0.2, 0.04, '#9fd3ff');
+  },
+  battery: (ctx) => {
+    box(ctx, -0.12, -0.48, 0.24, 0.1, 0.03, '#dfe7f5');
+    ctx.stroke();
+    box(ctx, -0.32, -0.4, 0.64, 0.88, 0.1, '#3b3f52');
+    ctx.stroke();
+    box(ctx, -0.24, 0.1, 0.48, 0.3, 0.04, '#6ee7a0');
+    polygon(ctx, [[0.04, -0.32], [-0.12, -0.04], [0.02, -0.04], [-0.04, 0.12], [0.14, -0.12], [0, -0.12], [0.08, -0.32]], '#ffe14d');
+  },
+  processor: (ctx) => {
+    ctx.fillStyle = '#d7b44a';
+    for (const along of [-0.24, -0.08, 0.08, 0.24]) {
+      ctx.fillRect(along - 0.03, -0.5, 0.06, 1);
+      ctx.fillRect(-0.5, along - 0.03, 1, 0.06);
+    }
+    box(ctx, -0.36, -0.36, 0.72, 0.72, 0.08, '#1f2a3f');
+    ctx.stroke();
+    box(ctx, -0.16, -0.16, 0.32, 0.32, 0.04, '#d7b44a');
+  },
+  thruster: (ctx) => {
+    polygon(ctx, [[-0.5, -0.12], [-0.2, -0.22], [-0.2, 0.22], [-0.5, 0.12]], '#ff9a3c');
+    polygon(ctx, [[-0.38, -0.06], [-0.2, -0.12], [-0.2, 0.12], [-0.38, 0.06]], '#ffe08a');
+    polygon(ctx, [[-0.22, -0.3], [0.2, -0.24], [0.48, 0], [0.2, 0.24], [-0.22, 0.3]], '#c5d0e4');
+    ctx.stroke();
+    box(ctx, 0.02, -0.12, 0.2, 0.24, 0.1, '#4f7fc4');
+  },
 };
 
 function polygon(ctx: Ctx, points: [number, number][], fill: string): void {
@@ -299,6 +382,16 @@ function drawHeart(ctx: Ctx, type: MachineId, cx: number, cy: number, spin: numb
     box(ctx, cx - 0.3, cy - gap - 0.2, 0.6, 0.2, 0.04, '#c5d0e4');
     box(ctx, cx - 0.3, cy + gap, 0.6, 0.2, 0.04, '#8492b0');
     box(ctx, cx - 0.24, cy - 0.04, 0.48, 0.08, 0.02, '#ffc857');
+  } else if (type === 'stabilizer') {
+    // A crystal held still between two rings that turn.
+    ctx.strokeStyle = '#e3cf72';
+    ctx.lineWidth = 0.06;
+    for (const [radius, way] of [[0.42, 1], [0.32, -1.6]]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, spin * 0.6 * way, spin * 0.6 * way + Math.PI * 1.3);
+      ctx.stroke();
+    }
+    drawItem(ctx, 'crystal', cx, cy, 0.42);
   } else if (type === 'drawer') {
     // A reel, its thread wound around.
     disc(ctx, cx, cy, 0.4, '#e08a3c');

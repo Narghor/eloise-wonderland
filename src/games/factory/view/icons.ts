@@ -1,5 +1,6 @@
 import { el } from '../../../dom';
 import type { ItemId } from '../data/items';
+import type { Recipe } from '../data/machines';
 import { FIRST_ROOM } from '../data/rooms';
 import { isMachine, type Piece } from '../logic/layout';
 import { drawCrossing, drawHatch, drawItem, drawMachine, drawSplitterBase, drawSplitterDome } from './pieceArt';
@@ -35,6 +36,13 @@ export function pieceIcon(piece: Piece, size = 38): HTMLCanvasElement {
       drawSplitterDome(ctx, at);
     } else drawHatch(ctx, FIRST_ROOM, at);
   });
+}
+
+/** What a recipe takes and gives, in pictures: "2 ▭ → 1 ▣". Counts are left out when `counts` is false. */
+export function recipeStrip(recipe: Recipe, size: number, counts = true): HTMLElement {
+  const part = (item: ItemId, count: number): HTMLElement => el('span', { class: 'factory-recipe-part' }, ...(counts && count > 1 ? [String(count)] : []), itemIcon(item, size));
+  const inputs = Object.entries(recipe.inputs) as [ItemId, number][];
+  return el('span', { class: 'factory-recipe' }, ...inputs.map(([item, count]) => part(item, count)), el('span', { class: 'factory-recipe-arrow', text: '→' }), part(recipe.output, recipe.outputCount));
 }
 
 /** "1 250". */

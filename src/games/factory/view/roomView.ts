@@ -1,8 +1,9 @@
 import type { Room } from '../data/rooms';
-import { cellsOf, exitsOf, isFloor, isMachine, opposite, sameCell, sizeOf, type Cell, type Direction, type Piece } from '../logic/layout';
+import { cellsOf, exitsOf, isFloor, isMachine, meltingPieces, opposite, sameCell, sizeOf, type Cell, type Direction, type Piece } from '../logic/layout';
 import type { RoomSimulation } from '../logic/simulation';
 import {
-  drawBelt, drawBeltArrows, drawBeltBody, drawCarried, drawCrossing, drawHatch, drawMachine, drawMachineBody, drawMachineHeart, drawRoom, drawSplitterBase, drawSplitterDome, drawStatus, drawWayLabels,
+  drawBelt, drawBeltArrows, drawBeltBody, drawCarried, drawCrossing, drawHatch, drawMachine, drawMachineBody, drawMachineHeart, drawMelting, drawRoom, drawSplitterBase, drawSplitterDome, drawStall, drawStatus,
+  drawWayLabels,
 } from './pieceArt';
 
 /** Room left around the floor, in cells: the hull, and a margin away from the phone's back gesture. */
@@ -36,6 +37,8 @@ export class RoomView {
   private readonly resizeWatch: ResizeObserver;
   /** The belts' ways in, worked out once per layout. */
   private entries = new Map<Piece, Direction[]>();
+  /** Belts an item that melts does not reach, worked out once per layout. */
+  private melting = new Set<number>();
   private layersFor: Piece[] | null = null;
   private layersHidden = '';
   private cell = 40;
@@ -60,6 +63,11 @@ export class RoomView {
     return this.cell;
   }
 
+  /** Where a block of cells stands on the canvas, in CSS pixels. */
+  cellBox(x: number, y: number, size: number): { left: number; top: number; size: number } {
+    return { left: this.left + x * this.cell, top: this.top + y * this.cell, size: size * this.cell };
+  }
+
   /** A point of the page in cells, decimals included. */
   toCells(clientX: number, clientY: number): Cell {
     const frame = this.canvas.getBoundingClientRect();
@@ -80,6 +88,7 @@ export class RoomView {
     const belts = shown.filter((piece) => piece.type === 'belt');
     for (const belt of belts) drawBeltArrows(ctx, belt, this.entries.get(belt) ?? [], seconds);
     for (const piece of shown) if (piece.type === 'belt' || piece.type === 'crossing') for (const carried of simulation.carriedBy(piece.id)) drawCarried(ctx, piece, carried, ahead);
+    for (const { piece, by } of simulation.stalls()) drawStall(ctx, piece, by);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(this.over, 0, 0);
     ctx.setTransform(scale, 0, 0, scale, this.left * this.ratio, this.top * this.ratio);
@@ -92,14 +101,17 @@ export class RoomView {
       if (selected.has(piece.id)) this.outline(piece, '#ffffff');
       if (preview?.doomed.has(piece.id)) this.tint(piece, 'rgb(255 80 80 / 0.5)');
     }
-    if (preview) this.drawPreview(preview);
+    if (preview) this.drawPreview(preview, pieces);
     else if (selected.size === 1) for (const piece of shown) if (selected.has(piece.id)) drawWayLabels(ctx, room, piece);
   }
 
   private drawLayers(pieces: Piece[], hidden: ReadonlySet<number> | null): void {
     const hiddenKey = hidden ? [...hidden].join() : '';
     if (this.layersFor === pieces && this.layersHidden === hiddenKey) return;
-    if (this.layersFor !== pieces) this.entries = new Map(pieces.filter((piece) => piece.type === 'belt').map((belt) => [belt, entriesOf(belt, pieces)]));
+    if (this.layersFor !== pieces) {
+      this.entries = new Map(pieces.filter((piece) => piece.type === 'belt').map((belt) => [belt, entriesOf(belt, pieces)]));
+      this.melting = meltingPieces(pieces);
+    }
     this.layersFor = pieces;
     this.layersHidden = hiddenKey;
     const shown = hidden ? pieces.filter((piece) => !hidden.has(piece.id)) : pieces;
@@ -120,6 +132,7 @@ export class RoomView {
         drawSplitterDome(over, piece);
       } else if (isMachine(piece.type)) drawMachineBody(over, piece);
       else drawHatch(over, this.room, piece);
+      if (this.melting.has(piece.id)) drawMelting(under, piece);
     }
   }
 
@@ -127,8 +140,11 @@ export class RoomView {
     return simulation.statusOf(piece)?.kind === 'active' ? seconds * 4 : 0;
   }
 
-  private drawPreview(preview: Preview): void {
+  private drawPreview(preview: Preview, pieces: Piece[]): void {
     const { ctx, room } = this;
+    // Red from the moment it is drawn: the belts where an item would melt.
+    const placed = new Set(preview.pieces.map((piece) => piece.id));
+    const melting = meltingPieces([...pieces.filter((piece) => !placed.has(piece.id) && !preview.hidden.has(piece.id) && !preview.doomed.has(piece.id)), ...preview.pieces]);
     if (preview.aim) {
       ctx.fillStyle = 'rgb(150 215 255 / 0.12)';
       for (let i = 0; i < Math.max(room.width, room.height); i++) {
@@ -147,6 +163,7 @@ export class RoomView {
       } else drawHatch(ctx, room, piece);
     }
     ctx.globalAlpha = 1;
+    for (const piece of preview.pieces) if (melting.has(piece.id)) drawMelting(ctx, piece);
     for (const piece of preview.pieces) {
       this.tint(piece, preview.valid ? 'rgb(110 231 160 / 0.28)' : 'rgb(255 80 80 / 0.45)');
       if (piece.type !== 'belt') this.outline(piece, preview.valid ? '#6ee7a0' : '#ff6b6b');
