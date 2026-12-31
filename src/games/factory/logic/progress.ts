@@ -1,7 +1,7 @@
 import { ITEMS, ITEM_IDS, type ItemId } from '../data/items';
 import { MACHINES, MACHINE_IDS, MACHINE_PRICE_GROWTH, RECIPES, RECIPE_IDS, type MachineId, type RecipeId } from '../data/machines';
 import { COINS_PER_CONTRACT, CONTRACT_BONUS, CONTRACT_MINUTES, DAILY_COINS, DOUBLE_SHARE, FIRST_CONTRACTS, TIERS, type Tier } from '../data/progress';
-import { GROW_POWER, PROJECTS, PROJECT_BY_ID, ROOM_POWER, START_HOLD_MINUTES, START_POWER, roomProject, type Project } from '../data/projects';
+import { PROJECTS, PROJECT_BY_ID, START_HOLD_MINUTES, START_POWER, roomProject, type Project } from '../data/projects';
 import { roomAt, roomName as plannedName, type Room, type RoomId } from '../data/rooms';
 import { grownLayout, powerUsed, type Piece } from './layout';
 import { noItems, type Contents, type ItemCounts } from './simulation';
@@ -45,6 +45,8 @@ export interface FactoryState {
   coins: { day: string; given: number };
   /** When each project, goal and first contract was reached, to compare a real game with the pace aimed at. */
   milestones: Record<string, number>;
+  /** A setting: belts are traced a little above the finger, so that it does not hide them. */
+  liftBelts?: boolean;
 }
 
 export function newFactory(now: number): FactoryState {
@@ -68,10 +70,9 @@ function doneUnlocks(state: FactoryState): Project['unlock'][] {
   return state.done.flatMap((id) => PROJECT_BY_ID.get(id)?.unlock ?? []);
 }
 
-/** The reactor, and what each room opened after the first and each growth add to it. */
+/** Power for the machines of the whole ship: that of the last step of the reactor. */
 export function reactorPower(state: FactoryState): number {
-  const reactor = doneUnlocks(state).reduce((power, unlock) => (unlock.kind === 'reactor' ? Math.max(power, unlock.power) : power), START_POWER);
-  return reactor + ROOM_POWER * (state.rooms.length - 1) + GROW_POWER * state.rooms.reduce((sum, room) => sum + room.size, 0);
+  return doneUnlocks(state).reduce((power, unlock) => (unlock.kind === 'reactor' ? Math.max(power, unlock.power) : power), START_POWER);
 }
 
 export function holdMinutes(state: FactoryState): number {

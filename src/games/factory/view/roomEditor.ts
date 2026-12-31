@@ -53,6 +53,8 @@ export class RoomEditor {
   selected: ReadonlySet<number> = NOTHING;
   /** Belts traced above the finger rather than under it: both are being tried out. */
   liftBelts = false;
+  /** The belt a touch just set: touched again it turns, but it is not chosen, so no buttons cover the room. */
+  private fresh: number | null = null;
   private gesture: Gesture | null = null;
   private pointerId: number | null = null;
   /** Where the finger came down, in page pixels then in cells. */
@@ -107,6 +109,7 @@ export class RoomEditor {
 
   setTool(tool: Tool): void {
     this.cancel();
+    this.fresh = null;
     this.tool = tool;
     this.select([]);
   }
@@ -115,19 +118,30 @@ export class RoomEditor {
     this.select([piece.id]);
   }
 
+  /** A touch outside the room lets go of what is chosen. */
+  letGo(): void {
+    this.fresh = null;
+    if (this.selected.size > 0) this.select([]);
+  }
+
   undo(): void {
     this.cancel();
+    this.fresh = null;
     this.show(this.history.undo(this.pieces));
   }
 
   redo(): void {
     this.cancel();
+    this.fresh = null;
     this.show(this.history.redo(this.pieces));
   }
 
   turnSelected(): void {
     const [piece] = this.selection;
-    if (!piece) return;
+    if (piece) this.turn(piece);
+  }
+
+  private turn(piece: Piece): void {
     const next = { ...piece, dir: ((piece.dir + 1) % 4) as Direction };
     this.commit(withPieces(this.pieces, [isMachine(piece.type) || piece.type === 'hatchIn' ? facingFloor(this.host.room, next) : next]));
   }
@@ -272,24 +286,27 @@ export class RoomEditor {
   }
 
   /**
-   * A touch without a drag. With the belt tool, a free cell gets one belt and a belt already chosen turns; when a
-   * machine is chosen, touching elsewhere only lets go of it.
+   * A touch without a drag. With the belt tool, a free cell gets one belt, which turns when touched again; while a
+   * piece is chosen, touching elsewhere only lets go of it.
    */
   private touch(piece: Piece | null, cell: Cell): void {
     const { room } = this.host;
+    const fresh = this.fresh;
+    this.fresh = null;
     if (piece) {
-      if (this.tool === 'belt' && piece.type === 'belt' && this.selected.has(piece.id)) this.turnSelected();
-      else this.select([piece.id]);
+      if (this.tool === 'belt' && piece.type === 'belt' && (this.selected.has(piece.id) || piece.id === fresh)) {
+        this.turn(piece);
+        if (piece.id === fresh) this.fresh = fresh;
+      } else this.select([piece.id]);
       return;
     }
-    const lettingGo = this.selection.some((chosen) => chosen.type !== 'belt');
-    if (this.tool !== 'belt' || lettingGo || !isFloor(room, cell)) {
+    if (this.tool !== 'belt' || this.selected.size > 0 || !isFloor(room, cell)) {
       this.select([]);
       return;
     }
     const belt = singleBelt(room, this.pieces, cell, null);
     this.commit(withPieces(this.pieces, [belt]));
-    this.select([belt.id]);
+    this.fresh = belt.id;
   }
 
   private tracedBelts(gesture: Extract<Gesture, { kind: 'trace' }>): Piece[] {
@@ -376,6 +393,7 @@ export class RoomEditor {
   /** The finger lifts: what the preview showed becomes the layout. */
   private finish(): void {
     const { gesture } = this;
+    this.fresh = null;
     if (gesture?.kind === 'trace') this.commit(withPieces(this.pieces, this.tracedBelts(gesture)));
     else if (gesture?.kind === 'move') {
       if (gesture.problem === null && gesture.placed.length > 0) {

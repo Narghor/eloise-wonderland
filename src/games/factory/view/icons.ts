@@ -50,8 +50,19 @@ export function number(value: number): string {
   return Math.floor(value).toLocaleString('fr-FR');
 }
 
+/** Credits in a sentence that can only be text, such as a toast. */
 export function credits(value: number): string {
-  return `${number(value)} ◆`;
+  return `${number(value)} crédit${value >= 2 ? 's' : ''}`;
+}
+
+const CREDIT_ICON = '<svg class="factory-credit-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5l7.4 4.25v8.5L10 18.5l-7.4-4.25v-8.5z" fill="#f5b93a" stroke="#a86a12" stroke-width="1.4" stroke-linejoin="round"/><path d="M10 4.6l4.7 2.7v5.4L10 15.4l-4.7-2.7V7.3z" fill="#ffd96b"/><path d="M10 6.6l.95 2.45 2.45.95-2.45.95L10 13.4l-.95-2.45L6.6 10l2.45-.95z" fill="#fff6cf"/></svg>';
+
+/** "1 250" and the coin of the ship: what buttons and the purse show. */
+export function creditsTag(value: number, sign = ''): HTMLElement {
+  const tag = el('span', { class: 'factory-credits-tag' }, `${sign}${number(value)}`);
+  tag.insertAdjacentHTML('beforeend', CREDIT_ICON);
+  tag.setAttribute('aria-label', `${sign}${credits(value)}`);
+  return tag;
 }
 
 export function setText(node: HTMLElement, text: string): void {

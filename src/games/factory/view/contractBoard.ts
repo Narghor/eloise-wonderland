@@ -1,7 +1,7 @@
 import { el } from '../../../dom';
 import { ITEMS, type ItemId } from '../data/items';
 import { canDeliver, contractCredits, isTierDone, knownTiers, type Contract, type FactoryState } from '../logic/progress';
-import { credits, itemIcon, number, setText } from './icons';
+import { creditsTag, itemIcon, number, setText } from './icons';
 
 interface Card {
   contract: Contract;
@@ -19,10 +19,9 @@ export class ContractsPage {
 
   constructor(private readonly onDeliver: (id: number) => void, private readonly onReplace: (id: number) => void) {
     this.element = el('div', { class: 'factory-page factory-scroll' },
-      el('h2', { text: 'Contrats' }),
-      el('p', { class: 'factory-page-intro', text: 'Des objets de ta soute contre des crédits ◆. ↻ : un autre contrat.' }),
+      el('p', { class: 'factory-page-intro', text: 'Des objets de ta soute contre des crédits. ↻ : un autre contrat.' }),
       this.list,
-      el('h2', { text: 'Primes d’automatisation' }),
+      el('h3', { text: 'Primes d’automatisation' }),
       el('p', { class: 'factory-page-intro', text: 'Gagnées une fois, quand assez d’objets entrent seuls en soute chaque minute.' }),
       this.goals);
   }
@@ -60,7 +59,7 @@ export class ContractsPage {
       return el('div', { class: `factory-line factory-card${done ? ' is-done' : ''}` }, itemIcon(tier.item, 30), el('span', { class: 'factory-line-text' },
         el('strong', { text: `${done ? '✓ ' : ''}${tier.name}` }),
         el('small', { text: `${tier.perMinute} ${ITEMS[tier.item].plural} / min` })),
-      el('span', { class: 'factory-line-rate' }, done ? '' : `+${credits(tier.credits)}`));
+      el('span', { class: 'factory-line-rate' }, ...(done ? [] : [creditsTag(tier.credits, '+')])));
     }));
   }
 
@@ -74,7 +73,7 @@ export class ContractsPage {
       items.append(el('div', { class: 'factory-contract-item' }, itemIcon(item, 30),
         el('span', { class: 'factory-line-text' }, el('strong', { text: ITEMS[item].name }), el('span', { class: 'factory-gauge' }, bar), text)));
     }
-    const button = el('button', { class: 'factory-chip factory-deliver', type: 'button' }, el('span', { text: 'Livrer' }), el('small', { text: `+${credits(contractCredits(contract))}` }));
+    const button = el('button', { class: 'factory-chip factory-deliver', type: 'button' }, el('span', { text: 'Livrer' }), el('small', {}, creditsTag(contractCredits(contract), '+')));
     button.addEventListener('click', () => this.onDeliver(contract.id));
     const other = el('button', { class: 'factory-chip factory-replace', type: 'button', 'aria-label': 'Un autre contrat' }, '↻');
     other.addEventListener('click', () => this.onReplace(contract.id));

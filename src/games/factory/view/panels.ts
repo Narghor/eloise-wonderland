@@ -2,14 +2,14 @@ import { el } from '../../../dom';
 import { ITEMS, ITEM_IDS, type ItemId } from '../data/items';
 import { MACHINES, MACHINE_IDS, RECIPES, type MachineId, type RecipeId } from '../data/machines';
 import type { Tier } from '../data/progress';
-import { GROW_POWER, PROJECTS, PROJECT_BY_ID, ROOM_POWER, type Project } from '../data/projects';
-import { ROOM_NAME_LENGTH } from '../data/rooms';
+import { PROJECTS, PROJECT_BY_ID, type Project } from '../data/projects';
+import { ROOM_NAME_LENGTH, roomName as plannedName } from '../data/rooms';
 import {
   buyMachine, canFinish, canGive, capacityOf, finishProject, giveTo, givenTo, holdMinutes, isItemKnown, isMachineUnlocked, machinePrice, machinesPlaced, openProjects,
-  projectState, type FactoryState, type Granted,
+  projectState, reactorPower, roomName, shipPowerUsed, type FactoryState, type Granted,
 } from '../logic/progress';
 import type { ItemCounts } from '../logic/simulation';
-import { credits, itemIcon, number, pieceIcon, setText } from './icons';
+import { creditsTag, itemIcon, number, pieceIcon, setText } from './icons';
 
 // The Projects and Hold tabs, and the windows opened over the ship.
 
@@ -43,7 +43,7 @@ export class ProjectsPage {
   /** Built again only when what it shows changed: a button never moves under the finger. */
   refresh(): void {
     const { state } = this.host;
-    const key = JSON.stringify([state.credits, state.done.length, state.given, state.owned, MACHINE_IDS.map((id) => machinesPlaced(state, id)),
+    const key = JSON.stringify([state.credits, state.done.length, state.given, state.owned, MACHINE_IDS.map((id) => machinesPlaced(state, id)), shipPowerUsed(state),
       openProjects(state).map((project) => [canGive(state, project), canFinish(state, project)])]);
     if (key !== this.key) this.build(key);
     for (const { item, text } of this.holdTexts) setText(text, `en soute : ${number(state.hold[item])}`);
@@ -60,24 +60,37 @@ export class ProjectsPage {
     this.key = key;
     this.holdTexts = [];
     const open = openProjects(state);
-    const side = (project: Project): boolean => ['speed', 'grow', 'plan', 'stop'].includes(project.unlock.kind);
+    const side = (project: Project): boolean => ['speed', 'grow', 'plan', 'stop', 'reactor'].includes(project.unlock.kind);
     const main = open.filter((project) => !side(project));
+    const reactor = open.filter((project) => project.unlock.kind === 'reactor');
     const grows = open.filter((project) => project.unlock.kind === 'grow');
     const plans = open.filter((project) => project.unlock.kind === 'plan');
     const speeds = open.filter((project) => project.unlock.kind === 'speed');
     const later = PROJECTS.filter((project) => !side(project) && projectState(state, project) === 'later').slice(0, LATER_SHOWN);
     const machines = MACHINE_IDS.filter((id) => isMachineUnlocked(state, id));
     this.element.replaceChildren(
-      el('h2', { text: 'Projets' }),
-      el('p', { class: 'factory-purse', text: `Tu as ${credits(state.credits)}` }),
       ...this.voyage(),
       ...(main.length > 0 ? [el('h3', { text: 'Le vaisseau' }), ...main.map((project) => this.projectCard(project))] : []),
+      ...this.energy(reactor),
       ...(grows.length > 0 ? [el('h3', { text: 'Agrandir les salles' }), ...grows.map((project) => this.projectCard(project))] : []),
       ...(plans.length > 0 ? [el('h3', { text: 'Plans de recettes' }), ...plans.map((project) => this.projectCard(project))] : []),
       ...(speeds.length > 0 ? [el('h3', { text: 'Vitesse des machines' }), ...speeds.map((project) => this.projectCard(project))] : []),
       ...(later.length > 0 ? [el('h3', { text: 'Plus tard' }), ...later.map((project) => this.laterLine(project))] : []),
       el('h3', { text: 'Acheter des machines' }),
       ...machines.map((id) => this.machineCard(id)));
+  }
+
+  /** The reactor: what the machines take, out of what it gives, and its next step. */
+  private energy(steps: Project[]): HTMLElement[] {
+    const { state } = this.host;
+    const power = reactorPower(state);
+    const used = shipPowerUsed(state);
+    const next = steps[0] ?? PROJECTS.find((project) => project.unlock.kind === 'reactor' && projectState(state, project) === 'later');
+    return [el('h3', { text: 'Énergie' }),
+      el('div', { class: 'factory-line' }, el('span', { class: 'factory-line-text' },
+        el('strong', { text: `Tes machines prennent ${used} ⚡ sur ${power}` }),
+        el('span', { class: `factory-gauge${used >= power ? ' is-full' : ''}` }, el('span', { style: `width: ${Math.min(100, (used / power) * 100)}%` })))),
+      ...(next ? [steps.length > 0 ? this.projectCard(next) : this.laterLine(next)] : [])];
   }
 
   /** The stops of the voyage: those passed, the next one, and how many are left. Nothing until the first is in sight. */
@@ -110,7 +123,7 @@ export class ProjectsPage {
     give.addEventListener('click', () => {
       if (giveTo(state, project) > 0) this.host.spent();
     });
-    const finish = el('button', { class: 'factory-chip factory-main', type: 'button' }, `${finishWord(project)} : ${credits(project.credits)}`);
+    const finish = el('button', { class: 'factory-chip factory-main', type: 'button' }, `${finishWord(project)} :`, creditsTag(project.credits));
     finish.disabled = !canFinish(state, project);
     finish.addEventListener('click', () => {
       const granted = finishProject(state, project, Date.now());
@@ -139,7 +152,7 @@ export class ProjectsPage {
     const { state } = this.host;
     const machine = MACHINES[id];
     const price = machinePrice(state, id);
-    const buy = el('button', { class: 'factory-chip factory-main', type: 'button' }, credits(price));
+    const buy = el('button', { class: 'factory-chip factory-main', type: 'button' }, creditsTag(price));
     buy.disabled = state.credits < price;
     buy.addEventListener('click', () => {
       if (!buyMachine(state, id)) return;
@@ -163,9 +176,9 @@ function finishWord(project: Project): string {
   switch (project.unlock.kind) {
     case 'stop': return 'Partir';
     case 'room': return 'Ouvrir';
-    case 'reactor':
     case 'hold':
     case 'grow': return 'Agrandir';
+    case 'reactor':
     case 'speed': return 'Améliorer';
     default: return 'Débloquer';
   }
@@ -191,13 +204,14 @@ export class HoldPage {
   private key = '';
 
   constructor() {
-    this.element = el('div', { class: 'factory-page factory-scroll' }, el('h2', { text: 'La soute' }), this.intro, this.list);
+    this.element = el('div', { class: 'factory-page factory-scroll' }, this.intro, this.list);
   }
 
   refresh(state: FactoryState, rates: ItemCounts | null, rooms: RoomFlow[]): void {
     const capacity = capacityOf(state);
     setText(this.intro, `Elle garde ${holdMinutes(state) / 60} h de production de chaque objet. Pleine pour un objet, sa production s’arrête.`);
-    const known = ITEM_IDS.filter((item) => !ITEMS[item].unstored && (state.hold[item] > 0 || isItemKnown(state, item)));
+    // Ore is used where it is mined: shown only when some is kept or flows.
+    const known = ITEM_IDS.filter((item) => !ITEMS[item].unstored && (state.hold[item] > 0 || (rates?.[item] ?? 0) !== 0 || (!ITEMS[item].ore && isItemKnown(state, item))));
     const key = known.join();
     if (key !== this.key) {
       this.key = key;
@@ -217,7 +231,7 @@ export class HoldPage {
       rate.classList.toggle('is-down', perMinute < 0);
       const by = rooms.filter((room) => (room.rates?.[item] ?? 0) > 0).map((room) => room.name);
       const to = rooms.filter((room) => (room.rates?.[item] ?? 0) < 0).map((room) => room.name);
-      setText(flow, [by.length > 0 ? `↓ ${by.join(', ')}` : '', to.length > 0 ? `↑ ${to.join(', ')}` : ''].filter(Boolean).join('   '));
+      setText(flow, [by.length > 0 ? `Envoyé par : ${by.join(', ')}` : '', to.length > 0 ? `Pris par : ${to.join(', ')}` : ''].filter(Boolean).join('\n'));
     }
   }
 }
@@ -233,9 +247,10 @@ export function closePanel(): boolean {
   return true;
 }
 
-function show(title: string, content: Node[], closeLabel = 'Fermer'): HTMLDialogElement {
+/** `quiet`: the closing button is a second choice (Annuler), not the main one. */
+function show(title: string, content: Node[], closeLabel = 'Fermer', quiet = false): HTMLDialogElement {
   closePanel();
-  const close = el('button', { class: 'factory-chip factory-main', type: 'button' }, closeLabel);
+  const close = el('button', { class: `factory-chip${quiet ? ' factory-dialog-quiet' : ' factory-main'}`, type: 'button' }, closeLabel);
   const dialog = el('dialog', { class: 'factory-dialog' }, el('h2', { text: title }), el('div', { class: 'factory-dialog-body' }, ...content), close);
   close.addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (event) => {
@@ -252,43 +267,79 @@ function show(title: string, content: Node[], closeLabel = 'Fermer'): HTMLDialog
   return dialog;
 }
 
-/** What a project just finished brings, and where to find it. */
+/** What a project just finished brings, and where to find it, in plain sentences. */
 export function openProjectDone(project: Project, state: FactoryState, granted: Granted): void {
-  const { unlock } = project;
+  const { title, lines } = projectNews(project, state);
   const moved = [
-    granted.moved > 0 ? 'Les pièces collées au bord l’ont suivi.' : '',
-    granted.removed > 0 ? `Faute de place, ${granted.removed > 1 ? `${granted.removed} pièces sont revenues` : 'une pièce est revenue'} en bas de l’écran.` : '',
+    granted.moved > 0 ? 'Les pièces collées au bord se sont déplacées avec lui.' : '',
+    granted.removed > 0 ? `Faute de place, ${granted.removed > 1 ? `${granted.removed} pièces sont retournées` : 'une pièce est retournée'} dans la barre du bas.` : '',
   ].filter(Boolean);
-  const text = {
-    machine: 'Une est offerte : elle t’attend en bas de l’écran, dans tes salles.',
-    recipes: 'Touche la machine dans une salle, puis la nouvelle image pour la choisir.',
-    plan: 'Touche la machine dans une salle, puis la nouvelle recette pour la choisir.',
-    stop: '',
-    junctions: 'Ils t’attendent en bas de l’écran, dans tes salles.',
-    room: `Touche-la sur le vaisseau pour y construire. Le réacteur gagne ${ROOM_POWER} ⚡.`,
-    grow: `Une colonne et une rangée de plus, et ${GROW_POWER} ⚡ de plus.`,
-    reactor: `${unlock.kind === 'reactor' ? unlock.power : 0} ⚡ pour tout le vaisseau.`,
-    hold: `Elle garde maintenant ${holdMinutes(state) / 60} h de production.`,
-    speed: 'Toutes ces machines travaillent plus vite.',
-  }[unlock.kind];
   const story = project.story ? [el('p', { class: 'factory-story', text: project.story })] : [];
-  const lines = [text, project.rule ?? ''].filter(Boolean);
-  show(project.name, [...story, ...lines.map((line) => el('p', { text: line })), ...moved.map((line) => el('p', { text: line }))], 'Super !');
+  show(title, [...story, ...[...lines, ...moved].map((line) => el('p', { text: line }))], 'Super !');
+}
+
+function projectNews(project: Project, state: FactoryState): { title: string; lines: string[] } {
+  const { unlock } = project;
+  const choose = (): string => {
+    const machines = [...new Set(Object.values(RECIPES).filter((recipe) => recipe.project === project.id).map((recipe) => MACHINES[recipe.machine].the))];
+    return `Dans une salle, touche ${machines.join(' ou ')}, puis choisis la nouvelle recette en bas.`;
+  };
+  switch (unlock.kind) {
+    case 'machine': {
+      const machine = MACHINES[unlock.machine];
+      return { title: `Nouvelle machine : ${machine.the} !`, lines: [machine.about, 'Tu en reçois une : ouvre une salle, elle t’attend dans la barre du bas.'] };
+    }
+    case 'recipes': return { title: project.news ?? project.name, lines: [project.about, choose()] };
+    case 'plan': return { title: `Nouveau plan : ${project.name.replace(/^Plan : /, '')} !`, lines: [project.about, choose()] };
+    case 'stop': return { title: project.name, lines: project.rule ? [project.rule] : [] };
+    case 'junctions': return {
+      title: 'Nouvelles pièces : le répartiteur et le croisement !',
+      lines: ['Le répartiteur partage une ligne entre ses sorties. Le croisement laisse passer deux lignes sans les mêler.', 'Ils sont dans la barre du bas de chaque salle, autant que tu veux.'],
+    };
+    case 'room': {
+      const low = reactorPower(state) - shipPowerUsed(state) < 6;
+      return { title: `Nouvelle salle : la s${plannedName(unlock.room).slice(1)} !`, lines: ['Touche-la sur le vaisseau pour y construire.', ...(low ? ['Il te reste peu d’énergie : améliore le réacteur dans Projets.'] : [])] };
+    }
+    case 'grow': {
+      const room = state.rooms.find((owned) => owned.id === unlock.room);
+      return { title: `${room ? roomName(room) : plannedName(unlock.room)} : agrandie !`, lines: ['Une colonne et une rangée de plus.'] };
+    }
+    case 'reactor': return { title: 'Réacteur amélioré !', lines: [`Le vaisseau a maintenant ${unlock.power} ⚡ pour ses machines.`] };
+    case 'hold': return { title: 'Soute agrandie !', lines: [`Elle garde maintenant ${holdMinutes(state) / 60} h de production de chaque objet.`] };
+    case 'speed': return { title: `${MACHINES[unlock.machine].name} : +${unlock.level * 10} % !`, lines: [`Toutes tes ${MACHINES[unlock.machine].plural} travaillent plus vite.`] };
+  }
 }
 
 export function openTier(tier: Tier): void {
   show(tier.name, [
     el('div', { class: 'factory-big-icon' }, itemIcon(tier.item, 84)),
-    el('p', { text: `${tier.perMinute} ${ITEMS[tier.item].plural} par minute entrent seuls en soute.` }),
-    el('p', { class: 'factory-purse', text: `Prime : +${credits(tier.credits)}` }),
+    el('p', { text: `Ta soute reçoit ${tier.perMinute} ${ITEMS[tier.item].plural} par minute, toute seule.` }),
+    el('p', { class: 'factory-purse' }, 'Prime : ', creditsTag(tier.credits, '+')),
   ], 'Bien joué !');
+}
+
+/** The settings: for now, where a belt is traced under the finger. */
+export function openSettings(state: FactoryState, changed: () => void): void {
+  const choice = (label: string, lift: boolean): HTMLButtonElement => {
+    const button = el('button', { class: 'factory-chip', type: 'button', 'aria-pressed': String((state.liftBelts === true) === lift) }, label);
+    button.addEventListener('click', () => {
+      if (lift) state.liftBelts = true;
+      else delete state.liftBelts;
+      for (const other of row.children) other.setAttribute('aria-pressed', String(other === button));
+      changed();
+    });
+    return button;
+  };
+  const row = el('div', { class: 'factory-card-buttons' });
+  row.append(choice('Sous le doigt', false), choice('Au-dessus du doigt', true));
+  show('Réglages', [el('h3', { text: 'Tracé des tapis' }), el('p', { text: 'Au-dessus du doigt, le tapis se dessine un peu plus haut : ton doigt ne le cache pas.' }), row]);
 }
 
 /** A name for a room; empty gives it back its first name. */
 export function openRename(current: string, done: (name: string) => void): void {
   const input = el('input', { class: 'factory-input', type: 'text', maxlength: String(ROOM_NAME_LENGTH), value: current, enterkeyhint: 'done', 'aria-label': 'Nom de la salle' });
   const save = el('button', { class: 'factory-chip factory-main', type: 'button' }, 'Valider');
-  const dialog = show('Nom de la salle', [input, save], 'Annuler');
+  const dialog = show('Nom de la salle', [input, save], 'Annuler', true);
   const submit = (): void => {
     done(input.value.trim().slice(0, ROOM_NAME_LENGTH));
     dialog.close();
@@ -315,18 +366,18 @@ export interface Absence {
 
 export function openAbsence(absence: Absence): void {
   const minutes = Math.round(absence.awayMs / 60_000);
-  const away = minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
+  const away = minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 === 0 ? '' : ` ${String(minutes % 60).padStart(2, '0')}`}`;
   const changed = ITEM_IDS.filter((item) => absence.gained[item] !== 0);
   const lines = changed.map((item) => el('div', { class: 'factory-line' }, itemIcon(item, 30), el('span', { class: 'factory-line-text' }, el('strong', { text: ITEMS[item].name })),
     el('span', { class: `factory-line-rate${absence.gained[item] < 0 ? ' is-down' : ''}` }, `${absence.gained[item] > 0 ? '+' : ''}${number(absence.gained[item])}`)));
   const troubles: string[] = [];
   if (absence.full.length > 0) troubles.push(`Soute pleine : ${absence.full.map((item) => ITEMS[item].plural).join(', ')}.`);
-  for (const item of absence.waiting) troubles.push(`Une machine manque ${ITEMS[item].some.replace(/^du /, 'de ').replace(/^des /, 'de ')}.`);
+  for (const item of absence.waiting) troubles.push(`Il manque ${ITEMS[item].some} à une machine.`);
   if (absence.blocked > 0 && absence.full.length === 0) troubles.push('Une machine est arrêtée : rien ne prend ses objets.');
   if (absence.capped) troubles.push('Le vaisseau travaille 10 h au plus sans toi.');
-  show(`Absent ${away}`, [
-    ...(lines.length > 0 ? lines : [el('p', { text: 'Rien n’est entré en soute.' })]),
+  show(`De retour après ${away}`, [
+    el('p', { class: 'factory-fine', text: lines.length > 0 ? 'Pendant ce temps, dans la soute :' : 'Rien n’est entré en soute.' }),
+    ...lines,
     ...troubles.map((text) => el('p', { class: 'factory-trouble', text })),
-    el('p', { class: 'factory-fine', text: `Calculé en ${(absence.computeMs / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} s` }),
   ], 'C’est reparti');
 }

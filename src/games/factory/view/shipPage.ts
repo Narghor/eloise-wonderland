@@ -10,7 +10,8 @@ import type { ItemCounts } from '../logic/simulation';
 import { itemIcon, setText } from './icons';
 
 // The main screen: the ship as a column of rooms, one card each whatever its shape, so that it reads the same with
-// three rooms or thirty. It grows upwards: the rooms still closed under the nose, the newest ones first.
+// three rooms or thirty. It reads like a page: the first room at the top left, the next ones after it, the rooms
+// still closed at the end, by the engines.
 
 export interface ShipHost {
   readonly state: FactoryState;
@@ -45,8 +46,8 @@ export class ShipPage {
   readonly element: HTMLElement;
   private readonly scroller = el('div', { class: 'factory-ship-scroll' });
   private readonly decks = el('div', { class: 'factory-decks' });
-  private readonly hint = el('p', { class: 'factory-hint' });
-  private readonly hintBand = el('div', { class: 'factory-hint-band' }, this.hint);
+  /** A word for the very first minutes, floating over the sky: it takes no room from the ship. */
+  private readonly hint = el('p', { class: 'factory-hint factory-ship-hint' });
   private readonly alerts = el('button', { class: 'factory-alerts', type: 'button' });
   private readonly production = el('span', { class: 'factory-production-items' });
   /** Written on the nose: the next stop of the voyage, once it can be aimed at. */
@@ -58,7 +59,6 @@ export class ShipPage {
   private scrollTop = 0;
 
   constructor(private readonly host: ShipHost) {
-    // The ship rests on the bottom of the view: new rooms push its nose up, then the plan scrolls.
     this.route.addEventListener('click', () => this.host.showProject(this.routeTo));
     this.scroller.append(el('div', { class: 'factory-ship' }, el('div', { class: 'factory-hull-nose' }, el('span', { class: 'factory-hull-glass' }), this.route),
       el('div', { class: 'factory-hull' }, this.decks), el('div', { class: 'factory-hull-engines' }, el('span'), el('span'), el('span'))));
@@ -66,29 +66,30 @@ export class ShipPage {
       el('span', { class: 'factory-production-title', text: '/ min' }), this.production, el('span', { class: 'factory-production-more', text: 'Détail ›' }));
     productionBar.addEventListener('click', () => host.showHold());
     this.alerts.addEventListener('click', () => this.showAlert());
-    this.element = el('div', { class: 'factory-page factory-ship-page' }, this.hintBand, el('div', { class: 'factory-ship-view' }, this.scroller, this.alerts), productionBar);
+    this.element = el('div', { class: 'factory-page factory-ship-page' }, el('div', { class: 'factory-ship-view' }, this.scroller, this.alerts, this.hint), productionBar);
     this.sync();
   }
 
   /** Builds the cards again after a room was opened or renamed. */
   sync(): void {
     const { state } = this.host;
-    this.cards = [...state.rooms].reverse().map((owned) => {
+    this.cards = state.rooms.map((owned) => {
       const card: Card = {
         owned, button: el('button', { class: 'factory-deck', type: 'button' }), name: el('strong'), power: el('small', { class: 'factory-deck-power' }),
         dot: el('i', { class: 'factory-dot' }), state: el('span'), made: el('span', { class: 'factory-deck-made' }), key: '', look: false,
       };
-      card.button.append(el('span', { class: 'factory-deck-head' }, card.name, card.power), el('span', { class: 'factory-deck-state' }, card.dot, card.state), card.made);
+      card.button.append(el('span', { class: 'factory-deck-head' }, card.name), el('span', { class: 'factory-deck-state' }, card.dot, card.state),
+        el('span', { class: 'factory-deck-foot' }, card.made, card.power));
       card.button.addEventListener('click', () => this.host.openRoom(owned.id));
       return card;
     });
-    this.locks = ROOM_IDS.filter((id) => !state.rooms.some((room) => room.id === id)).slice(0, CLOSED_SHOWN).reverse().map((id) => {
+    this.locks = ROOM_IDS.filter((id) => !state.rooms.some((room) => room.id === id)).slice(0, CLOSED_SHOWN).map((id) => {
       const text = el('small');
       const button = el('button', { class: 'factory-deck is-closed', type: 'button' }, el('span', { class: 'factory-padlock', 'aria-hidden': 'true' }), el('strong', { text: plannedName(id) }), text);
       button.addEventListener('click', () => this.host.showProject(`room:${id}`));
       return { id, button, text };
     });
-    this.decks.replaceChildren(...this.locks.map(({ button }) => button), ...this.cards.map(({ button }) => button));
+    this.decks.replaceChildren(...this.cards.map(({ button }) => button), ...this.locks.map(({ button }) => button));
     this.productionKey = '';
   }
 
@@ -125,8 +126,6 @@ export class ShipPage {
     this.route.hidden = this.routeTo === '';
     setText(this.hint, this.hintText());
     this.hint.hidden = this.hint.textContent === '';
-    // Kept until the first contract, so the ship does not jump when the hint changes or empties.
-    this.hintBand.hidden = state.milestones.contract1 !== undefined;
   }
 
   private fillCard(card: Card, health: RoomState, rates: ItemCounts | null): void {
@@ -146,7 +145,7 @@ export class ShipPage {
   private refreshProduction(): void {
     const rates = this.host.shipRates();
     const shown = rates ? ITEM_IDS.filter((item) => rates[item] !== 0).sort((a, b) => ITEMS[b].value - ITEMS[a].value) : [];
-    const idle = this.host.state.rooms.every((room) => room.pieces.length === 0) ? 'rien pour l’instant' : rates ? 'rien n’entre en soute' : 'mesure en cours…';
+    const idle = this.host.state.rooms.every((room) => room.pieces.length === 0) ? 'rien pour l’instant' : rates ? 'rien n’entre en soute' : 'démarrage…';
     const key = shown.length > 0 ? shown.map((item) => `${item}${rates![item]}`).join() : idle;
     if (key === this.productionKey) return;
     this.productionKey = key;
@@ -165,11 +164,12 @@ export class ShipPage {
     card.button.classList.add('is-flashed');
   }
 
-  /** A word for the very first minutes only. */
+  /** A word for the very first minutes only, until the first contract. */
   private hintText(): string {
     const { state } = this.host;
-    if (state.contracts.some((contract) => canDeliver(state, contract))) return 'Un contrat est prêt : onglet Contrats.';
+    if (state.milestones.contract1 !== undefined) return '';
     const built = state.rooms.some((room) => room.pieces.some((piece) => piece.type === 'hatchOut'));
-    return built ? '' : 'Touche ta salle pour y construire.';
+    if (!built) return 'Touche ta salle pour y construire.';
+    return state.contracts.some((contract) => canDeliver(state, contract)) ? 'Un contrat est prêt : onglet Contrats, en bas.' : '';
   }
 }

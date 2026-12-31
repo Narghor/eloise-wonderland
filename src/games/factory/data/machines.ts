@@ -30,6 +30,9 @@ export interface Recipe {
 
 export interface Machine {
   name: string;
+  /** Its name in a sentence: « la presse », and many of them: « presses ». */
+  the: string;
+  plural: string;
   /** What it does, in a few words. */
   about: string;
   /** Must stand against the hull. */
@@ -47,12 +50,12 @@ export interface Machine {
 export const MACHINE_PRICE_GROWTH = 1.3;
 
 export const MACHINES: Record<MachineId, Machine> = {
-  drill: { name: 'Foreuse', about: 'Extrait du minerai. Contre un bord.', onHull: true, power: 2, price: 40, given: 1 },
-  smelter: { name: 'Fonderie', about: 'Fond le minerai en lingots.', onHull: false, power: 3, price: 50, given: 1 },
-  press: { name: 'Presse', about: 'Écrase des lingots en plaques.', onHull: false, power: 3, price: 90, project: 'press', given: 0 },
-  drawer: { name: 'Tréfileuse', about: 'Étire des lingots en fils ou en tiges.', onHull: false, power: 3, price: 350, project: 'drawer', given: 0 },
-  assembler: { name: 'Assembleuse', about: 'Assemble plusieurs pièces en une.', onHull: false, power: 5, price: 1500, project: 'assembler', given: 0 },
-  stabilizer: { name: 'Stabilisateur', about: 'Change la voltite en cristaux.', onHull: false, power: 4, price: 6000, project: 'trip:storm', given: 0 },
+  drill: { name: 'Foreuse', the: 'la foreuse', plural: 'foreuses', about: 'Extrait du minerai. Contre un bord.', onHull: true, power: 2, price: 40, given: 1 },
+  smelter: { name: 'Fonderie', the: 'la fonderie', plural: 'fonderies', about: 'Fond le minerai en lingots.', onHull: false, power: 3, price: 50, given: 1 },
+  press: { name: 'Presse', the: 'la presse', plural: 'presses', about: 'Écrase des lingots en plaques.', onHull: false, power: 3, price: 90, project: 'press', given: 0 },
+  drawer: { name: 'Tréfileuse', the: 'la tréfileuse', plural: 'tréfileuses', about: 'Étire des lingots en fils ou en tiges.', onHull: false, power: 3, price: 350, project: 'drawer', given: 0 },
+  assembler: { name: 'Assembleuse', the: 'l’assembleuse', plural: 'assembleuses', about: 'Assemble plusieurs pièces en une.', onHull: false, power: 5, price: 1500, project: 'assembler', given: 0 },
+  stabilizer: { name: 'Stabilisateur', the: 'le stabilisateur', plural: 'stabilisateurs', about: 'Change la voltite en cristaux.', onHull: false, power: 4, price: 6000, project: 'trip:storm', given: 0 },
 };
 
 export const MACHINE_IDS = Object.keys(MACHINES) as MachineId[];

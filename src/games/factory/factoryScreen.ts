@@ -17,8 +17,8 @@ import { completeTiers, deliver, reactorPower, replaceContract, roomName, shipPo
 import { ShipSimulation } from './logic/ship';
 import { noItems, type ItemCounts } from './logic/simulation';
 import { ContractsPage } from './view/contractBoard';
-import { credits, setText } from './view/icons';
-import { HoldPage, ProjectsPage, closePanel, openAbsence, openProjectDone, openTier, type PanelHost } from './view/panels';
+import { credits, creditsTag, setText } from './view/icons';
+import { HoldPage, ProjectsPage, closePanel, openAbsence, openProjectDone, openSettings, openTier, type PanelHost } from './view/panels';
 import { RateMeter } from './view/rateMeter';
 import { RoomScreen, type RoomHost } from './view/roomScreen';
 import { ShipPage, type ShipHost } from './view/shipPage';
@@ -77,6 +77,7 @@ class FactoryScreen implements ShipHost, RoomHost, PanelHost {
   private readonly projectsPage: ProjectsPage;
   private readonly holdPage = new HoldPage();
   private readonly creditsText = el('strong', { class: 'factory-credits' });
+  private creditsShown = -1;
   private readonly powerText = el('span', { class: 'factory-power' });
   private readonly busy = el('div', { class: 'factory-busy' }, el('span', { text: 'Le vaisseau rattrape le temps…' }));
   private readonly toastBox = el('div', { class: 'factory-toast', role: 'status' });
@@ -116,7 +117,9 @@ class FactoryScreen implements ShipHost, RoomHost, PanelHost {
     }
     const status = el('div', { class: 'factory-status' }, this.creditsText, this.powerText);
     this.pages = el('div', { class: 'factory-pages' }, this.shipPage.element, this.contractsPage.element, this.projectsPage.element, this.holdPage.element);
-    this.screen = el('div', { class: 'factory' }, topBar("L'Usine Filante", helpSlot(FACTORY_HELP)), status, this.pages, this.tabBar, this.busy, this.toastBox);
+    const settings = el('button', { class: 'factory-settings', type: 'button', 'aria-label': 'Réglages', text: '⚙' });
+    settings.addEventListener('click', () => openSettings(this.state, () => this.spent()));
+    this.screen = el('div', { class: 'factory' }, topBar("L'Usine Filante", helpSlot(FACTORY_HELP, settings)), status, this.pages, this.tabBar, this.busy, this.toastBox);
     root.append(this.screen);
 
     this.openTab('ship');
@@ -361,7 +364,10 @@ class FactoryScreen implements ShipHost, RoomHost, PanelHost {
   /** The numbers on screen, a few times a second. */
   private refresh(): void {
     const { state } = this;
-    setText(this.creditsText, credits(state.credits));
+    if (this.creditsShown !== state.credits) {
+      this.creditsShown = state.credits;
+      this.creditsText.replaceChildren(creditsTag(state.credits));
+    }
     setText(this.powerText, `⚡ ${shipPowerUsed(state)}/${reactorPower(state)}`);
     this.tabButtons.get('contracts')!.querySelector('i')!.hidden = !ContractsPage.anyReady(state);
     this.tabButtons.get('projects')!.querySelector('i')!.hidden = !ProjectsPage.anyReady(state);

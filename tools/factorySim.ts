@@ -144,8 +144,10 @@ function play(profile: Profile): { done: Map<string, number>; state: FactoryStat
     for (let next = target(state); next; next = target(state)) {
       giveTo(state, next);
       if (!canFinish(state, next)) break;
+      const before = reactorPower(state);
       finishProject(state, next, now);
       done.set(next.id, now);
+      if (process.env.POWER && profile === PROFILES[0] && reactorPower(state) !== before) console.log(`${when(now)} ${next.id} : ${reactorPower(state)} ⚡`);
     }
     const aim = target(state);
     if (!aim) break;

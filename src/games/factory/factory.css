@@ -15,9 +15,6 @@
   overflow: hidden;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background:
-    radial-gradient(circle at 12% 9%, #ffffff 0 1px, transparent 2px),
-    radial-gradient(circle at 81% 13%, #cfe0ff 0 1px, transparent 2px),
-    radial-gradient(circle at 63% 5%, #ffffff 0 1px, transparent 2px),
     radial-gradient(ellipse 110% 50% at 80% 0%, #26406e 0%, transparent 70%),
     linear-gradient(#0d1426, #080c18);
   color: var(--factory-ink);
@@ -125,10 +122,23 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 3px;
-  height: 96px;
+  gap: 4px;
+  height: 74px;
   padding: 0 12px;
   text-align: center;
+}
+
+.factory-bar .factory-hint {
+  display: inline-block;
+}
+
+.factory-bar-buttons[hidden] {
+  display: none;
+}
+
+.factory-bar-rate {
+  color: var(--factory-muted);
+  white-space: nowrap;
 }
 
 .factory-bar-text {
@@ -150,6 +160,7 @@
 .factory-chip {
   display: inline-flex;
   align-items: center;
+  gap: 0.35em;
   min-height: 40px;
   padding: 0 14px;
   border: 1px solid #3a4a74;
@@ -614,7 +625,19 @@
   flex: none;
   width: 100%;
   max-width: 420px;
-  margin: auto auto 0;
+  margin: 0 auto;
+}
+
+.factory-ship-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  z-index: 2;
+  width: max-content;
+  max-width: calc(100% - 40px);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.45);
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 
 .factory-hull {
@@ -704,10 +727,18 @@
 
 .factory-deck-head strong {
   min-width: 0;
-  overflow: hidden;
   font-size: 0.95rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.factory-deck-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  margin-top: auto;
 }
 
 .factory-deck-power {
@@ -730,7 +761,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 10px;
-  margin-top: auto;
   color: #bfeccf;
   font-size: 0.86rem;
   font-weight: 800;
@@ -916,10 +946,10 @@
 .factory-room-head {
   flex: none;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px 2px;
+  padding: 8px 12px 6px;
 }
 
 .factory-room-head h1 {
@@ -948,19 +978,25 @@
   touch-action: manipulation;
 }
 
-.factory-room-info {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 2px 0 4px;
+.factory-room-power {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid #3a4a74;
+  border-radius: 999px;
+  background: #1c2747;
+  color: #ffe08a;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
-.factory-room-power {
-  padding: 0 14px;
-  color: var(--factory-muted);
-  font-size: 0.82rem;
-  font-weight: 700;
+.factory-room-power.is-full {
+  border-color: #ff8a8a;
+  color: #ffb3b3;
 }
 
 .factory-build {
@@ -1189,6 +1225,7 @@
 
 .factory-hold-rooms {
   color: var(--factory-muted);
+  white-space: pre-line;
 }
 
 .factory-hold-rooms:empty {
@@ -1251,4 +1288,74 @@
 }
 .factory-test-look li + li {
   margin-top: 4px;
+}
+
+.factory-settings {
+  border: 0;
+  background: transparent;
+  color: var(--factory-ink);
+  font-size: 1.3rem;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+
+.factory-credits-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.factory-credit-icon {
+  width: 1.05em;
+  height: 1.05em;
+  flex: none;
+}
+
+/* A narrow phone: the name of the room keeps the room it needs. */
+@media (max-width: 380px) {
+  .factory-room-head {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+
+  .factory-room-back {
+    padding: 0 10px;
+  }
+
+  .factory-room-power {
+    padding: 0 8px;
+  }
+
+  .factory-room-title {
+    font-size: 1rem;
+  }
+}
+
+/* A choice of recipe: its picture, and its name under it. */
+.factory-chip-recipe {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  line-height: 1;
+}
+
+.factory-chip-recipe small {
+  color: var(--factory-muted);
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.factory-chip[aria-pressed='true'] .factory-chip-recipe small {
+  color: var(--factory-ink);
+}
+
+.factory-scroll > .factory-page-intro:first-child {
+  margin-top: 10px;
+}
+
+.factory-scroll > h3:first-child {
+  margin-top: 8px;
 }

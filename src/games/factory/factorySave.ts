@@ -67,6 +67,7 @@ export function readFactory(raw: unknown, now: number): Loaded {
   state.coins = { day: typeof coins.day === 'string' ? coins.day : '', given: count(coins.given) };
   state.milestones = {};
   for (const [key, time] of Object.entries(record(data.milestones))) if (typeof time === 'number') state.milestones[key] = time;
+  if (data.liftBelts === true) state.liftBelts = true;
   fillContracts(state, Math.random);
   return { state };
 }

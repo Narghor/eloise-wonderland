@@ -1,11 +1,11 @@
 import { el } from '../../../dom';
 import { helpSlot } from '../../../help';
 import { ITEMS, ITEM_IDS } from '../data/items';
-import { BASE_WORK, MACHINES, RECIPES, SPEED_STEP, perMinute } from '../data/machines';
+import { BASE_WORK, MACHINES, RECIPES, SPEED_STEP, perMinute, type RecipeId } from '../data/machines';
 import { roomName as plannedName, type Room } from '../data/rooms';
 import { FACTORY_HELP } from '../factoryHelp';
 import type { History } from '../logic/history';
-import { cellsOf, exitCell, isMachine, leadsTo, meltingPieces, pieceAt, pieceName, powerUsed, recipeOf, takesFrom, type Piece } from '../logic/layout';
+import { cellsOf, exitCell, isMachine, leadsTo, meltingPieces, pieceAt, pieceName, recipeOf, takesFrom, type Piece } from '../logic/layout';
 import {
   isMachineUnlocked, junctionsUnlocked, machinesPlaced, reactorPower, recipesFor, roomName, roomOf, shipPowerUsed, speedLevels, type FactoryState, type OwnedRoom,
 } from '../logic/progress';
@@ -50,10 +50,7 @@ export class RoomScreen implements EditorHost {
   private readonly simulation: RoomSimulation;
   private readonly editor: RoomEditor;
   private readonly title = el('span');
-  private readonly powerText = el('span', { class: 'factory-room-power' });
-  private readonly rateBar = el('div', { class: 'factory-rates' });
-  private readonly hint = el('p', { class: 'factory-hint' });
-  private readonly hintBand = el('div', { class: 'factory-hint-band' }, this.hint);
+  private readonly powerText = el('button', { class: 'factory-room-power', type: 'button' });
   private readonly bar = el('div', { class: 'factory-bar-text' });
   private readonly barButtons = el('div', { class: 'factory-bar-buttons' });
   private readonly palette = el('div', { class: 'factory-palette' });
@@ -63,7 +60,6 @@ export class RoomScreen implements EditorHost {
   private readonly undoButton = toolButton('Annuler', 'M9 6L4 11l5 5M4 11h10a5 5 0 0 1 0 10h-3');
   private readonly redoButton = toolButton('Rétablir', 'M15 6l5 5-5 5M20 11H10a5 5 0 0 0 0 10h3');
   private paletteKey = '';
-  private ratesKey = '';
   private barKey = '';
   private actionsKey = '';
   private melting: { pieces: Piece[]; ids: Set<number> } | null = null;
@@ -81,13 +77,22 @@ export class RoomScreen implements EditorHost {
       host.renamed(owned);
     }));
     setText(this.title, roomName(owned));
-    const head = el('header', { class: 'factory-room-head' }, back, rename, helpSlot(FACTORY_HELP));
+    this.powerText.addEventListener('click', () => {
+      const { state } = host;
+      host.toast(`Énergie du vaisseau : tes machines en prennent ${shipPowerUsed(state)} sur ${reactorPower(state)}.`);
+    });
+    const head = el('header', { class: 'factory-room-head' }, back, rename, this.powerText, helpSlot(FACTORY_HELP));
     const holder = el('div', { class: 'factory-room-holder' }, this.actions);
     const tools = el('div', { class: 'factory-tools' });
     const build = el('div', { class: 'factory-build' }, el('div', { class: 'factory-bar' }, this.bar, this.barButtons), this.palette, tools);
-    this.element = el('div', { class: 'factory-room-screen' }, head, el('div', { class: 'factory-room-info' }, this.powerText, this.rateBar), this.hintBand, holder, build);
+    this.element = el('div', { class: 'factory-room-screen' }, head, holder, build);
+    // A touch beside the room, out of any button, lets go of what is chosen.
+    this.element.addEventListener('pointerdown', (event) => {
+      if (!(event.target as Element).closest('button, canvas, input')) this.editor.letGo();
+    });
     this.view = new RoomView(this.room, holder);
     this.editor = new RoomEditor(this, owned.pieces, history);
+    this.editor.liftBelts = host.state.liftBelts === true;
 
     for (const { id, label, icon } of TOOLS) {
       const button = toolButton(label, icon);
@@ -124,13 +129,10 @@ export class RoomScreen implements EditorHost {
 
   refresh(): void {
     const { state } = this.host;
-    const used = powerUsed(this.editor.pieces);
-    const free = Math.max(0, reactorPower(state) - shipPowerUsed(state));
-    setText(this.powerText, `⚡ ${used} ici · ${free} libre${free > 1 ? 's' : ''}`);
-    this.refreshRates();
-    setText(this.hint, this.hintText());
-    this.hint.hidden = this.hint.textContent === '';
-    this.hintBand.hidden = state.milestones.contract1 !== undefined || this.room.id !== 'square';
+    const used = shipPowerUsed(state);
+    const power = reactorPower(state);
+    setText(this.powerText, `⚡ ${used}/${power}`);
+    this.powerText.classList.toggle('is-full', used >= power);
     this.fillBar();
   }
 
@@ -147,7 +149,8 @@ export class RoomScreen implements EditorHost {
     this.redoButton.disabled = !this.editor.history.canRedo;
     this.fillPalette();
     this.fillBarButtons();
-    this.actionsKey = '';
+    // Placed again at the next frame, hidden too when nothing is chosen any more.
+    this.actionsKey = 'stale';
     this.refresh();
   }
 
@@ -213,17 +216,22 @@ export class RoomScreen implements EditorHost {
     const { selection, tool } = this.editor;
     const [piece] = selection;
     const status = piece ? this.simulation.statusOf(piece) : null;
-    const key = selection.length === 1 ? `${piece.id}${piece.type}${piece.recipe}${piece.item}${status?.kind}${status?.kind === 'waiting' ? status.missing : ''}${piece.type === 'hatchIn' && piece.item ? this.host.state.hold[piece.item] : ''}${piece.type === 'hatchOut' ? this.simulation.fullItemAt(piece) : ''}${this.troubleOf(piece)}` : `${selection.length}${tool}`;
+    const hint = selection.length === 0 ? this.hintText() : '';
+    const key = selection.length === 1 ? `${piece.id}${piece.type}${piece.recipe}${piece.item}${status?.kind}${status?.kind === 'waiting' ? status.missing : ''}${piece.type === 'hatchIn' && piece.item ? this.host.state.hold[piece.item] : ''}${piece.type === 'hatchOut' ? this.simulation.fullItemAt(piece) : ''}${this.troubleOf(piece)}` : `${selection.length}${tool}${hint}`;
     if (key === this.barKey) return;
     this.barKey = key;
     if (selection.length === 1) {
       this.bar.replaceChildren(...this.describe(piece));
       return;
     }
+    // The first minutes of the game are told here, under the room: nothing ever covers it.
+    if (hint) {
+      this.bar.replaceChildren(el('span', { class: 'factory-hint', text: hint }));
+      return;
+    }
     const text = selection.length > 1 ? `${selection.length} pièces : fais-les glisser ensemble.`
       : tool === 'select' ? 'Encadre des pièces avec le doigt.'
-        : tool === 'erase' ? 'Passe le doigt sur ce qu’il faut retirer.'
-          : 'Glisse pour tracer un tapis. Touche une pièce pour la régler.';
+        : tool === 'erase' ? 'Passe le doigt sur ce qu’il faut retirer.' : '';
     this.bar.replaceChildren(el('span', { text }));
   }
 
@@ -238,8 +246,10 @@ export class RoomScreen implements EditorHost {
       const state = status?.kind === 'waiting' ? stateTag(`il manque ${ITEMS[status.missing].some}`, 'warn')
         : status?.kind === 'blocked' ? stateTag(this.blockedWhy(piece), 'bad')
           : stateTag('au travail', 'ok');
-      return [el('span', { class: 'factory-bar-line' }, name, ...(recipe.name ? [el('span', { class: 'factory-recipe-name', text: recipe.name })] : []), state),
-        el('span', { class: 'factory-bar-line' }, recipeStrip(recipe, 22), el('span', { text: `${rate.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} / min` }))];
+      const perMin = el('span', { class: 'factory-bar-rate', text: `${rate.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} / min` });
+      // With a choice of recipes, the choices below show them; else the recipe is told here.
+      if (recipesFor(this.host.state, piece.type).length > 1) return [el('span', { class: 'factory-bar-line' }, name, ...(recipe.name ? [el('span', { class: 'factory-recipe-name', text: recipe.name })] : []), state, perMin)];
+      return [el('span', { class: 'factory-bar-line' }, name, state), el('span', { class: 'factory-bar-line' }, recipeStrip(recipe, 22), perMin)];
     }
     if (piece.type === 'hatchIn' && piece.item) {
       return [el('span', { class: 'factory-bar-line' }, name, el('span', { text: `fait entrer ${ITEMS[piece.item].some} de la soute (${number(this.host.state.hold[piece.item])})` }))];
@@ -294,15 +304,14 @@ export class RoomScreen implements EditorHost {
         // Counts are shown once two recipes make the same item: they are what tells them apart.
         const outputs = recipes.map((recipe) => RECIPES[recipe].output);
         const counts = outputs.some((output, i) => outputs.indexOf(output) !== i);
-        if (recipes.length > 1) for (const recipe of recipes) choice(recipeStrip(RECIPES[recipe], 20, counts), RECIPES[recipe].name ?? ITEMS[RECIPES[recipe].output].name, piece.recipe === recipe, () => editor.setRecipe(recipe));
+        if (recipes.length > 1) for (const recipe of recipes) {
+          const name = recipeLabel(recipe);
+          choice(el('span', { class: 'factory-chip-recipe' }, recipeStrip(RECIPES[recipe], 18, counts), el('small', { text: name })), name, piece.recipe === recipe, () => editor.setRecipe(recipe));
+        }
       }
-    } else if (editor.selection.length === 0 && editor.tool === 'belt') {
-      buttons.push(chip(editor.liftBelts ? 'Tracé : au-dessus du doigt' : 'Tracé : sous le doigt', () => {
-        editor.liftBelts = !editor.liftBelts;
-        this.changed(false);
-      }));
     }
     this.barButtons.replaceChildren(...buttons);
+    this.barButtons.hidden = buttons.length === 0;
     this.barKey = '';
     // The choice made is in view, however many there are.
     const chosen = buttons.find((button) => button.getAttribute('aria-pressed') === 'true');
@@ -311,18 +320,6 @@ export class RoomScreen implements EditorHost {
       const box = chosen.getBoundingClientRect();
       this.barButtons.scrollLeft += box.left - row.left - (row.width - box.width) / 2;
     });
-  }
-
-  private refreshRates(): void {
-    const rates = this.host.roomRates(this.owned);
-    const shown = rates ? ITEM_IDS.filter((item) => rates[item] !== 0) : [];
-    const idle = this.editor.pieces.length === 0 ? 'Salle vide' : rates ? 'Rien n’entre en soute' : 'Mesure…';
-    const key = shown.length > 0 ? shown.map((item) => `${item}${rates![item]}`).join() : idle;
-    if (key === this.ratesKey) return;
-    this.ratesKey = key;
-    this.rateBar.replaceChildren(...(shown.length === 0
-      ? [el('span', { class: 'factory-rate', text: idle })]
-      : shown.map((item) => el('span', { class: `factory-rate${rates![item] < 0 ? ' is-down' : ''}`, title: ITEMS[item].name }, itemIcon(item, 18), `${rates![item] > 0 ? '+' : ''}${rates![item]}/min`))));
   }
 
   /** A word for the very first minutes only, in the first room. */
@@ -363,6 +360,14 @@ export class RoomScreen implements EditorHost {
       button.classList.toggle('is-empty', this.refusesNew(type) !== null);
     }
   }
+}
+
+/** A recipe in a word or two: its own name, else what it makes, « Ferrite » rather than « Lingot de ferrite ». */
+function recipeLabel(id: RecipeId): string {
+  const recipe = RECIPES[id];
+  if (recipe.name) return recipe.name;
+  const short = ITEMS[recipe.output].name.replace(/^(Minerai|Lingot) de /, '');
+  return short[0].toUpperCase() + short.slice(1);
 }
 
 /** Nothing stands at the exit, or something that takes nothing from this side. */

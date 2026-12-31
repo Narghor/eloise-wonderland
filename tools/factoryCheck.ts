@@ -400,13 +400,15 @@ function isShipConserved(state: FactoryState, simulation: ShipSimulation): boole
   for (let i = 0; i < 40; i++) coins += deliver(state, state.contracts.find((contract) => canDeliver(state, contract))?.id ?? 0, 0, '2026-12-29', mulberry32(i))?.coins ?? 0;
   check('pièces du site : 40 par jour au plus', coins <= 40, `${coins}`);
   const works = doneUpTo(newFactory(0), 'press');
-  const reactor = PROJECT_BY_ID.get('reactor22')!;
+  const reactor = PROJECT_BY_ID.get('reactor:1')!;
   works.credits = reactor.credits;
-  works.hold.plate = 100;
+  works.hold.plate = 50;
   giveTo(works, reactor);
-  works.hold.plate = 400;
+  works.hold.plate = 200;
   giveTo(works, reactor);
-  check('réacteur payé en plusieurs fois, sans rien prendre de trop', works.hold.plate === 300 && finishProject(works, reactor, 1) && works.credits === 0 && reactorPower(works) === 22);
+  check('réacteur payé en plusieurs fois, sans rien prendre de trop', works.hold.plate === 170 && finishProject(works, reactor, 1) && works.credits === 0 && reactorPower(works) === 16);
+  const roomy = doneUpTo(newFactory(0), 'press', 'room:long');
+  check('une salle neuve n’apporte pas d’énergie : c’est le réacteur', reactorPower(roomy) === 10);
 }
 
 // Several rooms on one hold: one makes ingots, the other takes them in to press plates.
@@ -504,7 +506,7 @@ function twoRooms(now: number): { state: FactoryState; simulation: ShipSimulatio
   check('salle en L : donnée en plusieurs fois, sans rien prendre de trop', state.hold.plate === 1100 && state.hold.wire === 50_000 - room.items.wire!);
   check('salle en L : il faut aussi les crédits', !canFinish(state, room));
   state.credits = room.credits;
-  check('salle en L : ouverte une seule fois', finishProject(state, room, 5) && state.rooms.map((owned) => owned.id).join() === 'square,ell' && state.credits === 0 && !finishProject(state, room, 6));
+  check('salle en L : ouverte une seule fois', finishProject(state, room, 5) && state.rooms.filter((owned) => owned.id === 'ell').length === 1 && state.rooms.at(-1)?.id === 'ell' && state.credits === 0 && !finishProject(state, room, 6));
 }
 
 // A room that grows: the pieces against the edge that moved follow it, a belt fills the gap, the chain still works.
@@ -524,7 +526,7 @@ function twoRooms(now: number): { state: FactoryState; simulation: ShipSimulatio
   giveTo(state, grow);
   const granted = finishProject(state, grow, 1);
   const grown = roomAt('long', 1);
-  check('agrandir : une colonne et une rangée, et de l’énergie', long.size === 1 && grown.width === 6 && grown.height === 9 && reactorPower(state) === power + 4);
+  check('agrandir : une colonne et une rangée, sans énergie de plus', long.size === 1 && grown.width === 6 && grown.height === 9 && reactorPower(state) === power);
   check('agrandir : foreuse et quai suivent le bord, sans rien laisser mal posé', granted?.moved === 2 && granted.removed === 0 && refusal(grown, [], long.pieces) === null, JSON.stringify(long.pieces));
   const simulation = new ShipSimulation(state);
   for (let i = 0; i < 4 * 120; i++) simulation.step();

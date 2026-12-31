@@ -30,7 +30,7 @@ export function roomState(pieces: Piece[], simulation: RoomSimulation, rates: It
     if (status?.kind === 'blocked' && isMachine(piece.type)) blocked++;
   }
   const fullText = full.size > 0 ? `Soute pleine : ${[...full].map((item) => ITEMS[item].plural).join(', ')}` : '';
-  if (!rates) return full.size > 0 ? { health: 'bad', text: fullText } : { health: 'measuring', text: 'Mesure en cours…' };
+  if (!rates) return full.size > 0 ? { health: 'bad', text: fullText } : { health: 'measuring', text: 'Démarrage…' };
   if (ITEM_IDS.some((item) => rates[item] > 0)) return full.size > 0 ? { health: 'warn', text: fullText } : { health: 'ok', text: 'Tourne' };
   if (full.size > 0) return { health: 'bad', text: fullText };
   if (simulation.stalls().length > 0) return { health: 'bad', text: 'La voltite est bloquée' };
