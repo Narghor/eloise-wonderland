@@ -10,7 +10,7 @@ import { facingFloor, isFloor, isMachine, leadsTo, meltingPieces, nextId, powerU
 import { CatchUp, STEP_MS, playSteps, stepsDue } from '../src/games/factory/logic/offline';
 import {
   askable, canDeliver, canFinish, canMake, capacityOf, completeTiers, deliver, finishProject, giveTo, grantProject, machinePrice, newFactory, projectState, reactorPower, replaceContract,
-  shipPowerUsed, speedLevels, type FactoryState,
+  shipPowerUsed, speedLevels, splitterUnlocked, crossingUnlocked, type FactoryState,
 } from '../src/games/factory/logic/progress';
 import { ShipSimulation } from '../src/games/factory/logic/ship';
 import { roomState } from '../src/games/factory/logic/roomState';
@@ -715,6 +715,16 @@ function twoRooms(now: number): { state: FactoryState; simulation: ShipSimulatio
   const loaded = readFactory({ version: 2, rooms: [{ id: 'square', pieces: [{ id: 1, type: 'belt', x: 3, y: 3, dir: 1 }], contents: [{ id: 1, slots: [{ item: 'ice', from: 1, progress: 2, cells: 5 }], inputs: {}, ready: 0, workLeft: 0, turn: 0, exitTurn: 0 }] }] }, 0);
   const slot = 'state' in loaded ? loaded.state.rooms[0].contents[0]?.slots[0] : null;
   check('sauvegarde : la glace garde sa distance', slot?.item === 'ice' && slot.cells === 5);
+}
+
+// The splitter once came with the crossing: a game that had both keeps both.
+{
+  const loaded = readFactory({ version: 2, done: ['press', 'cuprine', 'drawer', 'junctions'], rooms: [] }, 0);
+  const state = 'state' in loaded ? loaded.state : null;
+  check('ancienne sauvegarde : le croisement fait garde le répartiteur', state !== null && splitterUnlocked(state) && crossingUnlocked(state) && projectState(state, PROJECT_BY_ID.get('splitter')!) === 'done');
+  const fresh = newFactory(0);
+  grantProject(fresh, PROJECT_BY_ID.get('press')!, 0);
+  check('répartiteur : à portée juste après la presse, sans le croisement', projectState(fresh, PROJECT_BY_ID.get('splitter')!) === 'open' && !crossingUnlocked(fresh));
 }
 
 // Every project asks only for what can be made once the projects it needs are done; every unlock names a project.

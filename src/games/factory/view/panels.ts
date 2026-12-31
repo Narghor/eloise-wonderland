@@ -22,14 +22,48 @@ export interface PanelHost {
   finished(project: Project, granted: Granted): void;
 }
 
-/** Projects still to come shown under "Plus tard": enough to see where it goes, not the whole road. */
-const LATER_SHOWN = 4;
+/** Projects still to come shown in a shelf: only those one step away, enough to see where it goes. */
+const LATER_SHOWN = 3;
 
-// The Projects tab: what makes the ship grow.
+// The Projects tab: a menu of shelves, each opening on a page of its own. A new kind of content is a new shelf.
+
+type ShelfId = 'voyage' | 'discover' | 'rooms' | 'energy' | 'hold' | 'speed' | 'shop';
+
+interface Shelf {
+  id: ShelfId;
+  name: string;
+  /** Inside an svg of 24 by 24, drawn with lines. */
+  icon: string;
+  color: string;
+}
+
+const SHELVES: Shelf[] = [
+  { id: 'voyage', name: 'Le voyage', color: '#ffc857', icon: '<circle cx="12" cy="12" r="5"/><path d="M3.5 15.5c-1.2-2 3-5.4 8.5-7.2s10.4-1.4 11 .9c.5 1.8-2.6 4.2-7 5.9"/>' },
+  { id: 'discover', name: 'Découvertes', color: '#8fd3ff', icon: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>' },
+  { id: 'rooms', name: 'Salles', color: '#6ee7a0', icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M11 4v9H3M15 13h6"/>' },
+  { id: 'energy', name: 'Énergie', color: '#ffe066', icon: '<path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/>' },
+  { id: 'hold', name: 'Soute', color: '#c9a2ff', icon: '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="m3 7.5 9 4.5 9-4.5M12 12v9"/>' },
+  { id: 'speed', name: 'Vitesse', color: '#ff9f7a', icon: '<path d="M3.5 18a8.5 8.5 0 1 1 17 0"/><path d="m12 18 4.5-6"/>' },
+  { id: 'shop', name: 'Machines', color: '#b8c6e8', icon: '<path d="M3 20V10.5l5 3v-3l5 3V5h3.5L18 20z"/><path d="M2 20h20"/>' },
+];
+
+function shelfOf(project: Project): ShelfId {
+  switch (project.unlock.kind) {
+    case 'stop': return 'voyage';
+    case 'room':
+    case 'grow': return 'rooms';
+    case 'reactor': return 'energy';
+    case 'hold': return 'hold';
+    case 'speed': return 'speed';
+    default: return 'discover';
+  }
+}
 
 export class ProjectsPage {
   readonly element = el('div', { class: 'factory-page factory-scroll' });
   private key = '';
+  /** The shelf open, or the menu. */
+  private shelf: ShelfId | null = null;
   /** What the hold has of each item a project asks for: it changes all the time, so it is written in place. */
   private holdTexts: { item: ItemId; text: HTMLElement }[] = [];
 
@@ -43,41 +77,162 @@ export class ProjectsPage {
   /** Built again only when what it shows changed: a button never moves under the finger. */
   refresh(): void {
     const { state } = this.host;
-    const key = JSON.stringify([state.credits, state.done.length, state.given, state.owned, MACHINE_IDS.map((id) => machinesPlaced(state, id)), shipPowerUsed(state),
+    const key = JSON.stringify([this.shelf, state.credits, state.done.length, state.given, state.owned, MACHINE_IDS.map((id) => machinesPlaced(state, id)), shipPowerUsed(state),
       openProjects(state).map((project) => [canGive(state, project), canFinish(state, project)])]);
     if (key !== this.key) this.build(key);
     for (const { item, text } of this.holdTexts) setText(text, `en soute : ${number(state.hold[item])}`);
   }
 
-  /** Scrolls to a project. */
+  /** Back to the menu. */
+  home(): void {
+    this.open(null);
+  }
+
+  /** Leaves a shelf for the menu. False when the menu was already in view. */
+  back(): boolean {
+    if (this.shelf === null) return false;
+    this.open(null);
+    return true;
+  }
+
+  /** Opens the shelf of a project and scrolls to it. */
   show(id: string): void {
+    const project = PROJECT_BY_ID.get(id);
+    this.open(project ? shelfOf(project) : null);
+    this.element.querySelector(`[data-project="${id}"]`)?.scrollIntoView({ block: 'center' });
+  }
+
+  private open(shelf: ShelfId | null): void {
+    this.shelf = shelf;
     this.refresh();
-    this.element.querySelector(`[data-project="${id}"]`)?.scrollIntoView({ block: 'start' });
+    this.element.scrollTop = 0;
   }
 
   private build(key: string): void {
-    const { state } = this.host;
     this.key = key;
     this.holdTexts = [];
-    const open = openProjects(state);
-    const side = (project: Project): boolean => ['speed', 'grow', 'plan', 'stop', 'reactor'].includes(project.unlock.kind);
-    const main = open.filter((project) => !side(project));
-    const reactor = open.filter((project) => project.unlock.kind === 'reactor');
-    const grows = open.filter((project) => project.unlock.kind === 'grow');
-    const plans = open.filter((project) => project.unlock.kind === 'plan');
-    const speeds = open.filter((project) => project.unlock.kind === 'speed');
-    const later = PROJECTS.filter((project) => !side(project) && projectState(state, project) === 'later').slice(0, LATER_SHOWN);
-    const machines = MACHINE_IDS.filter((id) => isMachineUnlocked(state, id));
-    this.element.replaceChildren(
-      ...this.voyage(),
-      ...(main.length > 0 ? [el('h3', { text: 'Le vaisseau' }), ...main.map((project) => this.projectCard(project))] : []),
-      ...this.energy(reactor),
-      ...(grows.length > 0 ? [el('h3', { text: 'Agrandir les salles' }), ...grows.map((project) => this.projectCard(project))] : []),
-      ...(plans.length > 0 ? [el('h3', { text: 'Plans de recettes' }), ...plans.map((project) => this.projectCard(project))] : []),
-      ...(speeds.length > 0 ? [el('h3', { text: 'Vitesse des machines' }), ...speeds.map((project) => this.projectCard(project))] : []),
-      ...(later.length > 0 ? [el('h3', { text: 'Plus tard' }), ...later.map((project) => this.laterLine(project))] : []),
-      el('h3', { text: 'Acheter des machines' }),
-      ...machines.map((id) => this.machineCard(id)));
+    if (this.shelf === null) {
+      this.element.replaceChildren(this.menu());
+      return;
+    }
+    const shelf = SHELVES.find((candidate) => candidate.id === this.shelf)!;
+    const back = el('button', { class: 'factory-shelf-back', type: 'button', 'aria-label': 'Retour aux projets' }, '‹');
+    back.addEventListener('click', () => this.home());
+    const head = el('div', { class: 'factory-shelf-head', style: `--shelf: ${shelf.color}` }, back, shelfIcon(shelf), el('h2', { text: shelf.name }));
+    this.element.replaceChildren(head, ...this.shelfContent(shelf.id));
+  }
+
+  // The menu.
+
+  private menu(): HTMLElement {
+    return el('div', { class: 'factory-shelves' }, ...SHELVES.map((shelf) => this.tile(shelf)));
+  }
+
+  private tile(shelf: Shelf): HTMLElement {
+    const { state } = this.host;
+    const open = this.openIn(shelf.id);
+    const ready = open.some((project) => canFinish(state, project));
+    const { text, gauge, quiet } = this.summary(shelf.id, open);
+    const tile = el('button', { class: `factory-shelf${shelf.id === 'voyage' ? ' is-wide' : ''}${quiet ? ' is-quiet' : ''}`, type: 'button', style: `--shelf: ${shelf.color}` },
+      shelfIcon(shelf),
+      el('span', { class: 'factory-shelf-text' }, el('strong', { text: shelf.name }), el('small', { text }), ...(gauge === null ? [] : [gaugeOf(gauge.share, gauge.full)])),
+      ...(ready ? [el('span', { class: 'factory-shelf-ready', text: 'Prêt !' })] : []));
+    tile.addEventListener('click', () => this.open(shelf.id));
+    return tile;
+  }
+
+  /** One line on a tile: what is to do there, or what it waits for. */
+  private summary(shelf: ShelfId, open: Project[]): { text: string; gauge: { share: number; full: boolean } | null; quiet: boolean } {
+    const { state } = this.host;
+    if (shelf === 'energy') {
+      const power = reactorPower(state);
+      const used = shipPowerUsed(state);
+      return { text: `${used} ⚡ pris sur ${power}`, gauge: { share: used / power, full: used >= power }, quiet: false };
+    }
+    if (shelf === 'shop') {
+      const machines = MACHINE_IDS.filter((id) => isMachineUnlocked(state, id));
+      const spare = machines.reduce((sum, id) => sum + state.owned[id] - machinesPlaced(state, id), 0);
+      const cheapest = Math.min(...machines.map((id) => machinePrice(state, id)));
+      const text = spare > 0 ? `${spare} pas encore posée${spare > 1 ? 's' : ''}` : state.credits >= cheapest ? 'Tu peux en acheter.' : 'Toutes posées.';
+      return { text, gauge: null, quiet: false };
+    }
+    if (shelf === 'voyage') {
+      const stops = PROJECTS.filter((project) => project.unlock.kind === 'stop');
+      const passed = stops.filter((stop) => projectState(state, stop) === 'done').length;
+      const next = stops.find((stop) => projectState(state, stop) !== 'done');
+      if (!next) return { text: 'Toutes les escales sont passées.', gauge: null, quiet: true };
+      return { text: `Prochaine escale : ${stopName(next)}`, gauge: { share: passed / stops.length, full: false }, quiet: projectState(state, next) !== 'open' };
+    }
+    if (shelf === 'hold') {
+      const now = holdMinutes(state) / 60;
+      const next = open[0]?.unlock;
+      return { text: next?.kind === 'hold' ? `Peut garder ${next.minutes / 60} h au lieu de ${now} h` : `Garde ${now} h de production`, gauge: null, quiet: open.length === 0 };
+    }
+    if (open.length > 1) return { text: this.count(shelf, open), gauge: null, quiet: false };
+    if (open.length === 1) return { text: open[0].name, gauge: null, quiet: false };
+    const later = this.laterIn(shelf)[0];
+    return { text: later ? `Après : ${this.missing(later)}` : 'Tout est fait.', gauge: null, quiet: true };
+  }
+
+  /** Several projects open in a shelf, told by what they do. */
+  private count(shelf: ShelfId, open: Project[]): string {
+    const plural = (n: number, word: string): string => `${n} ${word}${n > 1 ? 's' : ''}`;
+    if (shelf === 'speed') return `${plural(open.length, 'machine')} à accélérer`;
+    if (shelf === 'rooms') {
+      const rooms = open.filter((project) => project.unlock.kind === 'room').length;
+      const grows = open.length - rooms;
+      return [rooms > 0 ? `${plural(rooms, 'salle')} à ouvrir` : '', grows > 0 ? `${grows} à agrandir` : ''].filter(Boolean).join(', ');
+    }
+    return `${open.length} à débloquer`;
+  }
+
+  private openIn(shelf: ShelfId): Project[] {
+    return openProjects(this.host.state).filter((project) => shelfOf(project) === shelf);
+  }
+
+  /** Projects of a shelf one step away: each thing they wait for is done or can be done now. */
+  private laterIn(shelf: ShelfId): Project[] {
+    const { state } = this.host;
+    return PROJECTS.filter((project) => shelfOf(project) === shelf && projectState(state, project) === 'later'
+      && project.needs.every((id) => projectState(state, PROJECT_BY_ID.get(id)!) !== 'later'));
+  }
+
+  private missing(project: Project): string {
+    return project.needs.filter((id) => !this.host.state.done.includes(id)).map((id) => PROJECT_BY_ID.get(id)!.name).join(', ');
+  }
+
+  // A shelf.
+
+  private shelfContent(shelf: ShelfId): HTMLElement[] {
+    const { state } = this.host;
+    const open = this.openIn(shelf);
+    const later = (): HTMLElement[] => {
+      const lines = this.laterIn(shelf).slice(0, LATER_SHOWN);
+      return lines.length > 0 ? [el('h3', { text: 'Plus tard' }), ...lines.map((project) => this.laterLine(project))] : [];
+    };
+    const nothing = (text: string): HTMLElement[] => (open.length === 0 && this.laterIn(shelf).length === 0 ? [el('p', { class: 'factory-page-intro', text })] : []);
+    switch (shelf) {
+      case 'voyage': return this.voyage();
+      case 'energy': return this.energy(open);
+      case 'shop': return [...MACHINE_IDS.filter((id) => isMachineUnlocked(state, id)).map((id) => this.machineCard(id))];
+      case 'hold': return [el('p', { class: 'factory-page-intro', text: `Elle garde ${holdMinutes(state) / 60} h de production de chaque objet.` }),
+        ...open.map((project) => this.projectCard(project)), ...later(), ...nothing('Elle ne grandit plus.')];
+      case 'rooms': {
+        const rooms = open.filter((project) => project.unlock.kind === 'room');
+        const grows = open.filter((project) => project.unlock.kind === 'grow');
+        return [...rooms.map((project) => this.projectCard(project)),
+          ...(grows.length > 0 ? [el('h3', { text: 'Agrandir' }), ...grows.map((project) => this.projectCard(project))] : []),
+          ...later(), ...nothing('Toutes les salles sont ouvertes et grandes.')];
+      }
+      case 'discover': {
+        const plans = open.filter((project) => project.unlock.kind === 'plan');
+        const news = open.filter((project) => project.unlock.kind !== 'plan');
+        return [...news.map((project) => this.projectCard(project)),
+          ...(plans.length > 0 ? [el('h3', { text: 'Plans de la station' }), ...plans.map((project) => this.projectCard(project))] : []),
+          ...later(), ...nothing('Tout est découvert, pour l’instant.')];
+      }
+      case 'speed': return [...open.map((project) => this.projectCard(project)), ...later(), ...nothing('Tes machines vont au plus vite.')];
+    }
   }
 
   /** The reactor: what the machines take, out of what it gives, and its next step. */
@@ -86,26 +241,23 @@ export class ProjectsPage {
     const power = reactorPower(state);
     const used = shipPowerUsed(state);
     const next = steps[0] ?? PROJECTS.find((project) => project.unlock.kind === 'reactor' && projectState(state, project) === 'later');
-    return [el('h3', { text: 'Énergie' }),
-      el('div', { class: 'factory-line' }, el('span', { class: 'factory-line-text' },
-        el('strong', { text: `Tes machines prennent ${used} ⚡ sur ${power}` }),
-        el('span', { class: `factory-gauge${used >= power ? ' is-full' : ''}` }, el('span', { style: `width: ${Math.min(100, (used / power) * 100)}%` })))),
-      ...(next ? [steps.length > 0 ? this.projectCard(next) : this.laterLine(next)] : [])];
+    return [el('div', { class: 'factory-line' }, el('span', { class: 'factory-line-text' },
+        el('strong', { text: `Tes machines prennent ${used} ⚡ sur ${power}` }), gaugeOf(used / power, used >= power))),
+      ...(next ? [steps.length > 0 ? this.projectCard(next) : this.laterLine(next)] : [el('p', { class: 'factory-page-intro', text: 'Le réacteur est au plus fort.' })])];
   }
 
-  /** The stops of the voyage: those passed, the next one, and how many are left. Nothing until the first is in sight. */
+  /** The stops of the voyage: those passed, the next one, and how many are left. */
   private voyage(): HTMLElement[] {
     const { state } = this.host;
     const stops = PROJECTS.filter((project) => project.unlock.kind === 'stop');
     const next = stops.find((stop) => projectState(state, stop) !== 'done');
     const passed = stops.filter((stop) => projectState(state, stop) === 'done');
-    if (passed.length === 0 && (!next || projectState(state, next) !== 'open')) return [];
     const route = el('p', { class: 'factory-route' }, ...passed.map((stop) => el('span', { class: 'is-done', text: `✓ ${stopName(stop)}` })),
       ...(next ? [el('span', { class: 'is-next', text: stopName(next) })] : []),
       ...(stops.length - passed.length > 1 ? [el('span', { text: `+ ${stops.length - passed.length - 1} escale${stops.length - passed.length > 2 ? 's' : ''}` })] : []));
     const card = !next ? el('p', { class: 'factory-story', text: passed[passed.length - 1].rule ?? '' })
       : projectState(state, next) === 'open' ? this.projectCard(next) : this.laterLine(next);
-    return [el('h3', { text: 'Le voyage' }), route, card];
+    return [route, card];
   }
 
   /** Items given from the hold in several times, then credits. */
@@ -165,6 +317,16 @@ export class ProjectsPage {
         el('small', { text: `${machine.power} ⚡ · ${placed} posée${placed > 1 ? 's' : ''} sur ${state.owned[id]}` })),
       buy);
   }
+}
+
+function shelfIcon(shelf: Shelf): SVGSVGElement {
+  const holder = el('span');
+  holder.innerHTML = `<svg class="factory-shelf-icon" viewBox="0 0 24 24" aria-hidden="true">${shelf.icon}</svg>`;
+  return holder.firstElementChild as SVGSVGElement;
+}
+
+function gaugeOf(share: number, full: boolean): HTMLElement {
+  return el('span', { class: `factory-gauge${full ? ' is-full' : ''}` }, el('span', { style: `width: ${Math.min(100, share * 100)}%` }));
 }
 
 /** 'la comète' from 'Escale : la comète'. */
@@ -287,26 +449,30 @@ function projectNews(project: Project, state: FactoryState): { title: string; li
   switch (unlock.kind) {
     case 'machine': {
       const machine = MACHINES[unlock.machine];
-      return { title: `Nouvelle machine : ${machine.the} !`, lines: [machine.about, 'Tu en reçois une : ouvre une salle, elle t’attend dans la barre du bas.'] };
+      return { title: `Nouvelle machine : ${machine.the} !`, lines: [machine.about, 'Tu en reçois une : ouvre une salle, elle t’attend dans la barre du bas.'] };
     }
     case 'recipes': return { title: project.news ?? project.name, lines: [project.about, choose()] };
-    case 'plan': return { title: `Nouveau plan : ${project.name.replace(/^Plan : /, '')} !`, lines: [project.about, choose()] };
+    case 'plan': return { title: `Nouveau plan : ${project.name.replace(/^Plan : /, '')} !`, lines: [project.about, choose()] };
     case 'stop': return { title: project.name, lines: project.rule ? [project.rule] : [] };
+    case 'splitter': return {
+      title: 'Nouvelle pièce : le répartiteur !',
+      lines: ['Ce qui arrive derrière lui repart par ses autres côtés, chacun son tour : une ligne nourrit plusieurs machines.', 'Il est dans la barre du bas de chaque salle, autant que tu veux.'],
+    };
     case 'junctions': return {
-      title: 'Nouvelles pièces : le répartiteur et le croisement !',
-      lines: ['Le répartiteur partage une ligne entre ses sorties. Le croisement laisse passer deux lignes sans les mêler.', 'Ils sont dans la barre du bas de chaque salle, autant que tu veux.'],
+      title: 'Nouvelle pièce : le croisement !',
+      lines: ['Deux lignes s’y croisent sans se mêler.', 'Il est dans la barre du bas de chaque salle, autant que tu veux.'],
     };
     case 'room': {
       const low = reactorPower(state) - shipPowerUsed(state) < 6;
-      return { title: `Nouvelle salle : la s${plannedName(unlock.room).slice(1)} !`, lines: ['Touche-la sur le vaisseau pour y construire.', ...(low ? ['Il te reste peu d’énergie : améliore le réacteur dans Projets.'] : [])] };
+      return { title: `Nouvelle salle : la s${plannedName(unlock.room).slice(1)} !`, lines: ['Touche-la sur le vaisseau pour y construire.', ...(low ? ['Il te reste peu d’énergie : améliore le réacteur dans Projets, Énergie.'] : [])] };
     }
     case 'grow': {
       const room = state.rooms.find((owned) => owned.id === unlock.room);
-      return { title: `${room ? roomName(room) : plannedName(unlock.room)} : agrandie !`, lines: ['Une colonne et une rangée de plus.'] };
+      return { title: `${room ? roomName(room) : plannedName(unlock.room)} : agrandie !`, lines: ['Une colonne et une rangée de plus.'] };
     }
-    case 'reactor': return { title: 'Réacteur amélioré !', lines: [`Le vaisseau a maintenant ${unlock.power} ⚡ pour ses machines.`] };
-    case 'hold': return { title: 'Soute agrandie !', lines: [`Elle garde maintenant ${holdMinutes(state) / 60} h de production de chaque objet.`] };
-    case 'speed': return { title: `${MACHINES[unlock.machine].name} : +${unlock.level * 10} % !`, lines: [`Toutes tes ${MACHINES[unlock.machine].plural} travaillent plus vite.`] };
+    case 'reactor': return { title: 'Réacteur amélioré !', lines: [`Le vaisseau a maintenant ${unlock.power} ⚡ pour ses machines.`] };
+    case 'hold': return { title: 'Soute agrandie !', lines: [`Elle garde maintenant ${holdMinutes(state) / 60} h de production de chaque objet.`] };
+    case 'speed': return { title: `${MACHINES[unlock.machine].name} : +${unlock.level * 10} % !`, lines: [`Toutes tes ${MACHINES[unlock.machine].plural} travaillent plus vite.`] };
   }
 }
 

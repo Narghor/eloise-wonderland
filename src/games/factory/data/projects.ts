@@ -14,6 +14,8 @@ export type Unlock =
   | { kind: 'plan' }
   /** A stop of the voyage: what it opens names it among its needs. */
   | { kind: 'stop' }
+  | { kind: 'splitter' }
+  /** The crossing (the id dates from when it came with the splitter). */
   | { kind: 'junctions' }
   | { kind: 'room'; room: RoomId }
   /** The room gets one size bigger: a column on the right, a row at the bottom. */
@@ -47,11 +49,12 @@ export const START_HOLD_MINUTES = 120;
 
 export const PROJECTS: Project[] = [
   { id: 'press', name: 'Presse', about: 'Lingots de ferrite → plaques.', needs: [], credits: 60, items: { ferriteIngot: 150 }, unlock: { kind: 'machine', machine: 'press' } },
+  { id: 'splitter', name: 'Répartiteur', about: 'Partager une ligne entre plusieurs machines.', needs: ['press'], credits: 120, items: { ferriteIngot: 200, plate: 40 }, unlock: { kind: 'splitter' } },
   { id: 'room:long', name: 'Salle longue', about: 'Une nouvelle salle à aménager.', needs: ['press'], credits: 250, items: { ferriteIngot: 400, plate: 60 }, unlock: { kind: 'room', room: 'long' } },
   { id: 'cuprine', name: 'Cuprine', news: 'Nouveau minerai : la cuprine !', about: 'Un deuxième minerai, et ses lingots.', needs: ['press'], credits: 400, items: { plate: 300, ferriteIngot: 600 }, unlock: { kind: 'recipes' } },
   { id: 'hold4', name: 'Soute : 4 h', about: 'Elle garde 4 h de production.', needs: ['press'], credits: 800, items: { ferriteIngot: 1500, plate: 400 }, unlock: { kind: 'hold', minutes: 240 } },
   { id: 'drawer', name: 'Tréfileuse', about: 'Lingots de cuprine → fils.', needs: ['cuprine'], credits: 700, items: { cuprineIngot: 800 }, unlock: { kind: 'machine', machine: 'drawer' } },
-  { id: 'junctions', name: 'Répartiteur et croisement', about: 'Partager une ligne, croiser deux lignes.', needs: ['drawer'], credits: 600, items: { wire: 800, plate: 300 }, unlock: { kind: 'junctions' } },
+  { id: 'junctions', name: 'Croisement', about: 'Croiser deux lignes sans les mêler.', needs: ['drawer', 'splitter'], credits: 500, items: { wire: 600, plate: 200 }, unlock: { kind: 'junctions' } },
   { id: 'assembler', name: 'Assembleuse', about: 'Plaques et fils → circuits.', needs: ['drawer', 'reactor:2'], credits: 2500, items: { plate: 1200, wire: 2500 }, unlock: { kind: 'machine', machine: 'assembler' } },
   { id: 'room:ell', name: 'Salle en L', about: 'Une nouvelle salle à aménager.', needs: ['assembler'], credits: 2500, items: { circuit: 150, plate: 800, wire: 800 }, unlock: { kind: 'room', room: 'ell' } },
   { id: 'hold7', name: 'Soute : 7 h', about: 'Elle garde 7 h de production.', needs: ['hold4', 'assembler'], credits: 6000, items: { circuit: 600, ferriteIngot: 8000 }, unlock: { kind: 'hold', minutes: 420 } },
@@ -67,7 +70,7 @@ export const PROJECTS: Project[] = [
   { id: 'room:wide', name: 'Salle large', about: 'Une nouvelle salle à aménager.', needs: ['room:tee', 'trip:comet'], credits: 30_000, items: { motor: 1200, coldCell: 600 }, unlock: { kind: 'room', room: 'wide' } },
   {
     id: 'trip:market', name: 'Escale : la station marchande', about: 'Des plans de recettes, et une salle en U.', needs: ['trip:comet', 'reactor:9'], credits: 40_000, items: { coldCell: 2500, plate: 10_000 },
-    unlock: { kind: 'stop' }, story: 'Une station marchande nous ouvre ses ateliers : on y fabrique autrement.', rule: 'Ses plans sont dans Projets : chacun donne une autre recette à une machine.',
+    unlock: { kind: 'stop' }, story: 'Une station marchande nous ouvre ses ateliers : on y fabrique autrement.', rule: 'Ses plans sont dans Projets, Découvertes : chacun donne une autre recette à une machine.',
   },
   { id: 'alt:thin', name: 'Plan : plaque fine', about: 'Presse : moins de lingots par plaque, mais plus lente.', needs: ['trip:market'], credits: 15_000, items: { plate: 3000 }, unlock: { kind: 'plan' } },
   { id: 'alt:coil', name: 'Plan : fil en bobine', about: 'Tréfileuse : 3 fils par lingot, mais plus lente.', needs: ['trip:market'], credits: 15_000, items: { wire: 8000 }, unlock: { kind: 'plan' } },

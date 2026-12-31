@@ -108,7 +108,11 @@ export function recipesFor(state: FactoryState, machine: MachineId): RecipeId[] 
   return RECIPE_IDS.filter((id) => RECIPES[id].machine === machine && isRecipeUnlocked(state, id));
 }
 
-export function junctionsUnlocked(state: FactoryState): boolean {
+export function splitterUnlocked(state: FactoryState): boolean {
+  return doneUnlocks(state).some((unlock) => unlock.kind === 'splitter');
+}
+
+export function crossingUnlocked(state: FactoryState): boolean {
   return doneUnlocks(state).some((unlock) => unlock.kind === 'junctions');
 }
 

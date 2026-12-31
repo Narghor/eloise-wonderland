@@ -42,6 +42,8 @@ export function readFactory(raw: unknown, now: number): Loaded {
   if (data.version === 1) state.rooms = [readRoom({ id: 'square', pieces: data.pieces, contents: data.contents }, 0, stepsToWork)!];
   else {
     state.done = [...new Set(list(data.done).filter((id): id is string => typeof id === 'string' && PROJECT_BY_ID.has(id)))];
+    // The splitter once came with the crossing.
+    if (state.done.includes('junctions') && !state.done.includes('splitter')) state.done.push('splitter');
     // The size of a room is that of its last growth done: its layout is read on that floor.
     const sizeOf = (id: RoomId): number => state.done.reduce((size, done) => {
       const unlock = PROJECT_BY_ID.get(done)!.unlock;

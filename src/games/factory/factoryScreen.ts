@@ -159,6 +159,7 @@ class FactoryScreen implements ShipHost, RoomHost, PanelHost {
     for (const page of this.pages.children as HTMLCollectionOf<HTMLElement>) page.hidden = page !== shown;
     if (tab === 'ship') this.shipPage.show();
     else shown.scrollTop = 0;
+    if (tab === 'projects') this.projectsPage.home();
     this.refresh();
   }
 
@@ -408,6 +409,7 @@ class FactoryScreen implements ShipHost, RoomHost, PanelHost {
     this.backGuarded = false;
     if (closePanel()) return;
     if (this.roomScreen) this.roomScreen.back();
+    else if (this.tab === 'projects' && this.projectsPage.back()) return;
     else if (this.tab !== 'ship') this.openTab('ship');
     else this.toast('Encore un retour pour quitter le jeu.');
   };

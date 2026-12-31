@@ -9,7 +9,7 @@ export const FACTORY_HELP: Help = {
     ['Flèches orange : les entrées d’une machine. Flèche verte : sa sortie.'],
     ['Le quai d’envoi range en soute ce qu’il reçoit. Le quai d’arrivée fait entrer un objet de la soute.'],
     ['Touche une pièce pour la tourner, la retirer ou changer sa recette. Orange : il lui manque un objet. Rouge : c’est bloqué, touche pour savoir pourquoi.'],
-    ['Chaque machine prend de l’énergie ⚡ au réacteur. Pour en poser plus, améliore-le dans Projets.'],
+    ['Chaque machine prend de l’énergie ⚡ au réacteur. Pour en poser plus, améliore-le dans Projets, Énergie.'],
     ['Contrats : des objets contre des crédits. Projets : donne des objets de la soute, puis paie, pour débloquer la suite.'],
   ],
 };

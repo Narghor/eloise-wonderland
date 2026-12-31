@@ -5,7 +5,7 @@ import type { MachineId } from './data/machines';
 import { PROJECT_BY_ID } from './data/projects';
 import { FACTORY_HELP } from './factoryHelp';
 import { saveFactory } from './factorySave';
-import { grantProject, newFactory, type FactoryState } from './logic/progress';
+import { capacityOf, grantProject, newFactory, replaceContract, type FactoryState } from './logic/progress';
 
 // For trying the game out, at the hidden address #/usine/test: starts a new game at a chosen stage, rooms empty,
 // with credits, machines and items enough to build at once. Each erases the game in progress.
@@ -40,7 +40,8 @@ const STAGES: Stage[] = [
       'Le vaisseau : chaque carte de salle se lit-elle d’un coup d’œil (état, débit) ?',
       'Renommer une salle, passer d’une salle à l’autre.',
       'Quai d’arrivée : faire venir des lingots de cuprine de la soute dans la salle longue, pour faire des fils.',
-      'Onglet Projets : comprends-tu « Donner », puis payer ? La section Énergie : le réacteur est-il un objectif à part entière ?',
+      'Onglet Projets : le menu se lit-il d’un coup d’œil (Prêt !, ce qui attend) ? Dans une rubrique, comprends-tu « Donner », puis payer ?',
+      'Le répartiteur : débloque-le dans Projets, Découvertes, puis partage une ligne de minerai entre deux fonderies.',
     ],
     done: ['press', 'room:long', 'reactor:2', 'cuprine', 'drawer'], credits: 1500,
     owned: { drill: 3, smelter: 3 }, hold: { ferriteIngot: 600, cuprineIngot: 600, plate: 200 },
@@ -49,7 +50,7 @@ const STAGES: Stage[] = [
     name: '3. Assembleuse et salle en L',
     look: [
       'Équilibrer plaques et fils pour les circuits : la fiche d’une machine (il manque…, par minute) t’aide-t-elle ?',
-      'Répartiteur et croisement : compris sans aide ?',
+      'Le croisement : compris sans aide ?',
       'Agrandir la salle carrée (déjà payé en objets) : les pièces bougent-elles comme tu t’y attends ?',
       'Onglet Soute : la production et le détail par salle sont-ils utiles ?',
     ],
@@ -59,7 +60,7 @@ const STAGES: Stage[] = [
   {
     name: '4. La comète : la glace',
     look: [
-      'Projets, « Partir » : l’histoire et la règle de la glace sont-elles claires ?',
+      'Projets, Le voyage, « Partir » : l’histoire et la règle de la glace sont-elles claires ?',
       'Mine de la glace : tapis rouges après 8 cases, quai d’envoi qui la refuse. Le comprends-tu en touchant ?',
       'Fais des cartouches froides : la contrainte est-elle amusante, ou pénible ?',
     ],
@@ -74,7 +75,7 @@ const STAGES: Stage[] = [
       'Le stabilisateur : trouver la place d’un couloir à part.',
       'Trop dur, trop facile, ou juste bien ?',
     ],
-    done: ['trip:market', 'room:wide', 'room:u', 'reactor:11'], given: ['trip:storm'], credits: 80_000,
+    done: ['trip:market', 'room:wide', 'room:u', 'reactor:11', 'hold9'], given: ['trip:storm'], credits: 80_000,
     owned: { drill: 8, smelter: 6, press: 4, drawer: 4, assembler: 4 },
     hold: { ferriteIngot: 5000, cuprineIngot: 5000, plate: 4000, wire: 6000, rod: 2000, circuit: 1500, motor: 600, coldCell: 1000 },
   },
@@ -84,9 +85,9 @@ const STAGES: Stage[] = [
       'Le vaisseau à 8 salles : lisible ? Les alertes aident-elles ?',
       'La salle anneau : le bord du trou compte comme la coque.',
       'Plans de recettes : choisir une recette dans l’assembleuse (7 au choix).',
-      'Propulseurs : une machine à 3 entrées. Onglets Projets et Contrats (défis) : trop longs, bien rangés ?',
+      'Propulseurs : une machine à 3 entrées. Onglets Projets et Contrats (défis) : bien rangés ?',
     ],
-    done: ['room:u', 'room:ring', 'alt:thin', 'alt:coil', 'alt:cold', 'alt:rods', 'reactor:17'], credits: 300_000,
+    done: ['room:u', 'room:ring', 'alt:thin', 'alt:coil', 'alt:cold', 'alt:rods', 'reactor:17', 'hold11'], credits: 300_000,
     owned: { drill: 12, smelter: 10, press: 6, drawer: 6, assembler: 8, stabilizer: 3 },
     hold: { ferriteIngot: 8000, cuprineIngot: 8000, plate: 6000, wire: 9000, rod: 6000, circuit: 4000, motor: 2000, crystal: 3000, coldCell: 3000, battery: 2000, processor: 1000 },
   },
@@ -106,8 +107,14 @@ function stageState(stage: Stage, now: number): FactoryState {
   for (const id of stage.given ?? []) state.given[id] = { ...PROJECT_BY_ID.get(id)!.items };
   state.credits = stage.credits;
   for (const [id, count] of Object.entries(stage.owned ?? {}) as [MachineId, number][]) state.owned[id] = Math.max(state.owned[id], count);
-  Object.assign(state.hold, stage.hold ?? {});
-  if (stage.done.length > 0) state.milestones.contract1 = now;
+  // Never more than the hold keeps.
+  const capacity = capacityOf(state);
+  for (const [item, count] of Object.entries(stage.hold ?? {}) as [ItemId, number][]) state.hold[item] = Math.min(count, capacity[item]);
+  if (stage.done.length > 0) {
+    state.milestones.contract1 = now;
+    // Contracts of the stage reached, not those of the very start.
+    for (const contract of [...state.contracts]) replaceContract(state, contract.id, Math.random);
+  }
   return state;
 }
 

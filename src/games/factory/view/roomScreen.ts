@@ -7,7 +7,7 @@ import { FACTORY_HELP } from '../factoryHelp';
 import type { History } from '../logic/history';
 import { cellsOf, exitCell, isMachine, leadsTo, meltingPieces, pieceAt, pieceName, recipeOf, takesFrom, type Piece } from '../logic/layout';
 import {
-  isMachineUnlocked, junctionsUnlocked, machinesPlaced, reactorPower, recipesFor, roomName, roomOf, shipPowerUsed, speedLevels, type FactoryState, type OwnedRoom,
+  crossingUnlocked, isMachineUnlocked, machinesPlaced, reactorPower, recipesFor, roomName, roomOf, shipPowerUsed, speedLevels, splitterUnlocked, type FactoryState, type OwnedRoom,
 } from '../logic/progress';
 import { roomState } from '../logic/roomState';
 import type { ShipSimulation } from '../logic/ship';
@@ -172,7 +172,7 @@ export class RoomScreen implements EditorHost {
   refusesNew(type: PlaceableType): string | null {
     if (!isMachine(type)) return null;
     const { name, power } = MACHINES[type];
-    if (this.leftToPlace(type) <= 0) return `${name} : toutes posées. Achète-en dans Projets.`;
+    if (this.leftToPlace(type) <= 0) return `${name} : toutes posées. Achète-en dans Projets, Machines.`;
     const free = reactorPower(this.host.state) - shipPowerUsed(this.host.state);
     return power > free ? `${name} : il faut ${power} ⚡, il en reste ${Math.max(0, free)}.` : null;
   }
@@ -361,7 +361,8 @@ export class RoomScreen implements EditorHost {
   /** Machines owned and unlocked, the docks, and the junctions once unlocked. Each machine shows its recipe. */
   private fillPalette(): void {
     const { state } = this.host;
-    const types = PALETTE.filter((type) => (isMachine(type) ? isMachineUnlocked(state, type) && state.owned[type] > 0 : type.startsWith('hatch') || junctionsUnlocked(state)));
+    const types = PALETTE.filter((type) => (isMachine(type) ? isMachineUnlocked(state, type) && state.owned[type] > 0
+      : type === 'splitter' ? splitterUnlocked(state) : type === 'crossing' ? crossingUnlocked(state) : true));
     const key = `${types.join()}|${types.filter(isMachine).map((type) => recipesFor(state, type).join('+')).join()}`;
     if (key !== this.paletteKey) {
       this.paletteKey = key;
