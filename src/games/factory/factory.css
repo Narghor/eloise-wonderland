@@ -282,17 +282,7 @@
   transform: translate(-50%, 0);
 }
 
-/* Above the room, never over it. Its place is kept while level 1 lasts, so the room does not jump. */
-.factory-hint-band {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 46px;
-  padding: 0 12px;
-}
-
-.factory-hint-band[hidden],
+/* The first gestures, told in the bar under the room. */
 .factory-hint[hidden] {
   display: none;
 }
@@ -628,17 +618,6 @@
   margin: 0 auto;
 }
 
-.factory-ship-hint {
-  position: absolute;
-  left: 50%;
-  bottom: 10px;
-  z-index: 2;
-  width: max-content;
-  max-width: calc(100% - 40px);
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.45);
-  transform: translateX(-50%);
-  pointer-events: none;
-}
 
 .factory-hull {
   padding: 0 12px 12px;
@@ -1253,12 +1232,6 @@
   font-style: italic;
   color: #cfe0ff;
 }
-.factory-recipe-name {
-  padding: 1px 7px;
-  border-radius: 8px;
-  background: rgb(255 255 255 / 0.12);
-  font-size: 0.8em;
-}
 
 .factory-ship-route {
   position: absolute;
@@ -1358,4 +1331,32 @@
 
 .factory-scroll > h3:first-child {
   margin-top: 8px;
+}
+
+/* Nothing chosen: what the room makes, in the bar under it. */
+.factory-bar-rates .factory-rate {
+  min-height: 30px;
+  padding: 0 10px;
+  background: #1c2747;
+  font-size: 0.92rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.factory-room-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.factory-room-back svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }

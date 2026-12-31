@@ -45,6 +45,11 @@ export function recipeStrip(recipe: Recipe, size: number, counts = true): HTMLEl
   return el('span', { class: 'factory-recipe' }, ...inputs.map(([item, count]) => part(item, count)), el('span', { class: 'factory-recipe-arrow', text: '→' }), part(recipe.output, recipe.outputCount));
 }
 
+/** A rate per minute with its sign: "+7,5", "-15". */
+export function signedRate(value: number): string {
+  return `${value > 0 ? '+' : ''}${value.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}`;
+}
+
 /** "1 250". */
 export function number(value: number): string {
   return Math.floor(value).toLocaleString('fr-FR');

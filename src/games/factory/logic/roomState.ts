@@ -29,6 +29,9 @@ export function roomState(pieces: Piece[], simulation: RoomSimulation, rates: It
     if (status?.kind === 'waiting') missing.set(status.missing, (missing.get(status.missing) ?? 0) + 1);
     if (status?.kind === 'blocked' && isMachine(piece.type)) blocked++;
   }
+  // A dock that brings in an item the hold no longer has: the room starves, whatever its layout could make.
+  const dry = [...new Set(pieces.filter((piece) => piece.type === 'hatchIn' && piece.item && simulation.hold[piece.item] <= 0).map((piece) => piece.item!))];
+  if (dry.length > 0) return { health: 'warn', text: `Soute vide : ${dry.map((item) => ITEMS[item].plural).join(', ')}` };
   const fullText = full.size > 0 ? `Soute pleine : ${[...full].map((item) => ITEMS[item].plural).join(', ')}` : '';
   if (!rates) return full.size > 0 ? { health: 'bad', text: fullText } : { health: 'measuring', text: 'Démarrage…' };
   if (ITEM_IDS.some((item) => rates[item] > 0)) return full.size > 0 ? { health: 'warn', text: fullText } : { health: 'ok', text: 'Tourne' };

@@ -16,6 +16,7 @@ import { ShipSimulation } from '../src/games/factory/logic/ship';
 import { roomState } from '../src/games/factory/logic/roomState';
 import { PROJECTS, PROJECT_BY_ID } from '../src/games/factory/data/projects';
 import { TIERS } from '../src/games/factory/data/progress';
+import { cruiseRates } from '../src/games/factory/logic/cruise';
 import { RoomSimulation, noItems, type ItemCounts } from '../src/games/factory/logic/simulation';
 import { readFactory } from '../src/games/factory/factorySave';
 
@@ -601,7 +602,9 @@ function twoRooms(now: number): { state: FactoryState; simulation: ShipSimulatio
   starved.setPieces(waiting);
   for (let i = 0; i < 40; i++) starved.step();
   const said = roomState(waiting, starved, noItems());
-  check('état : il manque du minerai', said.health === 'warn' && said.text.includes('minerai de ferrite'), said.text);
+  check('état : quai d’arrivée sans rien en soute', said.health === 'warn' && said.text.includes('minerais de ferrite'), said.text);
+  const steady = cruiseRates(chain, capacityOf(newFactory(0)), speedLevels(newFactory(0)));
+  check('débit de croisière : la chaîne donne 15 lingots par minute, tout de suite', steady.ferriteIngot === 15, `${steady.ferriteIngot}`);
   const full = newRoom(noItems(), 0);
   full.setPieces(chain);
   for (let i = 0; i < 4 * 60; i++) full.step();

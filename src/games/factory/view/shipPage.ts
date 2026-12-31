@@ -3,11 +3,11 @@ import { ITEMS, ITEM_IDS } from '../data/items';
 import { ROOM_IDS, roomName as plannedName, type RoomId } from '../data/rooms';
 import { powerUsed } from '../logic/layout';
 import { PROJECTS } from '../data/projects';
-import { canDeliver, projectState, roomName, roomWorksState, type FactoryState, type OwnedRoom } from '../logic/progress';
+import { projectState, roomName, roomWorksState, type FactoryState, type OwnedRoom } from '../logic/progress';
 import { needsLook, roomState, type RoomState } from '../logic/roomState';
 import type { ShipSimulation } from '../logic/ship';
 import type { ItemCounts } from '../logic/simulation';
-import { itemIcon, setText } from './icons';
+import { itemIcon, setText, signedRate } from './icons';
 
 // The main screen: the ship as a column of rooms, one card each whatever its shape, so that it reads the same with
 // three rooms or thirty. It reads like a page: the first room at the top left, the next ones after it, the rooms
@@ -46,8 +46,6 @@ export class ShipPage {
   readonly element: HTMLElement;
   private readonly scroller = el('div', { class: 'factory-ship-scroll' });
   private readonly decks = el('div', { class: 'factory-decks' });
-  /** A word for the very first minutes, floating over the sky: it takes no room from the ship. */
-  private readonly hint = el('p', { class: 'factory-hint factory-ship-hint' });
   private readonly alerts = el('button', { class: 'factory-alerts', type: 'button' });
   private readonly production = el('span', { class: 'factory-production-items' });
   /** Written on the nose: the next stop of the voyage, once it can be aimed at. */
@@ -66,7 +64,7 @@ export class ShipPage {
       el('span', { class: 'factory-production-title', text: '/ min' }), this.production, el('span', { class: 'factory-production-more', text: 'Détail ›' }));
     productionBar.addEventListener('click', () => host.showHold());
     this.alerts.addEventListener('click', () => this.showAlert());
-    this.element = el('div', { class: 'factory-page factory-ship-page' }, el('div', { class: 'factory-ship-view' }, this.scroller, this.alerts, this.hint), productionBar);
+    this.element = el('div', { class: 'factory-page factory-ship-page' }, el('div', { class: 'factory-ship-view' }, this.scroller, this.alerts), productionBar);
     this.sync();
   }
 
@@ -124,8 +122,6 @@ export class ShipPage {
     this.routeTo = stop && projectState(state, stop) === 'open' ? stop.id : '';
     setText(this.route, stop ? `Cap sur ${stop.name.replace(/^Escale : /, '')} ›` : '');
     this.route.hidden = this.routeTo === '';
-    setText(this.hint, this.hintText());
-    this.hint.hidden = this.hint.textContent === '';
   }
 
   private fillCard(card: Card, health: RoomState, rates: ItemCounts | null): void {
@@ -139,7 +135,7 @@ export class ShipPage {
     setText(card.power, power > 0 ? `⚡ ${power}` : '');
     card.dot.className = `factory-dot is-${health.health}`;
     setText(card.state, health.text);
-    card.made.replaceChildren(...made.map((item) => el('span', { class: 'factory-deck-rate', title: ITEMS[item].name }, itemIcon(item, 18), `+${rates![item]}`)));
+    card.made.replaceChildren(...made.map((item) => el('span', { class: 'factory-deck-rate', title: ITEMS[item].name }, itemIcon(item, 18), signedRate(rates![item]))));
   }
 
   private refreshProduction(): void {
@@ -151,7 +147,7 @@ export class ShipPage {
     this.productionKey = key;
     this.production.replaceChildren(...(shown.length === 0
       ? [el('span', { class: 'factory-production-idle', text: idle })]
-      : shown.map((item) => el('span', { class: `factory-production-item${rates![item] < 0 ? ' is-down' : ''}`, title: ITEMS[item].name }, itemIcon(item, 20), `${rates![item] > 0 ? '+' : ''}${rates![item]}`))));
+      : shown.map((item) => el('span', { class: `factory-production-item${rates![item] < 0 ? ' is-down' : ''}`, title: ITEMS[item].name }, itemIcon(item, 20), signedRate(rates![item])))));
   }
 
   /** The first room that asks to be looked at, brought into view. */
@@ -162,14 +158,5 @@ export class ShipPage {
     card.button.classList.remove('is-flashed');
     void card.button.offsetWidth;
     card.button.classList.add('is-flashed');
-  }
-
-  /** A word for the very first minutes only, until the first contract. */
-  private hintText(): string {
-    const { state } = this.host;
-    if (state.milestones.contract1 !== undefined) return '';
-    const built = state.rooms.some((room) => room.pieces.some((piece) => piece.type === 'hatchOut'));
-    if (!built) return 'Touche ta salle pour y construire.';
-    return state.contracts.some((contract) => canDeliver(state, contract)) ? 'Un contrat est prêt : onglet Contrats, en bas.' : '';
   }
 }

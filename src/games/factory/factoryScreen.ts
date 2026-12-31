@@ -10,8 +10,9 @@ import { FACTORY_HELP } from './factoryHelp';
 import { renderFactoryTest } from './factoryTest';
 import { loadFactory, saveFactory } from './factorySave';
 import { History } from './logic/history';
-import { isMachine } from './logic/layout';
+import { isMachine, type Piece } from './logic/layout';
 import { CatchUp as CatchingUp, STEP_MS, playSteps, stepsDue } from './logic/offline';
+import { cruiseRates } from './logic/cruise';
 import type { Project } from './data/projects';
 import { completeTiers, deliver, reactorPower, replaceContract, roomName, shipPowerUsed, type FactoryState, type Granted, type OwnedRoom } from './logic/progress';
 import { ShipSimulation } from './logic/ship';
@@ -82,7 +83,9 @@ class FactoryScreen implements ShipHost, RoomHost, PanelHost {
   private readonly busy = el('div', { class: 'factory-busy' }, el('span', { text: 'Le vaisseau rattrape le temps…' }));
   private readonly toastBox = el('div', { class: 'factory-toast', role: 'status' });
   /** What each room brings to the hold, and the whole ship. */
-  private readonly meters = new Map<RoomId, RateMeter>();
+  /** What each room makes once running steadily, and the layout it was worked out for. */
+  private readonly cruises = new Map<RoomId, { pieces: Piece[]; speeds: string; rates: ItemCounts }>();
+  /** Measured on the real game: the automation goals are judged on it. */
   private readonly shipMeter = new RateMeter();
   /** Undo lists, kept while the game is open even when going from room to room. */
   private readonly histories = new Map<RoomId, History>();
@@ -100,7 +103,6 @@ class FactoryScreen implements ShipHost, RoomHost, PanelHost {
 
   constructor(root: HTMLElement, readonly state: FactoryState) {
     this.ship = new ShipSimulation(state);
-    for (const room of state.rooms) this.meters.set(room.id, new RateMeter());
     this.shipPage = new ShipPage(this);
     this.contractsPage = new ContractsPage((id) => this.deliver(id), (id) => {
       replaceContract(this.state, id, Math.random);
@@ -197,16 +199,27 @@ class FactoryScreen implements ShipHost, RoomHost, PanelHost {
 
   // What the pages call.
 
-  roomRates(room: OwnedRoom): ItemCounts | null {
-    return this.meters.get(room.id)?.perMinute() ?? null;
+  /** What a room makes once running steadily: worked out again only when its layout or the speeds change. */
+  roomRates(room: OwnedRoom): ItemCounts {
+    const simulation = this.ship.room(room.id);
+    const speeds = JSON.stringify(simulation.speeds);
+    const known = this.cruises.get(room.id);
+    if (known && known.pieces === room.pieces && known.speeds === speeds) return known.rates;
+    const rates = cruiseRates(room.pieces, simulation.capacity, simulation.speeds);
+    this.cruises.set(room.id, { pieces: room.pieces, speeds, rates });
+    return rates;
   }
 
-  shipRates(): ItemCounts | null {
-    return this.shipMeter.perMinute();
+  shipRates(): ItemCounts {
+    const total = noItems();
+    for (const room of this.state.rooms) {
+      const rates = this.roomRates(room);
+      for (const item of ITEM_IDS) total[item] = Math.round((total[item] + rates[item]) * 10) / 10;
+    }
+    return total;
   }
 
-  layoutChanged(room: OwnedRoom): void {
-    this.meters.get(room.id)?.restart();
+  layoutChanged(): void {
     this.shipMeter.restart();
     this.saveSoon();
   }
@@ -223,12 +236,10 @@ class FactoryScreen implements ShipHost, RoomHost, PanelHost {
       // The room took its new floor: undo would bring back pieces that no longer touch the hull.
       this.ship.relayout(unlock.room);
       this.histories.delete(unlock.room);
-      this.meters.get(unlock.room)?.restart();
       this.shipMeter.restart();
     }
     if (unlock.kind === 'room') {
       this.ship.sync();
-      this.meters.set(unlock.room, new RateMeter());
       this.shipPage.sync();
     }
     if (unlock.kind === 'speed') this.toast(project.name);
@@ -309,7 +320,6 @@ class FactoryScreen implements ShipHost, RoomHost, PanelHost {
       for (; due > 0; due--) {
         playSteps(this.state, this.ship, 1);
         this.stepsDone++;
-        for (const [id, meter] of this.meters) meter.afterStep(() => this.ship.room(id).stored, this.stepsDone);
         this.shipMeter.afterStep(() => this.ship.stored(), this.stepsDone);
       }
     }
@@ -326,7 +336,6 @@ class FactoryScreen implements ShipHost, RoomHost, PanelHost {
     this.catchUp = null;
     this.busy.classList.remove('is-shown');
     if (this.roomScreen) this.roomScreen.frozen = false;
-    for (const meter of this.meters.values()) meter.restart();
     this.shipMeter.restart();
     this.saveNow();
     const built = this.state.rooms.some((room) => room.pieces.length > 0);
@@ -378,7 +387,7 @@ class FactoryScreen implements ShipHost, RoomHost, PanelHost {
     if (this.tab === 'ship') this.shipPage.refresh();
     else if (this.tab === 'contracts') this.contractsPage.refresh(state);
     else if (this.tab === 'projects') this.projectsPage.refresh();
-    else this.holdPage.refresh(state, this.shipMeter.perMinute(), state.rooms.map((room) => ({ name: roomName(room), rates: this.roomRates(room) })));
+    else this.holdPage.refresh(state, this.shipRates(), state.rooms.map((room) => ({ name: roomName(room), rates: this.roomRates(room) })));
   }
 
   /** The phone's real inner height: 100dvh is not trusted in an installed app. */

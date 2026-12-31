@@ -9,7 +9,7 @@ import {
   projectState, reactorPower, roomName, shipPowerUsed, type FactoryState, type Granted,
 } from '../logic/progress';
 import type { ItemCounts } from '../logic/simulation';
-import { creditsTag, itemIcon, number, pieceIcon, setText } from './icons';
+import { creditsTag, itemIcon, number, pieceIcon, setText, signedRate } from './icons';
 
 // The Projects and Hold tabs, and the windows opened over the ship.
 
@@ -116,7 +116,7 @@ export class ProjectsPage {
       return el('div', { class: 'factory-line' }, itemIcon(item, 28), el('span', { class: 'factory-line-text' },
         el('strong', { text: `${number(given)} / ${number(needed)} ${ITEMS[item].plural}` }),
         el('span', { class: `factory-gauge${given >= needed ? ' is-done' : ''}` }, el('span', { style: `width: ${(given / needed) * 100}%` })),
-        given >= needed ? el('small', { text: 'complet' }) : this.holdText(item)));
+        ...(given >= needed ? [] : [this.holdText(item)])));
     });
     const give = el('button', { class: 'factory-chip', type: 'button' }, 'Donner');
     give.disabled = !canGive(state, project);
@@ -227,7 +227,7 @@ export class HoldPage {
       gauge.classList.toggle('is-full', share >= 1);
       setText(text, `${number(state.hold[item])} sur ${number(capacity[item])}${share >= 1 ? ' : pleine' : ''}`);
       const perMinute = rates?.[item] ?? 0;
-      setText(rate, perMinute === 0 ? '' : `${perMinute > 0 ? '+' : ''}${perMinute}/min`);
+      setText(rate, perMinute === 0 ? '' : `${signedRate(perMinute)}/min`);
       rate.classList.toggle('is-down', perMinute < 0);
       const by = rooms.filter((room) => (room.rates?.[item] ?? 0) > 0).map((room) => room.name);
       const to = rooms.filter((room) => (room.rates?.[item] ?? 0) < 0).map((room) => room.name);
