@@ -21,18 +21,20 @@ interface RoomPlan {
   holes?: { x: number; y: number; width: number; height: number }[];
 }
 
+// A room opens small, a little short of what the power of its time can fill, and grows a step at a time: space is a
+// goal as much as power is (tools/factory-sim.mjs counts both).
 const PLANS: Record<RoomId, RoomPlan> = {
-  square: { name: 'Salle carrée', width: 8, height: 8, sizes: 2, cuts: [] },
-  long: { name: 'Salle longue', width: 5, height: 8, sizes: 3, cuts: [] },
-  ell: { name: 'Salle en L', width: 6, height: 7, sizes: 3, cuts: [{ corner: 'bottomRight', width: 3, height: 3 }] },
-  tee: { name: 'Salle en T', width: 7, height: 6, sizes: 3, cuts: [{ corner: 'bottomLeft', width: 2, height: 3 }, { corner: 'bottomRight', width: 2, height: 3 }] },
-  wide: { name: 'Salle large', width: 8, height: 5, sizes: 2, cuts: [] },
-  u: { name: 'Salle en U', width: 8, height: 7, sizes: 3, cuts: [], holes: [{ x: 3, y: 0, width: 2, height: 4 }] },
+  square: { name: 'Salle carrée', width: 6, height: 6, sizes: 4, cuts: [] },
+  long: { name: 'Salle longue', width: 4, height: 7, sizes: 4, cuts: [] },
+  ell: { name: 'Salle en L', width: 5, height: 6, sizes: 4, cuts: [{ corner: 'bottomRight', width: 2, height: 2 }] },
+  tee: { name: 'Salle en T', width: 6, height: 5, sizes: 4, cuts: [{ corner: 'bottomLeft', width: 2, height: 2 }, { corner: 'bottomRight', width: 2, height: 2 }] },
+  wide: { name: 'Salle large', width: 7, height: 4, sizes: 3, cuts: [] },
+  u: { name: 'Salle en U', width: 7, height: 6, sizes: 4, cuts: [], holes: [{ x: 2, y: 0, width: 2, height: 3 }] },
   cross: {
-    name: 'Salle en croix', width: 7, height: 7, sizes: 3,
+    name: 'Salle en croix', width: 6, height: 6, sizes: 4,
     cuts: [{ corner: 'topLeft', width: 2, height: 2 }, { corner: 'topRight', width: 2, height: 2 }, { corner: 'bottomLeft', width: 2, height: 2 }, { corner: 'bottomRight', width: 2, height: 2 }],
   },
-  ring: { name: 'Salle anneau', width: 9, height: 9, sizes: 2, cuts: [], holes: [{ x: 3, y: 3, width: 3, height: 3 }] },
+  ring: { name: 'Salle anneau', width: 8, height: 8, sizes: 3, cuts: [], holes: [{ x: 3, y: 3, width: 2, height: 2 }] },
 };
 
 /** A room at one of its sizes. */

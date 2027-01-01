@@ -49,7 +49,7 @@ export function sizeOf(type: PieceType): number {
 
 export function pieceName(type: PieceType): string {
   if (isMachine(type)) return MACHINES[type].name;
-  return { belt: 'Tapis', splitter: 'Répartiteur', crossing: 'Croisement', hatchIn: 'Quai d’arrivée', hatchOut: 'Quai d’envoi' }[type];
+  return { belt: 'Tapis', splitter: 'Répartiteur', crossing: 'Croisement', hatchIn: 'Depuis la soute', hatchOut: 'Vers la soute' }[type];
 }
 
 export function opposite(dir: Direction): Direction {

@@ -1,6 +1,6 @@
 import { el } from '../../../dom';
 import { helpSlot } from '../../../help';
-import { ITEMS, ITEM_IDS } from '../data/items';
+import { ITEMS, ITEM_IDS, type ItemId } from '../data/items';
 import { BASE_WORK, MACHINES, RECIPES, SPEED_STEP, perMinute, type RecipeId } from '../data/machines';
 import { roomName as plannedName, type Room } from '../data/rooms';
 import { FACTORY_HELP } from '../factoryHelp';
@@ -9,10 +9,12 @@ import { cellsOf, exitCell, isMachine, leadsTo, meltingPieces, pieceAt, pieceNam
 import {
   crossingUnlocked, isMachineUnlocked, machinesPlaced, reactorPower, recipesFor, roomName, roomOf, shipPowerUsed, speedLevels, splitterUnlocked, type FactoryState, type OwnedRoom,
 } from '../logic/progress';
+import type { Cruise } from '../logic/cruise';
+import { guideStep } from '../logic/guide';
 import { roomState } from '../logic/roomState';
 import type { ShipSimulation } from '../logic/ship';
 import type { ItemCounts, RoomSimulation } from '../logic/simulation';
-import { itemIcon, number, pieceIcon, recipeStrip, setText, signedRate } from './icons';
+import { itemIcon, number, pieceIcon, recipeStrip, setText } from './icons';
 import { openRename } from './panels';
 import { RoomEditor, type EditorHost, type PlaceableType, type Tool } from './roomEditor';
 import { RoomView } from './roomView';
@@ -29,6 +31,8 @@ export interface RoomHost {
   renamed(room: OwnedRoom): void;
   /** What this room brings to the hold per minute, or null while it is too early to tell. */
   roomRates(room: OwnedRoom): ItemCounts | null;
+  /** What this room takes in, makes and sends out per minute. */
+  roomCruise(room: OwnedRoom): Cruise;
   /** Back to the ship. */
   leaveRoom(): void;
 }
@@ -51,6 +55,7 @@ export class RoomScreen implements EditorHost {
   private readonly simulation: RoomSimulation;
   private readonly editor: RoomEditor;
   private readonly title = el('span');
+  private readonly backButton = el('button', { class: 'factory-room-back', type: 'button', 'aria-label': 'Retour au vaisseau' });
   private readonly powerText = el('button', { class: 'factory-room-power', type: 'button' });
   private readonly bar = el('div', { class: 'factory-bar-text' });
   private readonly barButtons = el('div', { class: 'factory-bar-buttons' });
@@ -69,7 +74,7 @@ export class RoomScreen implements EditorHost {
     this.room = roomOf(owned);
     this.simulation = host.ship.room(owned.id);
     // An arrow and the ship: what it leads back to, in little room, so the name of the room keeps its place.
-    const back = el('button', { class: 'factory-room-back', type: 'button', 'aria-label': 'Retour au vaisseau' });
+    const back = this.backButton;
     back.innerHTML = '<span aria-hidden="true">‹</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c3 2.4 4.6 6 4.6 10.4L15 17H9l-1.6-4.6C7.4 8 9 4.4 12 2zM9 17l-3 4M15 17l3 4M12 17v4M12 8.5v.01"/></svg>';
     back.addEventListener('click', () => host.leaveRoom());
     const rename = el('button', { class: 'factory-room-title', type: 'button', 'aria-label': 'Renommer la salle' }, this.title, el('span', { class: 'factory-room-pen', 'aria-hidden': 'true', text: '✎' }));
@@ -235,24 +240,37 @@ export class RoomScreen implements EditorHost {
     }
     if (production) {
       this.bar.replaceChildren(...production.nodes);
+      // A line longer than the screen fades out on the right: it scrolls.
+      requestAnimationFrame(() => {
+        for (const line of this.bar.querySelectorAll<HTMLElement>('.factory-flow-items')) line.classList.toggle('is-more', line.scrollWidth > line.clientWidth + 1);
+      });
       return;
     }
     this.bar.replaceChildren(el('span', { text: selection.length > 1 ? `${selection.length} pièces : fais-les glisser ensemble.` : '' }));
   }
 
-  /** Nothing chosen: what the room sends to the hold and takes from it each minute, and what goes wrong if anything. */
+  /**
+   * Nothing chosen: what the docks take from the hold, all the machines make, and what the docks send to it, per minute. A room in
+   * trouble says so first, in the place of what it makes.
+   */
   private productionNow(): { key: string; nodes: Node[] } {
     const { pieces } = this.editor;
     if (pieces.length === 0) return { key: 'empty', nodes: [] };
-    const rates = this.host.roomRates(this.owned);
+    const { rates, made, taken, sent } = this.host.roomCruise(this.owned);
     const health = roomState(pieces, this.simulation, rates);
-    const shown = rates ? ITEM_IDS.filter((item) => rates[item] !== 0).sort((a, b) => rates[b] - rates[a] || ITEMS[b].value - ITEMS[a].value) : [];
-    const key = `${health.health}${health.text}|${shown.map((item) => `${item}${rates![item]}`).join()}`;
-    const tag = el('span', { class: `factory-state is-${health.health}` }, el('i', { class: `factory-dot is-${health.health}` }), health.text);
-    if (shown.length === 0) return { key, nodes: [el('span', { class: 'factory-bar-line' }, tag)] };
-    const chips = shown.map((item) => el('span', { class: `factory-rate${rates![item] < 0 ? ' is-down' : ''}`, title: ITEMS[item].name }, itemIcon(item, 18), signedRate(rates![item])));
-    return { key, nodes: [el('span', { class: 'factory-bar-line factory-bar-rates' }, el('span', { class: 'factory-bar-rate', text: 'Par minute' }), ...chips),
-      ...(health.health === 'ok' ? [] : [el('span', { class: 'factory-bar-line' }, tag)])] };
+    const items = (keep: (item: ItemId) => boolean): ItemId[] => ITEM_IDS.filter(keep).sort((a, b) => ITEMS[a].value - ITEMS[b].value);
+    const lines: [string, ItemId[], (item: ItemId) => number][] = [
+      ['Entre', items((item) => taken[item] > 0), (item) => taken[item]],
+      ['Fabrique', health.health === 'ok' ? items((item) => made[item] > 0) : [], (item) => made[item]],
+      ['Sort', items((item) => sent[item] > 0), (item) => sent[item]],
+    ];
+    const shown = lines.filter(([, list]) => list.length > 0);
+    const key = `${health.health}${health.text}|${shown.map(([label, list, rate]) => `${label}${list.map((item) => `${item}${rate(item)}`).join()}`).join('|')}`;
+    const tag = el('span', { class: 'factory-bar-line' }, el('span', { class: `factory-state is-${health.health}` }, el('i', { class: `factory-dot is-${health.health}` }), health.text));
+    return { key, nodes: [...(health.health === 'ok' ? [] : [tag]), ...shown.map(([label, list, rate]) => el('span', { class: 'factory-flow' },
+      el('span', { class: 'factory-flow-label', text: label }),
+      el('span', { class: 'factory-flow-items' }, ...list.map((item) => el('span', { class: 'factory-flow-item', title: ITEMS[item].name }, itemIcon(item, 16), rate(item).toLocaleString('fr-FR', { maximumFractionDigits: 1 })))))),
+    ] };
   }
 
   /** A machine says what it takes, what it gives, how fast, and how it is doing. */
@@ -272,11 +290,11 @@ export class RoomScreen implements EditorHost {
       return [el('span', { class: 'factory-bar-line' }, name, state), el('span', { class: 'factory-bar-line' }, recipeStrip(recipe, 22), perMin)];
     }
     if (piece.type === 'hatchIn' && piece.item) {
-      return [el('span', { class: 'factory-bar-line' }, name, el('span', { text: `fait entrer ${ITEMS[piece.item].some} de la soute (${number(this.host.state.hold[piece.item])})` }))];
+      return [el('span', { class: 'factory-bar-line' }, name, el('span', { text: `fait entrer ${ITEMS[piece.item].some} (${number(this.host.state.hold[piece.item])} en soute)` }))];
     }
     if (piece.type === 'hatchOut') {
       const full = this.simulation.fullItemAt(piece);
-      return [el('span', { class: 'factory-bar-line' }, name, full ? stateTag(ITEMS[full].unstored ? `${ITEMS[full].name.toLowerCase()} : ne se range pas, utilise-la dans cette salle` : `soute pleine de ${ITEMS[full].plural}`, 'bad') : el('span', { text: 'envoie en soute tout ce qu’il reçoit' }))];
+      return [el('span', { class: 'factory-bar-line' }, name, full ? stateTag(ITEMS[full].unstored ? `${ITEMS[full].name.toLowerCase()} : ne se range pas, utilise-la dans cette salle` : `soute pleine de ${ITEMS[full].plural}`, 'bad') : el('span', { text: 'range tout ce qui y entre' }))];
     }
     const trouble = this.troubleOf(piece);
     if (trouble) return [el('span', { class: 'factory-bar-line' }, name, stateTag(trouble, 'bad'))];
@@ -343,19 +361,31 @@ export class RoomScreen implements EditorHost {
     });
   }
 
-  /** The first gestures only, in the first room: what to do next, never what is seen already. */
+  /** The guide of the first minutes, told under the room: what to do next, never what is seen already. */
   private hintText(): string {
-    if (this.host.state.milestones.contract1 !== undefined || this.room.id !== 'square') return '';
+    const step = guideStep(this.host.state);
     const { pieces } = this.editor;
     const has = (type: Piece['type']): boolean => pieces.some((piece) => piece.type === type);
     const linked = (from: Piece['type'], to: Piece['type']): boolean => pieces.some((piece) => piece.type === from && leadsTo(pieces, piece, to));
-    if (!has('drill')) return 'Fais glisser la foreuse jusqu’au bord de la salle.';
-    if (!has('smelter')) return 'Fais glisser la fonderie dans la salle.';
-    if (!linked('drill', 'smelter')) return 'Relie-les : glisse le doigt de la foreuse à la fonderie.';
-    if (!has('hatchOut')) return 'Pose un quai d’envoi contre le bord : il mène à la soute.';
-    if (!linked('smelter', 'hatchOut')) return 'Relie la fonderie au quai d’envoi.';
-    // Once all is joined, nothing more to say: the lingots are seen on the belts.
-    return '';
+    this.backButton.classList.toggle('is-guide', step !== null && step !== 'build' && step !== 'placePress');
+    switch (step) {
+      case null: return '';
+      case 'build':
+        if (!has('drill')) return 'Fais glisser la foreuse jusqu’au bord de la salle.';
+        if (!has('smelter')) return 'Fais glisser la fonderie dans la salle.';
+        if (!linked('drill', 'smelter')) return 'Relie-les : glisse le doigt de la foreuse à la fonderie.';
+        if (!has('hatchOut')) return 'Pose « Vers la soute » contre le bord : ce qui y entre part en soute.';
+        return 'Relie la fonderie à « Vers la soute ».';
+      case 'placePress':
+        if (!has('press')) return 'Fais glisser la presse dans la salle.';
+        if (!pieces.some((piece) => (piece.type === 'hatchIn' || piece.type === 'smelter') && leadsTo(pieces, piece, 'press'))) {
+          return has('hatchIn') ? 'Relie « Depuis la soute » à la presse.' : 'Pose « Depuis la soute » contre le bord : il sort des lingots de la soute.';
+        }
+        return has('hatchOut') && pieces.filter((piece) => piece.type === 'hatchOut').length > 1 ? 'Relie la presse à « Vers la soute ».' : 'Pose un autre « Vers la soute » et relie la presse à lui.';
+      case 'contract': return 'Tes lingots partent en soute. Touche ‹, puis Contrats.';
+      case 'hold': return 'Tes plaques partent en soute. Touche ‹, puis Soute.';
+      default: return 'Touche ‹, puis Projets.';
+    }
   }
 
   /** Machines owned and unlocked, the docks, and the junctions once unlocked. Each machine shows its recipe. */
@@ -370,7 +400,7 @@ export class RoomScreen implements EditorHost {
         const piece = this.newPiece(type, 0);
         const recipe = recipeOf(piece);
         const button = el('button', { class: 'factory-palette-button', type: 'button', 'data-piece': type }, pieceIcon(piece, 34), el('span', { text: pieceName(type) }),
-          recipe ? recipeStrip(recipe, 13, false) : el('span', { class: 'factory-palette-about', text: type === 'hatchIn' ? 'soute → salle' : type === 'hatchOut' ? 'salle → soute' : '' }),
+          recipe ? recipeStrip(recipe, 13, false) : el('span', { class: 'factory-palette-about' }),
           el('span', { class: 'factory-palette-count' }));
         this.editor.addSource(button, type);
         return button;

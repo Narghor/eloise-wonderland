@@ -522,7 +522,8 @@
 
 .factory.is-in-room > .top-bar,
 .factory.is-in-room > .factory-status,
-.factory.is-in-room > .factory-tabs {
+.factory.is-in-room > .factory-tabs,
+.factory.is-in-room > .factory-guide {
   display: none;
 }
 
@@ -1468,4 +1469,91 @@
 .factory-shelf-head + .factory-page-intro,
 .factory-shelf-head + .factory-route {
   margin-top: 6px;
+}
+
+/* The guide of the first minutes: a line over the page, and a glow on what to touch. */
+
+.factory-guide {
+  flex: none;
+  margin: 4px 10px 2px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: #ffd98a;
+  color: #1d1a10;
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.factory-guide[hidden] {
+  display: none;
+}
+
+.is-guide {
+  outline: 2px solid #ffd98a;
+  outline-offset: 2px;
+  animation: factory-guide-glow 1.4s ease-out infinite;
+}
+
+.factory-tab.is-guide {
+  color: #ffd98a;
+}
+
+@keyframes factory-guide-glow {
+  0% { box-shadow: 0 0 0 0 rgba(255, 217, 138, 0.75); }
+  70% { box-shadow: 0 0 0 10px rgba(255, 217, 138, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 217, 138, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-guide {
+    animation: none;
+  }
+}
+
+/* What a room takes in, makes and sends out, a line each. */
+
+.factory-flow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.factory-flow-label {
+  flex: none;
+  width: 62px;
+  color: var(--factory-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-align: right;
+}
+
+.factory-flow-items {
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.factory-flow-item {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 21px;
+  padding: 0 7px;
+  border-radius: 11px;
+  background: #1c2747;
+  font-size: 0.8rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.factory-flow-items.is-more {
+  -webkit-mask-image: linear-gradient(90deg, #000 80%, transparent);
+  mask-image: linear-gradient(90deg, #000 80%, transparent);
 }

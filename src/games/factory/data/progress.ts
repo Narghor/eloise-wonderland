@@ -6,13 +6,15 @@ import type { ItemId } from './items';
  * Minutes of one line's production a contract asks for, by stage: the number of projects done that brought a new
  * machine, recipe or room. The last entry holds for every stage beyond.
  */
-export const CONTRACT_MINUTES: [number, number][] = [[2, 4], [6, 15], [10, 25], [15, 40], [20, 60], [30, 90], [40, 120], [50, 150]];
+export const CONTRACT_MINUTES: [number, number][] = [[1, 2], [2, 5], [6, 15], [10, 25], [20, 60], [30, 90], [40, 120], [50, 150]];
 /** Contracts pay this much over the value of their items. */
 export const CONTRACT_BONUS = 1.2;
 /** Share of contracts that ask for two items, once three kinds can be asked. */
 export const DOUBLE_SHARE = 0.35;
 /** The very first contracts, so the first minutes are the same for everyone. */
-export const FIRST_CONTRACTS = [15, 30, 45];
+export const FIRST_CONTRACTS = [10, 20, 30];
+/** Once the guide unlocks the press, the last contract asks for these plates: the credits of the next steps. */
+export const GUIDE_PLATES = 10;
 
 /** Coins of the site: per contract, and at most per day (as the leaves game). */
 export const COINS_PER_CONTRACT = 3;

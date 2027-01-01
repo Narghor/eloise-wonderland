@@ -12,9 +12,10 @@ import { loadFactory, saveFactory } from './factorySave';
 import { History } from './logic/history';
 import { isMachine, type Piece } from './logic/layout';
 import { CatchUp as CatchingUp, STEP_MS, playSteps, stepsDue } from './logic/offline';
-import { cruiseRates } from './logic/cruise';
-import type { Project } from './data/projects';
-import { completeTiers, deliver, reactorPower, replaceContract, roomName, shipPowerUsed, type FactoryState, type Granted, type OwnedRoom } from './logic/progress';
+import { cruise, type Cruise } from './logic/cruise';
+import { PROJECT_BY_ID, type Project } from './data/projects';
+import { advanceGuide, guideStep, seeHold, type GuideStep } from './logic/guide';
+import { completeTiers, deliver, isFullyGiven, reactorPower, replaceContract, roomName, shipPowerUsed, type FactoryState, type Granted, type OwnedRoom } from './logic/progress';
 import { ShipSimulation } from './logic/ship';
 import { noItems, type ItemCounts } from './logic/simulation';
 import { ContractsPage } from './view/contractBoard';
@@ -36,6 +37,9 @@ const CATCH_UP_BATCH = 100;
 const AWAY_STEPS = 10 * STEPS_PER_SECOND;
 /** A shorter absence is caught up without a word. */
 const SUMMARY_AFTER_MS = 2 * 60_000;
+
+/** Told in the window of the guide's last step. */
+const GUIDE_END = ['Pour la miner, achète une foreuse et une fonderie dans Projets, Machines.', 'Fin du guide : à toi de jouer ! Ton vaisseau fabrique même quand tu n’es pas là.'];
 
 type Tab = 'ship' | 'contracts' | 'projects' | 'hold';
 const TABS: { id: Tab; label: string; icon: string }[] = [
@@ -80,11 +84,14 @@ class FactoryScreen implements ShipHost, RoomHost, PanelHost {
   private readonly creditsText = el('strong', { class: 'factory-credits' });
   private creditsShown = -1;
   private readonly powerText = el('span', { class: 'factory-power' });
+  /** The guide of the first minutes: what to touch now. */
+  private readonly guideBox = el('p', { class: 'factory-guide', role: 'status', hidden: '' });
+  private guideKey = '';
   private readonly busy = el('div', { class: 'factory-busy' }, el('span', { text: 'Le vaisseau rattrape le temps…' }));
   private readonly toastBox = el('div', { class: 'factory-toast', role: 'status' });
   /** What each room brings to the hold, and the whole ship. */
   /** What each room makes once running steadily, and the layout it was worked out for. */
-  private readonly cruises = new Map<RoomId, { pieces: Piece[]; speeds: string; rates: ItemCounts }>();
+  private readonly cruises = new Map<RoomId, Cruise & { pieces: Piece[]; speeds: string }>();
   /** Measured on the real game: the automation goals are judged on it. */
   private readonly shipMeter = new RateMeter();
   /** Undo lists, kept while the game is open even when going from room to room. */
@@ -121,7 +128,7 @@ class FactoryScreen implements ShipHost, RoomHost, PanelHost {
     this.pages = el('div', { class: 'factory-pages' }, this.shipPage.element, this.contractsPage.element, this.projectsPage.element, this.holdPage.element);
     const settings = el('button', { class: 'factory-settings', type: 'button', 'aria-label': 'Réglages', text: '⚙' });
     settings.addEventListener('click', () => openSettings(this.state, () => this.spent()));
-    this.screen = el('div', { class: 'factory' }, topBar("L'Usine Filante", helpSlot(FACTORY_HELP, settings)), status, this.pages, this.tabBar, this.busy, this.toastBox);
+    this.screen = el('div', { class: 'factory' }, topBar("L'Usine Filante", helpSlot(FACTORY_HELP, settings)), status, this.guideBox, this.pages, this.tabBar, this.busy, this.toastBox);
     root.append(this.screen);
 
     this.openTab('ship');
@@ -160,6 +167,7 @@ class FactoryScreen implements ShipHost, RoomHost, PanelHost {
     if (tab === 'ship') this.shipPage.show();
     else shown.scrollTop = 0;
     if (tab === 'projects') this.projectsPage.home();
+    if (tab === 'hold') seeHold(this.state, Date.now());
     this.refresh();
   }
 
@@ -202,13 +210,21 @@ class FactoryScreen implements ShipHost, RoomHost, PanelHost {
 
   /** What a room makes once running steadily: worked out again only when its layout or the speeds change. */
   roomRates(room: OwnedRoom): ItemCounts {
+    return this.cruiseOf(room).rates;
+  }
+
+  roomCruise(room: OwnedRoom): Cruise {
+    return this.cruiseOf(room);
+  }
+
+  private cruiseOf(room: OwnedRoom): Cruise {
     const simulation = this.ship.room(room.id);
     const speeds = JSON.stringify(simulation.speeds);
     const known = this.cruises.get(room.id);
-    if (known && known.pieces === room.pieces && known.speeds === speeds) return known.rates;
-    const rates = cruiseRates(room.pieces, simulation.capacity, simulation.speeds);
-    this.cruises.set(room.id, { pieces: room.pieces, speeds, rates });
-    return rates;
+    if (known && known.pieces === room.pieces && known.speeds === speeds) return known;
+    const found = { pieces: room.pieces, speeds, ...cruise(room.pieces, simulation.capacity, simulation.speeds) };
+    this.cruises.set(room.id, found);
+    return found;
   }
 
   shipRates(): ItemCounts {
@@ -243,8 +259,10 @@ class FactoryScreen implements ShipHost, RoomHost, PanelHost {
       this.ship.sync();
       this.shipPage.sync();
     }
+    // The last step of the guide: its window says what comes next.
+    const guideOver = advanceGuide(this.state, Date.now());
     if (unlock.kind === 'speed') this.toast(project.name);
-    else openProjectDone(project, this.state, granted);
+    else openProjectDone(project, this.state, granted, guideOver ? GUIDE_END : []);
     this.saveNow();
     this.refresh();
   }
@@ -379,6 +397,8 @@ class FactoryScreen implements ShipHost, RoomHost, PanelHost {
       this.creditsText.replaceChildren(creditsTag(state.credits));
     }
     setText(this.powerText, `⚡ ${shipPowerUsed(state)}/${reactorPower(state)}`);
+    if (advanceGuide(state, Date.now())) this.saveSoon();
+    this.showGuide();
     this.tabButtons.get('contracts')!.querySelector('i')!.hidden = !ContractsPage.anyReady(state);
     this.tabButtons.get('projects')!.querySelector('i')!.hidden = !ProjectsPage.anyReady(state);
     if (this.roomScreen) {
@@ -389,6 +409,43 @@ class FactoryScreen implements ShipHost, RoomHost, PanelHost {
     else if (this.tab === 'contracts') this.contractsPage.refresh(state);
     else if (this.tab === 'projects') this.projectsPage.refresh();
     else this.holdPage.refresh(state, this.shipRates(), state.rooms.map((room) => ({ name: roomName(room), rates: this.roomRates(room) })));
+  }
+
+  /** The guide: a line over the page, and a glow on what to touch. In a room, the room tells it under itself. */
+  private showGuide(): void {
+    const step = guideStep(this.state);
+    const view = step && !this.roomScreen ? this.guideView(step) : null;
+    this.shipPage.guide(view?.ship === true);
+    this.contractsPage.guide(view?.contracts === true);
+    this.projectsPage.guide(view?.project ?? null);
+    const key = view ? `${view.text}|${view.tab}` : '';
+    if (key === this.guideKey) return;
+    this.guideKey = key;
+    this.guideBox.hidden = !view;
+    setText(this.guideBox, view?.text ?? '');
+    for (const [id, button] of this.tabButtons) button.classList.toggle('is-guide', view?.tab === id);
+  }
+
+  private guideView(step: GuideStep): { text: string; tab?: Tab; ship?: boolean; project?: string; contracts?: boolean } {
+    const { tab, state } = this;
+    if (step === 'build' || step === 'placePress') {
+      const text = step === 'build' ? 'Touche ta salle pour construire.' : 'Touche ta salle pour poser la presse.';
+      return tab === 'ship' ? { text, ship: true } : { text, tab: 'ship' };
+    }
+    if (step === 'hold') return { text: 'Touche Soute : ce que tes salles envoient y arrive.', tab: 'hold' };
+    const project = step === 'contract' ? null : PROJECT_BY_ID.get(step === 'reactor' ? 'reactor:1' : step)!;
+    // Credits come from the contracts: the guide sends there when they are what is missing.
+    if (!project || (isFullyGiven(state, project) && state.credits < project.credits)) {
+      if (tab === 'contracts') return { text: project ? 'Livre un contrat pour gagner des crédits.' : 'Livre ce contrat dès que ta soute a assez de lingots.', contracts: true };
+      return { text: project ? 'Il te manque des crédits : touche Contrats.' : 'Touche Contrats : des objets de ta soute contre des crédits.', tab: 'contracts' };
+    }
+    const what = { press: 'débloque une nouvelle machine', reactor: 'améliore ton réacteur', cuprine: 'découvre un nouveau minerai' }[step as 'press' | 'reactor' | 'cuprine'];
+    if (tab !== 'projects') return { text: `Touche Projets : ${what}.`, tab: 'projects' };
+    const place = this.projectsPage.placeOf(project.id);
+    if (place.at === 'menu') return { text: `Touche ${place.shelf}.`, project: project.id };
+    if (place.at === 'other') return { text: 'Reviens aux projets : ‹', project: project.id };
+    const text = { press: 'Donne les lingots de ta soute, puis débloque la presse.', reactor: 'Donne les plaques, puis améliore : plus d’⚡ pour plus de machines.', cuprine: 'Donne les plaques, puis débloque la cuprine.' }[step as 'press' | 'reactor' | 'cuprine'];
+    return { text, project: project.id };
   }
 
   /** The phone's real inner height: 100dvh is not trusted in an installed app. */

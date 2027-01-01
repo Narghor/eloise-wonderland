@@ -498,24 +498,28 @@ function drawExit(ctx: Ctx, piece: Piece): void {
   if (recipe) drawItem(ctx, recipe.output, x - dx * 0.06, y - dy * 0.06, 0.34);
 }
 
-/** A hatch is a door in the hull: its frame hugs the sides of the room. */
+/**
+ * A hatch is a door in the hull to the hold behind it: its frame hugs the sides of the room. Both docks wear the colour
+ * of the hold; the arrow alone tells the way, out of the wall into the room or from the room into the wall.
+ */
 export function drawHatch(ctx: Ctx, room: Room, piece: Piece): void {
   const incoming = piece.type === 'hatchIn';
-  const color = incoming ? '#4fb286' : '#5b8def';
+  const color = '#b391f7';
   const cx = piece.x + 0.5;
   const cy = piece.y + 0.5;
   box(ctx, piece.x + 0.05, piece.y + 0.05, 0.9, 0.9, 0.14, '#0e1526');
   box(ctx, piece.x + 0.1, piece.y + 0.1, 0.8, 0.8, 0.11, color);
   box(ctx, piece.x + 0.19, piece.y + 0.19, 0.62, 0.62, 0.08, '#18213a');
-  const wall = MOVES.findIndex(([dx, dy]) => !isFloor(room, { x: piece.x + dx, y: piece.y + dy }));
+  // In a corner, the wall the items go through: ahead of the shipping dock, behind the arrival dock.
+  const through = incoming ? opposite(piece.dir) : piece.dir;
+  const outside = (dir: number): boolean => !isFloor(room, { x: piece.x + MOVES[dir][0], y: piece.y + MOVES[dir][1] });
+  const wall = outside(through) ? through : MOVES.findIndex((_, dir) => outside(dir));
   if (wall >= 0) turned(ctx, cx, cy, wall as Direction, () => box(ctx, 0.46, -0.36, 0.2, 0.72, 0.05, color));
   if (incoming) {
     if (piece.item) drawItem(ctx, piece.item, cx, cy, 0.44);
-    turned(ctx, cx, cy, piece.dir, () => polygon(ctx, [[0.36, -0.17], [0.54, 0], [0.36, 0.17]], '#d8ffe9'));
+    turned(ctx, cx, cy, piece.dir, () => polygon(ctx, [[0.36, -0.17], [0.54, 0], [0.36, 0.17]], '#efe6ff'));
   } else {
-    // A tray with an arrow going down into it: stored.
-    polygon(ctx, [[cx - 0.16, cy - 0.04], [cx + 0.16, cy - 0.04], [cx, cy + 0.12]], '#dbe7ff');
-    box(ctx, cx - 0.05, cy - 0.22, 0.1, 0.2, 0.02, '#dbe7ff');
-    box(ctx, cx - 0.22, cy + 0.17, 0.44, 0.07, 0.03, '#dbe7ff');
+    // A wide arrow into the wall: what comes in goes on to the hold.
+    turned(ctx, cx, cy, (wall >= 0 ? wall : 1) as Direction, () => polygon(ctx, [[-0.26, -0.09], [0.02, -0.09], [0.02, -0.22], [0.27, 0], [0.02, 0.22], [0.02, 0.09], [-0.26, 0.09]], '#efe6ff'));
   }
 }

@@ -91,6 +91,11 @@ export class ShipPage {
     this.productionKey = '';
   }
 
+  /** The guide glows on the first room. */
+  guide(on: boolean): void {
+    this.cards[0]?.button.classList.toggle('is-guide', on);
+  }
+
   /** The plan keeps its place when the tab is left and shown again. */
   hide(): void {
     this.scrollTop = this.scroller.scrollTop;

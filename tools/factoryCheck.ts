@@ -3,24 +3,26 @@
 import { mulberry32 } from '../src/random';
 import { ITEM_IDS } from '../src/games/factory/data/items';
 import { MACHINES, RECIPE_IDS, RECIPES, STEPS_PER_SECOND } from '../src/games/factory/data/machines';
-import { FIRST_ROOM, ROOM_IDS, roomAt } from '../src/games/factory/data/rooms';
+import { ROOM_IDS, roomAt } from '../src/games/factory/data/rooms';
 import { beltsOf, extendPath, singleBelt, startPath } from '../src/games/factory/logic/beltPath';
 import { History } from '../src/games/factory/logic/history';
 import { facingFloor, isFloor, isMachine, leadsTo, meltingPieces, nextId, powerUsed, refusal, sizeOf, touchesHull, withPieces, withoutPieces, type Cell, type Direction, type Piece, type PieceType } from '../src/games/factory/logic/layout';
 import { CatchUp, STEP_MS, playSteps, stepsDue } from '../src/games/factory/logic/offline';
 import {
-  askable, canDeliver, canFinish, canMake, capacityOf, completeTiers, deliver, finishProject, giveTo, grantProject, machinePrice, newFactory, projectState, reactorPower, replaceContract,
+  askable, canDeliver, canFinish, canMake, capacityOf, completeTiers, contractCredits, deliver, finishProject, giveTo, grantProject, machinePrice, newFactory, projectState, reactorPower, replaceContract,
   shipPowerUsed, speedLevels, splitterUnlocked, crossingUnlocked, type FactoryState,
 } from '../src/games/factory/logic/progress';
 import { ShipSimulation } from '../src/games/factory/logic/ship';
 import { roomState } from '../src/games/factory/logic/roomState';
 import { PROJECTS, PROJECT_BY_ID } from '../src/games/factory/data/projects';
-import { TIERS } from '../src/games/factory/data/progress';
+import { FIRST_CONTRACTS, TIERS } from '../src/games/factory/data/progress';
+import { advanceGuide, firstChain, guideStep, pressAtWork, seeHold } from '../src/games/factory/logic/guide';
 import { cruiseRates } from '../src/games/factory/logic/cruise';
 import { RoomSimulation, noItems, type ItemCounts } from '../src/games/factory/logic/simulation';
 import { readFactory } from '../src/games/factory/factorySave';
 
-const room = FIRST_ROOM;
+// The square room grown twice (8 x 8): the layouts below were drawn for it.
+const room = roomAt('square', 2);
 let failures = 0;
 function check(name: string, passed: boolean, detail = ''): void {
   if (!passed) failures++;
@@ -38,6 +40,13 @@ function doneUpTo(state: FactoryState, ...ids: string[]): FactoryState {
     grantProject(state, project, 0);
   };
   ids.forEach(add);
+  return state;
+}
+
+/** The square room grown twice (8 x 8), as the layouts of these checks need. */
+function grownSquare(state: FactoryState): FactoryState {
+  for (const id of ['grow:square:1', 'grow:square:2']) if (!state.done.includes(id)) state.done.push(id);
+  state.rooms[0].size = 2;
   return state;
 }
 
@@ -317,7 +326,7 @@ const circuits: Piece[] = [
 // Away: the same result as in play, the cap, the clock, the hold that fills up.
 function ship(now: number): { state: FactoryState; simulation: ShipSimulation } {
   const state = newFactory(now);
-  doneUpTo(state, 'assembler', 'hold9');
+  grownSquare(doneUpTo(state, 'assembler', 'hold9'));
   state.rooms[0].pieces = circuits;
   return { state, simulation: new ShipSimulation(state) };
 }
@@ -403,11 +412,11 @@ function isShipConserved(state: FactoryState, simulation: ShipSimulation): boole
   const works = doneUpTo(newFactory(0), 'press');
   const reactor = PROJECT_BY_ID.get('reactor:1')!;
   works.credits = reactor.credits;
-  works.hold.plate = 50;
+  works.hold.plate = reactor.items.plate! - 2;
   giveTo(works, reactor);
   works.hold.plate = 200;
   giveTo(works, reactor);
-  check('réacteur payé en plusieurs fois, sans rien prendre de trop', works.hold.plate === 170 && finishProject(works, reactor, 1) && works.credits === 0 && reactorPower(works) === 16);
+  check('réacteur payé en plusieurs fois, sans rien prendre de trop', works.hold.plate === 198 && finishProject(works, reactor, 1) && works.credits === 0 && reactorPower(works) === 16);
   const roomy = doneUpTo(newFactory(0), 'press', 'room:long');
   check('une salle neuve n’apporte pas d’énergie : c’est le réacteur', reactorPower(roomy) === 10);
 }
@@ -415,11 +424,11 @@ function isShipConserved(state: FactoryState, simulation: ShipSimulation): boole
 // Several rooms on one hold: one makes ingots, the other takes them in to press plates.
 function twoRooms(now: number): { state: FactoryState; simulation: ShipSimulation } {
   const state = newFactory(now);
-  doneUpTo(state, 'press', 'room:long');
+  grownSquare(doneUpTo(state, 'press', 'room:long'));
   state.rooms[0].pieces = chain;
   state.rooms[1].pieces = ([
     { id: 1, type: 'hatchIn', x: 0, y: 0, dir: 1, item: 'ferriteIngot' }, { id: 3, type: 'press', x: 1, y: 0, dir: 1, recipe: 'pressPlate' },
-    { id: 4, type: 'belt', x: 3, y: 0, dir: 1 }, { id: 5, type: 'hatchOut', x: 4, y: 0, dir: 1 },
+    { id: 5, type: 'hatchOut', x: 3, y: 0, dir: 1 },
   ]);
   return { state, simulation: new ShipSimulation(state) };
 }
@@ -516,8 +525,8 @@ function twoRooms(now: number): { state: FactoryState; simulation: ShipSimulatio
   doneUpTo(state, 'room:long', 'junctions');
   const long = state.rooms[1];
   long.pieces = [
-    { id: 1, type: 'drill', x: 3, y: 2, dir: 3, recipe: 'drillFerrite' }, { id: 2, type: 'belt', x: 2, y: 3, dir: 2 }, { id: 3, type: 'belt', x: 2, y: 4, dir: 2 },
-    { id: 4, type: 'belt', x: 2, y: 5, dir: 2 }, { id: 5, type: 'belt', x: 2, y: 6, dir: 2 }, { id: 6, type: 'hatchOut', x: 2, y: 7, dir: 2 },
+    { id: 1, type: 'drill', x: 2, y: 2, dir: 3, recipe: 'drillFerrite' }, { id: 2, type: 'belt', x: 1, y: 3, dir: 2 }, { id: 3, type: 'belt', x: 1, y: 4, dir: 2 },
+    { id: 4, type: 'belt', x: 1, y: 5, dir: 2 }, { id: 6, type: 'hatchOut', x: 1, y: 6, dir: 2 },
   ];
   check('agrandir : salle de départ bien posée', refusal(roomAt('long', 0), [], long.pieces) === null);
   const power = reactorPower(state);
@@ -527,7 +536,7 @@ function twoRooms(now: number): { state: FactoryState; simulation: ShipSimulatio
   giveTo(state, grow);
   const granted = finishProject(state, grow, 1);
   const grown = roomAt('long', 1);
-  check('agrandir : une colonne et une rangée, sans énergie de plus', long.size === 1 && grown.width === 6 && grown.height === 9 && reactorPower(state) === power);
+  check('agrandir : une colonne et une rangée, sans énergie de plus', long.size === 1 && grown.width === 5 && grown.height === 8 && reactorPower(state) === power);
   check('agrandir : foreuse et quai suivent le bord, sans rien laisser mal posé', granted?.moved === 2 && granted.removed === 0 && refusal(grown, [], long.pieces) === null, JSON.stringify(long.pieces));
   const simulation = new ShipSimulation(state);
   for (let i = 0; i < 4 * 120; i++) simulation.step();
@@ -628,9 +637,9 @@ function twoRooms(now: number): { state: FactoryState; simulation: ShipSimulatio
 
 // A game of the first version: its room becomes the square one; its levels are not kept.
 {
-  const loaded = readFactory({ version: 1, credits: 70, xp: 900, pieces: circuits, contents: [{ id: 3, slots: [], inputs: { ferrite: 1 }, ready: 0, stepsLeft: 5 }], reactorGiven: { plate: 30 }, contracts: [], hold: { plate: 4 } }, 0);
+  const loaded = readFactory({ version: 1, credits: 70, xp: 900, pieces: circuits.slice(0, 3), contents: [{ id: 3, slots: [], inputs: { ferrite: 1 }, ready: 0, stepsLeft: 5 }], reactorGiven: { plate: 30 }, contracts: [], hold: { plate: 4 } }, 0);
   const state = 'state' in loaded ? loaded.state : null;
-  check('partie de la version 1 reprise', state !== null && state.rooms.length === 1 && state.rooms[0].id === 'square' && state.rooms[0].pieces.length === circuits.length
+  check('partie de la version 1 reprise', state !== null && state.rooms.length === 1 && state.rooms[0].id === 'square' && state.rooms[0].pieces.length === 3
     && state.credits === 70 && state.hold.plate === 4 && state.rooms[0].contents[0]?.workLeft === 50);
 }
 
@@ -707,7 +716,7 @@ function twoRooms(now: number): { state: FactoryState; simulation: ShipSimulatio
   const ring = roomAt('ring', 0);
   const drillAt = (x: number, y: number): Piece => ({ id: 1, type: 'drill', x, y, dir: 3, recipe: 'drillFerrite' });
   check('salle anneau : foreuse contre le trou, pas au milieu du sol', refusal(ring, [], [drillAt(1, 3)]) === null && refusal(ring, [], [drillAt(1, 1)]) !== null
-    && !isFloor(ring, { x: 4, y: 4 }) && refusal(ring, [], [{ id: 2, type: 'hatchOut', x: 6, y: 4, dir: 1 }]) === null);
+    && !isFloor(ring, { x: 4, y: 4 }) && refusal(ring, [], [{ id: 2, type: 'hatchOut', x: 5, y: 4, dir: 1 }]) === null);
 }
 
 // Where the ice is on its way is kept in the save.
@@ -744,6 +753,55 @@ function twoRooms(now: number): { state: FactoryState; simulation: ShipSimulatio
     .filter((id) => !PROJECT_BY_ID.has(id));
   const tierless = TIERS.filter((tier) => !RECIPE_IDS.some((id) => RECIPES[id].output === tier.item)).map((tier) => tier.id);
   check('projets : rien demandé trop tôt, aucun nom inconnu', asksTooSoon.length === 0 && unknown.length === 0 && tierless.length === 0, [...asksTooSoon, ...unknown, ...tierless].join(', '));
+}
+
+// The guide of a new game: each step passed by the player's gesture, in the first room as it opens, paid by its contracts.
+{
+  const state = newFactory(0);
+  const steps: (string | null)[] = [guideStep(state)];
+  const next = (): void => {
+    advanceGuide(state, 1);
+    steps.push(guideStep(state));
+  };
+  const first: Piece[] = [
+    { id: 1, type: 'drill', x: 0, y: 0, dir: 1, recipe: 'drillFerrite' }, { id: 2, type: 'belt', x: 2, y: 0, dir: 1 },
+    { id: 3, type: 'smelter', x: 3, y: 0, dir: 1, recipe: 'smeltFerrite' }, { id: 4, type: 'hatchOut', x: 5, y: 0, dir: 1 },
+  ];
+  const press: Piece[] = [
+    { id: 5, type: 'hatchIn', x: 0, y: 3, dir: 1, item: 'ferriteIngot' }, { id: 6, type: 'press', x: 1, y: 3, dir: 1, recipe: 'pressPlate' },
+    { id: 7, type: 'belt', x: 3, y: 3, dir: 1 }, { id: 8, type: 'belt', x: 4, y: 3, dir: 1 }, { id: 9, type: 'hatchOut', x: 5, y: 3, dir: 1 },
+  ];
+  check('guide : tout tient dans la salle de départ', refusal(roomAt('square', 0), [], [...first, ...press]) === null && firstChain(first) && pressAtWork([...first, ...press]));
+  state.rooms[0].pieces = first;
+  next();
+  state.hold.ferriteIngot = FIRST_CONTRACTS[0];
+  const paid = deliver(state, state.contracts[0].id, 1, '2027-01-01', mulberry32(1))?.credits ?? 0;
+  next();
+  state.hold.ferriteIngot = 100;
+  state.hold.plate = 100;
+  const cost = ['press', 'reactor:1', 'cuprine'].reduce((sum, id) => sum + PROJECT_BY_ID.get(id)!.credits, 0);
+  const pay = (id: string): void => {
+    const project = PROJECT_BY_ID.get(id)!;
+    giveTo(state, project);
+    state.credits += 1000;
+    finishProject(state, project, 1);
+    state.credits -= 1000;
+  };
+  pay('press');
+  const plates = state.contracts.find((contract) => contract.items.plate !== undefined);
+  next();
+  state.rooms[0].pieces = [...first, ...press];
+  next();
+  seeHold(state, 1);
+  next();
+  pay('reactor:1');
+  next();
+  pay('cuprine');
+  const ended = advanceGuide(state, 1);
+  steps.push(guideStep(state));
+  check('guide : chaque étape à son tour, puis fini', steps.join() === 'build,contract,press,placePress,hold,reactor,cuprine,' && ended, steps.join());
+  check('guide : ses contrats paient ses projets', plates !== undefined && paid + contractCredits(plates) >= cost, `${paid} + ${plates ? contractCredits(plates) : 0} pour ${cost}`);
+  check('guide : rien pour une partie qui ne l’a pas eu', guideStep(({ ...newFactory(0), milestones: {} }) as FactoryState) === null);
 }
 
 console.log(failures === 0 ? '\nTout est bon.' : `\n${failures} échec(s).`);

@@ -1,6 +1,6 @@
 import { ITEMS, ITEM_IDS, type ItemId } from '../data/items';
 import { MACHINES, MACHINE_IDS, MACHINE_PRICE_GROWTH, RECIPES, RECIPE_IDS, type MachineId, type RecipeId } from '../data/machines';
-import { COINS_PER_CONTRACT, CONTRACT_BONUS, CONTRACT_MINUTES, DAILY_COINS, DOUBLE_SHARE, FIRST_CONTRACTS, TIERS, type Tier } from '../data/progress';
+import { COINS_PER_CONTRACT, CONTRACT_BONUS, CONTRACT_MINUTES, DAILY_COINS, DOUBLE_SHARE, FIRST_CONTRACTS, GUIDE_PLATES, TIERS, type Tier } from '../data/progress';
 import { PROJECTS, PROJECT_BY_ID, START_HOLD_MINUTES, START_POWER, roomProject, type Project } from '../data/projects';
 import { roomAt, roomName as plannedName, type Room, type RoomId } from '../data/rooms';
 import { grownLayout, powerUsed, type Piece } from './layout';
@@ -54,7 +54,8 @@ export function newFactory(now: number): FactoryState {
     version: FACTORY_VERSION, credits: 0, hold: noItems(),
     owned: Object.fromEntries(MACHINE_IDS.map((id) => [id, MACHINES[id].given])) as Record<MachineId, number>,
     done: [], given: {}, contracts: [], nextContract: 1, rooms: [{ id: 'square', size: 0, pieces: [], contents: [] }], playedUntil: now,
-    coins: { day: '', given: 0 }, milestones: { start: now },
+    // A new game is guided through its first minutes (logic/guide.ts).
+    coins: { day: '', given: 0 }, milestones: { start: now, guide: now },
   };
   state.contracts = FIRST_CONTRACTS.map((count) => ({ id: state.nextContract++, items: { ferriteIngot: count } }));
   return state;
@@ -195,6 +196,10 @@ export function grantProject(state: FactoryState, project: Project, now: number)
   if (unlock.kind === 'room' && !ownsRoom(state, unlock.room)) state.rooms.push({ id: unlock.room, size: 0, pieces: [], contents: [] });
   // A machine unlocked comes with one, to be set at once.
   for (const id of MACHINE_IDS) if (MACHINES[id].project === project.id) state.owned[id]++;
+  // In the guide, plates pay for the next steps: a contract asks for a few.
+  if (project.id === 'press' && state.milestones.guide !== undefined && state.milestones.guideDone === undefined && state.contracts.length > 0) {
+    state.contracts[state.contracts.length - 1] = { id: state.nextContract++, items: { plate: GUIDE_PLATES } };
+  }
   const room = unlock.kind === 'grow' ? state.rooms.find((candidate) => candidate.id === unlock.room) : undefined;
   if (!room || unlock.kind !== 'grow' || room.size >= unlock.size) return { moved: 0, removed: 0 };
   room.size = unlock.size;

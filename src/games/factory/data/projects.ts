@@ -48,10 +48,11 @@ export const START_POWER = 10;
 export const START_HOLD_MINUTES = 120;
 
 export const PROJECTS: Project[] = [
-  { id: 'press', name: 'Presse', about: 'Lingots de ferrite → plaques.', needs: [], credits: 60, items: { ferriteIngot: 150 }, unlock: { kind: 'machine', machine: 'press' } },
+  // The first three are those of the guide: a minute or two each.
+  { id: 'press', name: 'Presse', about: 'Lingots de ferrite → plaques.', needs: [], credits: 10, items: { ferriteIngot: 20 }, unlock: { kind: 'machine', machine: 'press' } },
   { id: 'splitter', name: 'Répartiteur', about: 'Partager une ligne entre plusieurs machines.', needs: ['press'], credits: 120, items: { ferriteIngot: 200, plate: 40 }, unlock: { kind: 'splitter' } },
   { id: 'room:long', name: 'Salle longue', about: 'Une nouvelle salle à aménager.', needs: ['press'], credits: 250, items: { ferriteIngot: 400, plate: 60 }, unlock: { kind: 'room', room: 'long' } },
-  { id: 'cuprine', name: 'Cuprine', news: 'Nouveau minerai : la cuprine !', about: 'Un deuxième minerai, et ses lingots.', needs: ['press'], credits: 400, items: { plate: 300, ferriteIngot: 600 }, unlock: { kind: 'recipes' } },
+  { id: 'cuprine', name: 'Cuprine', news: 'Nouveau minerai : la cuprine !', about: 'Un deuxième minerai, et ses lingots.', needs: ['reactor:1'], credits: 40, items: { plate: 10 }, unlock: { kind: 'recipes' } },
   { id: 'hold4', name: 'Soute : 4 h', about: 'Elle garde 4 h de production.', needs: ['press'], credits: 800, items: { ferriteIngot: 1500, plate: 400 }, unlock: { kind: 'hold', minutes: 240 } },
   { id: 'drawer', name: 'Tréfileuse', about: 'Lingots de cuprine → fils.', needs: ['cuprine'], credits: 700, items: { cuprineIngot: 800 }, unlock: { kind: 'machine', machine: 'drawer' } },
   { id: 'junctions', name: 'Croisement', about: 'Croiser deux lignes sans les mêler.', needs: ['drawer', 'splitter'], credits: 500, items: { wire: 600, plate: 200 }, unlock: { kind: 'junctions' } },
@@ -102,7 +103,7 @@ export const PROJECTS: Project[] = [
  * it: room and power are two goals of their own. Each step asks for the one before and for a stage of the game.
  */
 const REACTOR: { power: number; needs: string; credits: number; items: Partial<Record<ItemId, number>> }[] = [
-  { power: 16, needs: 'press', credits: 120, items: { plate: 80 } },
+  { power: 16, needs: 'press', credits: 30, items: { plate: 5 } },
   { power: 24, needs: 'room:long', credits: 350, items: { plate: 250, ferriteIngot: 400 } },
   { power: 32, needs: 'cuprine', credits: 800, items: { cuprineIngot: 600, plate: 400 } },
   { power: 40, needs: 'junctions', credits: 1800, items: { wire: 1500, plate: 600 } },
@@ -174,7 +175,7 @@ for (const machine of MACHINE_IDS) {
 
 /** What the first growth of each room asks for; each next one asks GROW_GROWTH times more. */
 const GROW_FIRST: Record<RoomId, { needs: string; credits: number; items: Partial<Record<ItemId, number>> }> = {
-  square: { needs: 'drawer', credits: 1500, items: { plate: 800 } },
+  square: { needs: 'cuprine', credits: 600, items: { plate: 300 } },
   long: { needs: 'junctions', credits: 1500, items: { wire: 1200, plate: 400 } },
   ell: { needs: 'room:ell', credits: 5000, items: { circuit: 400, plate: 1500 } },
   tee: { needs: 'room:tee', credits: 15_000, items: { motor: 300, circuit: 1000 } },

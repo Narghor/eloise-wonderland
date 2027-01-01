@@ -20,6 +20,9 @@ const MINUTE = 60_000;
 /** Floor cells a machine takes with its belts, measured on the layouts of the checks (8 in the square room). */
 const CELLS_PER_MACHINE = 8;
 
+/** What held the last plan back most: space in the rooms or power. */
+let limit: 'place' | 'énergie' = 'énergie';
+
 function machineRoom(state: FactoryState): number {
   return state.rooms.reduce((sum, room) => sum + Math.floor(floorCells(roomOf(room)) / CELLS_PER_MACHINE), 0);
 }
@@ -79,6 +82,7 @@ function plan(state: FactoryState, asks: Partial<Record<ItemId, number>>, skill:
   }
   // The share of every ask made in a minute: the tightest of power, room and machines owned decides.
   let share = Math.min(reactorPower(state) / power, machineRoom(state) / count);
+  limit = machineRoom(state) / count < reactorPower(state) / power ? 'place' : 'énergie';
   for (const id of MACHINE_IDS) if (kinds[id] > 0) share = Math.min(share, state.owned[id] / kinds[id]);
   return Object.fromEntries(items.map((item) => [item, asks[item]! * share * skill]));
 }
@@ -159,6 +163,7 @@ function play(profile: Profile): { done: Map<string, number>; state: FactoryStat
     // Machines are bought when they are what holds the ship back, without eating more than a quarter of the credits.
     for (let scarce = scarceMachine(state, asks); scarce && machinePrice(state, scarce) <= state.credits / 4; scarce = scarceMachine(state, asks)) buyMachine(state, scarce);
     rates = plan(state, asks, profile.skill);
+    if (profile === PROFILES[0]) limits.push({ now, limit, power: reactorPower(state), cells: state.rooms.reduce((sum, room) => sum + floorCells(roomOf(room)), 0) });
   }
   return { done, state };
 }
@@ -169,13 +174,14 @@ function when(time: number | undefined): string {
   return `j${String(Math.floor(hours / 24) + 1).padStart(2)} ${String(Math.floor(hours % 24)).padStart(2, '0')} h`;
 }
 
+const limits: { now: number; limit: 'place' | 'énergie'; power: number; cells: number }[] = [];
 const results = PROFILES.map((profile) => ({ profile, ...play(profile) }));
 console.log(`Projet                         ${results.map(({ profile }) => profile.name.padEnd(32)).join('')}`);
 for (const project of PROJECTS.filter((candidate) => !['speed', 'grow', 'plan'].includes(candidate.unlock.kind))) {
   console.log(`${project.name.padEnd(31)}${results.map(({ done }) => when(done.get(project.id)).padEnd(32)).join('')}`);
 }
 for (const room of results[0].state.rooms) {
-  console.log(`${`${roomOf(room).id} : agrandie`.padEnd(31)}${results.map(({ done }) => [1, 2, 3].map((size) => done.has(`grow:${room.id}:${size}`) ? when(done.get(`grow:${room.id}:${size}`)).trim() : '').filter(Boolean).join(', ').padEnd(32)).join('')}`);
+  console.log(`${`${roomOf(room).id} : agrandie`.padEnd(31)}${results.map(({ done }) => [1, 2, 3, 4].map((size) => done.has(`grow:${room.id}:${size}`) ? when(done.get(`grow:${room.id}:${size}`)).trim() : '').filter(Boolean).join(', ').padEnd(32)).join('')}`);
 }
 for (const id of MACHINE_IDS) {
   console.log(`${`${MACHINES[id].name} : vitesse`.padEnd(31)}${results.map(({ state }) => `niveau ${speedLevels(state)[id]} au j${DAYS}`.padEnd(32)).join('')}`);
@@ -192,3 +198,16 @@ console.log('Crédits par minute et par ⚡ :', ITEM_IDS.filter((item) => !ITEMS
   const cost = costOf(state, item as ItemId);
   return `${ITEMS[item].name} ${cost ? (sellValue(item as ItemId) / cost.power).toFixed(2) : '?'}`;
 }).join(', '));
+// Space or power: which holds the ship back, day after day (reference profile). Both should, in turn.
+const byDay = new Map<number, { place: number; all: number; power: number; cells: number }>();
+for (const { now, limit: held, power, cells } of limits) {
+  const day = Math.floor(now / 60 / MINUTE / 24) + 1;
+  const entry = byDay.get(day) ?? { place: 0, all: 0, power, cells };
+  entry.all++;
+  if (held === 'place') entry.place++;
+  entry.power = power;
+  entry.cells = cells;
+  byDay.set(day, entry);
+}
+console.log('Ce qui manque (10 visites), par jour : place / énergie, et en fin de jour ⚡ et cases de sol');
+console.log([...byDay].filter(([day]) => day <= 24).map(([day, { place, all, power, cells }]) => `j${day} ${Math.round((place / all) * 100)} % place, ${power} ⚡, ${cells} cases`).join('\n'));

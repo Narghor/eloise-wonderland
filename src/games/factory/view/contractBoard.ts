@@ -16,6 +16,8 @@ export class ContractsPage {
   private readonly goals = el('div');
   private cards: Card[] = [];
   private goalsKey = '';
+  /** The guide glows on the contracts that can be delivered. */
+  private guided = false;
 
   constructor(private readonly onDeliver: (id: number) => void, private readonly onReplace: (id: number) => void) {
     this.element = el('div', { class: 'factory-page factory-scroll' },
@@ -24,6 +26,10 @@ export class ContractsPage {
       el('h3', { text: 'Primes d’automatisation' }),
       el('p', { class: 'factory-page-intro', text: 'Gagnées une fois, quand assez d’objets entrent seuls en soute chaque minute.' }),
       this.goals);
+  }
+
+  guide(on: boolean): void {
+    this.guided = on;
   }
 
   /** Whether one of them can be delivered now. */
@@ -38,6 +44,7 @@ export class ContractsPage {
     }
     for (const { contract, button, counts } of this.cards) {
       button.disabled = !canDeliver(state, contract);
+      button.classList.toggle('is-guide', this.guided && !button.disabled);
       for (const { item, needed, text, bar } of counts) {
         const have = Math.min(state.hold[item], needed);
         setText(text, `${number(have)} / ${number(needed)}`);

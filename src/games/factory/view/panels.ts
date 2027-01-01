@@ -66,6 +66,8 @@ export class ProjectsPage {
   private shelf: ShelfId | null = null;
   /** What the hold has of each item a project asks for: it changes all the time, so it is written in place. */
   private holdTexts: { item: ItemId; text: HTMLElement }[] = [];
+  /** The project the guide points at: its tile and its buttons glow. */
+  private guided: string | null = null;
 
   constructor(private readonly host: PanelHost) {}
 
@@ -81,6 +83,20 @@ export class ProjectsPage {
       openProjects(state).map((project) => [canGive(state, project), canFinish(state, project)])]);
     if (key !== this.key) this.build(key);
     for (const { item, text } of this.holdTexts) setText(text, `en soute : ${number(state.hold[item])}`);
+  }
+
+  guide(id: string | null): void {
+    if (id === this.guided) return;
+    this.guided = id;
+    this.key = '';
+    this.refresh();
+  }
+
+  /** Where the player stands, for the guide: on the menu, on the shelf of this project, or on another. */
+  placeOf(id: string): { at: 'menu' | 'here' | 'other'; shelf: string } {
+    const shelf = shelfOf(PROJECT_BY_ID.get(id)!);
+    const name = SHELVES.find((candidate) => candidate.id === shelf)!.name;
+    return { at: this.shelf === null ? 'menu' : this.shelf === shelf ? 'here' : 'other', shelf: name };
   }
 
   /** Back to the menu. */
@@ -133,7 +149,8 @@ export class ProjectsPage {
     const open = this.openIn(shelf.id);
     const ready = open.some((project) => canFinish(state, project));
     const { text, gauge, quiet } = this.summary(shelf.id, open);
-    const tile = el('button', { class: `factory-shelf${shelf.id === 'voyage' ? ' is-wide' : ''}${quiet ? ' is-quiet' : ''}`, type: 'button', style: `--shelf: ${shelf.color}` },
+    const guided = this.guided !== null && shelfOf(PROJECT_BY_ID.get(this.guided)!) === shelf.id;
+    const tile = el('button', { class: `factory-shelf${shelf.id === 'voyage' ? ' is-wide' : ''}${quiet ? ' is-quiet' : ''}${guided ? ' is-guide' : ''}`, type: 'button', style: `--shelf: ${shelf.color}` },
       shelfIcon(shelf),
       el('span', { class: 'factory-shelf-text' }, el('strong', { text: shelf.name }), el('small', { text }), ...(gauge === null ? [] : [gaugeOf(gauge.share, gauge.full)])),
       ...(ready ? [el('span', { class: 'factory-shelf-ready', text: 'Prêt !' })] : []));
@@ -270,12 +287,13 @@ export class ProjectsPage {
         el('span', { class: `factory-gauge${given >= needed ? ' is-done' : ''}` }, el('span', { style: `width: ${(given / needed) * 100}%` })),
         ...(given >= needed ? [] : [this.holdText(item)])));
     });
-    const give = el('button', { class: 'factory-chip', type: 'button' }, 'Donner');
+    const guided = project.id === this.guided;
+    const give = el('button', { class: `factory-chip${guided && canGive(state, project) ? ' is-guide' : ''}`, type: 'button' }, 'Donner');
     give.disabled = !canGive(state, project);
     give.addEventListener('click', () => {
       if (giveTo(state, project) > 0) this.host.spent();
     });
-    const finish = el('button', { class: 'factory-chip factory-main', type: 'button' }, `${finishWord(project)} :`, creditsTag(project.credits));
+    const finish = el('button', { class: `factory-chip factory-main${guided && canFinish(state, project) ? ' is-guide' : ''}`, type: 'button' }, `${finishWord(project)} :`, creditsTag(project.credits));
     finish.disabled = !canFinish(state, project);
     finish.addEventListener('click', () => {
       const granted = finishProject(state, project, Date.now());
@@ -430,14 +448,14 @@ function show(title: string, content: Node[], closeLabel = 'Fermer', quiet = fal
 }
 
 /** What a project just finished brings, and where to find it, in plain sentences. */
-export function openProjectDone(project: Project, state: FactoryState, granted: Granted): void {
+export function openProjectDone(project: Project, state: FactoryState, granted: Granted, more: string[] = []): void {
   const { title, lines } = projectNews(project, state);
   const moved = [
     granted.moved > 0 ? 'Les pièces collées au bord se sont déplacées avec lui.' : '',
     granted.removed > 0 ? `Faute de place, ${granted.removed > 1 ? `${granted.removed} pièces sont retournées` : 'une pièce est retournée'} dans la barre du bas.` : '',
   ].filter(Boolean);
   const story = project.story ? [el('p', { class: 'factory-story', text: project.story })] : [];
-  show(title, [...story, ...[...lines, ...moved].map((line) => el('p', { text: line }))], 'Super !');
+  show(title, [...story, ...[...lines, ...moved, ...more].map((line) => el('p', { text: line }))], 'Super !');
 }
 
 function projectNews(project: Project, state: FactoryState): { title: string; lines: string[] } {

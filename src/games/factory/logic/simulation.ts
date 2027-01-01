@@ -58,6 +58,9 @@ export class RoomSimulation {
   readonly used = noItems();
   /** What the hatches brought to the hold, less what they took from it. */
   readonly stored = noItems();
+  /** The same two apart: taken from the hold by the arrival docks, sent to it by the shipping docks. */
+  readonly taken = noItems();
+  readonly sent = noItems();
   private states: PieceState[] = [];
   private byId = new Map<number, PieceState>();
 
@@ -259,6 +262,7 @@ export class RoomSimulation {
     if (state.piece.type === 'hatchIn') {
       this.hold[item]--;
       this.stored[item]--;
+      this.taken[item]++;
       return 0;
     }
     if (state.recipe) {
@@ -276,6 +280,7 @@ export class RoomSimulation {
     if (state.piece.type === 'hatchOut') {
       this.hold[item]++;
       this.stored[item]++;
+      this.sent[item]++;
     } else if (state.recipe) state.inputs[item] = (state.inputs[item] ?? 0) + 1;
     else {
       const melts = MELTS[item];
